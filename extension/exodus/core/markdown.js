@@ -27,6 +27,12 @@ const asset = u => (/^\/src\//.test(u) ? `${SITE}/wiki/public${u}` : /^\//.test(
 // (Rhythia's own hosts) or false (none; a picture is shown as its alt text).
 const onRhythia = u => { try { const x = new URL(asset(u), SITE); return x.protocol === 'https:' && /(^|\.)rhythia\.com$/i.test(x.hostname); } catch (_) { return false; } };
 const mediaOk = (u, opts) => safeUrl(u) && (opts.images === 'rhythia-only' ? onRhythia(u) : opts.images !== false);
+// A picture in Markdown, or a video when its address is one (a .webm, .mp4 or .mov): as Rhythia shows it, with
+// its controls, started by the player.
+const VIDEO = /\.(webm|mp4|m4v|mov|ogv)(?:[?#]|$)/i;
+const media = (src, alt) => (VIDEO.test(src)
+  ? `<video src="${esc(src)}" controls playsinline preload="metadata"${alt ? ` aria-label="${esc(alt)}"` : ''}></video>`
+  : `<img src="${esc(src)}" alt="${esc(alt)}" loading="lazy">`);
 function sanitize(html, opts) {
   const doc = new DOMParser().parseFromString(`<body>${html}</body>`, 'text/html');
   const walk = node => {
@@ -45,6 +51,12 @@ function sanitize(html, opts) {
       }
       // A link that leads nowhere on this site stays as its text (opts.link says so).
       if (tag === 'a' && !opts.link(el)) { walk(el); el.replaceWith(...el.childNodes); continue; }
+      if (tag === 'img' && VIDEO.test(el.getAttribute('src') || '')) {
+        const v = doc.createElement('template');
+        v.innerHTML = media(asset(el.getAttribute('src')), el.getAttribute('alt') || '');
+        el.replaceWith(v.content);
+        continue;
+      }
       if (tag === 'img') el.setAttribute('loading', 'lazy');
       walk(el);
     }
@@ -55,7 +67,7 @@ function sanitize(html, opts) {
 function inline(text, opts, keep = []) {
   const hold = h => `\u0000${keep.push(h) - 1}\u0000`;
   let s = String(text).replace(/`([^`]+)`/g, (_, c) => hold(`<code>${esc(c)}</code>`));
-  s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g, (_, alt, src) => hold(mediaOk(src, opts) ? `<img src="${esc(asset(src))}" alt="${esc(alt)}" loading="lazy">` : esc(alt)));
+  s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g, (_, alt, src) => hold(mediaOk(src, opts) ? media(asset(src), alt) : esc(alt)));
   s = s.replace(/\[([^\]]+)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g, (_, label, href) => hold(opts.linkHtml(href, inline(label, opts, keep))));
   s = s.replace(/<br\s*\/?>/gi, () => hold('<br>'));
   // A bare address stops at a held part (\u0000): the markup kept there must never end up inside an href.
@@ -83,7 +95,9 @@ function blocks(lines, opts) {
     }
     if ((m = line.match(/^(#{1,6})\s+(.*?)\s*#*\s*$/))) {
       const n = Math.min(4, m[1].length), plain = m[2].replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/[*_`~]/g, '').trim();
-      out.push(`<h${n}${opts.ids ? ` id="${esc(opts.idPrefix + slugify(plain))}"` : ''}>${inline(m[2], opts)}</h${n}>`);
+      // Two headings with the same text get id, id-2, …, so each anchor leads to its own heading.
+      let id = slugify(plain); const seen = opts.seen.get(id) || 0; opts.seen.set(id, seen + 1); if (seen) id += `-${seen + 1}`;
+      out.push(`<h${n}${opts.ids ? ` id="${esc(opts.idPrefix + id)}"` : ''}>${inline(m[2], opts)}</h${n}>`);
       i++; continue;
     }
     if (/^\s*(-{3,}|\*{3,})\s*$/.test(line)) { out.push('<hr>'); i++; continue; }
@@ -149,7 +163,7 @@ function list(lines, opts) {
 function md(text, opts = {}) {
   const user = 'images' in opts;
   const o = {idPrefix: opts.idPrefix || '', href: opts.href || (h => ({href: h})), images: opts.images ?? 'all',
-    html: opts.html ?? !user, breaks: opts.breaks ?? user, ids: !user || Boolean(opts.idPrefix)};
+    html: opts.html ?? !user, breaks: opts.breaks ?? user, ids: !user || Boolean(opts.idPrefix), seen: new Map()};
   // Without opts.href, a relative link (no scheme, not starting with / or #) would open that name on
   // rhythia.com, where nothing is (the changelog's links to the repository's own documents): it is shown
   // as its text. The wiki passes opts.href and keeps its relative .md links.
@@ -194,20 +208,20 @@ const css = `
 .md li > p{margin:4px 0}
 .md li::marker{color:var(--muted)}
 .md .md-task{list-style:none;margin-left:-20px;display:flex;gap:8px;align-items:baseline}
-.md .md-check{flex:none;width:13px;height:13px;border-radius:4px;box-shadow:inset 0 0 0 1.5px var(--muted);transform:translateY(2px)}
+.md .md-check{flex:none;width:13px;height:13px;border-radius:2px;box-shadow:inset 0 0 0 1.5px var(--muted);transform:translateY(2px)}
 .md .md-check.on{background:var(--accent);box-shadow:none}
-.md code{padding:1px 6px;border-radius:6px;background:var(--panel-3);color:var(--text);font:500 .88em ui-monospace,SFMono-Regular,Consolas,monospace}
-.md pre{margin:0 0 16px;padding:14px 16px;border-radius:12px;background:var(--field);box-shadow:inset 0 0 0 1px var(--line);overflow:auto}
+.md code{padding:1px 6px;border-radius:3px;background:var(--panel-3);color:var(--text);font:500 .88em ui-monospace,SFMono-Regular,Consolas,monospace}
+.md pre{margin:0 0 16px;padding:14px 16px;border-radius:5px;background:var(--field);box-shadow:inset 0 0 0 1px var(--line);overflow:auto}
 .md pre code{padding:0;background:none;font-size:13px;line-height:1.6}
 .md hr{border:0;border-top:1px solid var(--line);margin:24px 0}
 .md blockquote{margin:0 0 14px;padding:4px 0 4px 16px;border-left:3px solid var(--line-2)}
-.md img{display:block;max-width:100%;height:auto;margin:12px 0;border-radius:10px}
-.md video{display:block;max-width:100%;border-radius:10px;margin:12px 0}
-.md .md-table{margin:0 0 16px;overflow-x:auto;border-radius:12px;box-shadow:inset 0 0 0 1px var(--line)}
+.md img{display:block;max-width:100%;height:auto;margin:12px 0;border-radius:4px}
+.md video{display:block;max-width:100%;border-radius:4px;margin:12px 0}
+.md .md-table{margin:0 0 16px;overflow-x:auto;border-radius:5px;box-shadow:inset 0 0 0 1px var(--line)}
 .md table{width:100%;border-collapse:collapse;font-size:14px}
 .md th{text-align:left;padding:10px 14px;color:var(--text);font-weight:650;background:var(--panel-2)}
 .md td{padding:9px 14px;border-top:1px solid var(--line);vertical-align:top}
-.md-box{margin:0 0 16px;padding:12px 16px;border-radius:12px;background:var(--panel);border-left:3px solid var(--c);box-shadow:inset 0 0 0 1px var(--line);--c:var(--muted)}
+.md-box{margin:0 0 16px;padding:12px 16px;border-radius:5px;background:var(--panel);border-left:3px solid var(--c);box-shadow:inset 0 0 0 1px var(--line);--c:var(--muted)}
 .md-box.tip{--c:#34d399}.md-box.info,.md-box.note,.md-box.important{--c:#60a5fa}.md-box.warning,.md-box.caution{--c:#f59e0b}.md-box.danger{--c:#f87171}
 .md-box-l{display:block;margin-bottom:4px;font-size:11.5px;font-weight:750;letter-spacing:.06em;text-transform:uppercase;color:var(--c)}
 .md-box > :last-child{margin-bottom:0}

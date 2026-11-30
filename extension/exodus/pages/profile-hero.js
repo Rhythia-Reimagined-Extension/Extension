@@ -47,8 +47,8 @@ const EVENT = {
 // Supporter is Rhythia's "verified" flag; the owner also sees how long it lasts.
 function supporterLeft() {
   if (!ctx.owner || !U.verificationDeadline) return '';
-  const days = Math.ceil((new Date(U.verificationDeadline) - Date.now()) / 864e5);
-  return days <= 0 ? 'Expired' : days >= 365 ? `${Math.round(days / 365)} year${Math.round(days / 365) > 1 ? 's' : ''} left` : days >= 30 ? `${Math.round(days / 30)} month${Math.round(days / 30) > 1 ? 's' : ''} left` : `${days} day${days > 1 ? 's' : ''} left`;
+  const left = RhythiaX.ExodusKit.timeLeft(U.verificationDeadline);
+  return left === 'expired' ? 'Expired' : left;
 }
 
 /* ── Hero ── */
@@ -76,7 +76,11 @@ function badgeRow() {
     out.push(`<span class="rtag" tabindex="0" style="--c:${r.c}" data-tip="<b>${esc(r.tip || r.label || b)}</b><small>Rhythia role</small>">${r.icon}${esc(r.label || b)}</span>`);
   }
   if (U.id === 255585) out.push(`<span class="rtag ev" tabindex="0" data-tip="<b>Creator of Reimagined</b><small>Made the Reimagined for Rhythia extension</small>"><img src="${RhythiaX.APP_ICON || ''}" alt="Creator of Reimagined"></span>`);
-  for (const b of (U.badges || []).filter(b => EVENT[b])) out.push(`<span class="rtag ev" tabindex="0" data-tip="<b>${esc(EVENT[b][1] || b)}</b><small>Event badge</small>"><img src="${SITE}${EVENT[b][0]}" alt="${esc(b)}"></span>`);
+  // Badge Hunt's badges lead to its page, as on Rhythia.
+  for (const b of (U.badges || []).filter(b => EVENT[b])) {
+    const hunt = b.startsWith('Badge Hunt 2026'), tag = hunt ? 'a' : 'span';
+    out.push(`<${tag} class="rtag ev" ${hunt ? 'href="/hunt/2026"' : 'tabindex="0"'} data-tip="<b>${esc(EVENT[b][1] || b)}</b><small>${hunt ? 'Badge Hunt 2026 · open its page' : 'Event badge'}</small>"><img src="${SITE}${EVENT[b][0]}" alt="${esc(b)}"></${tag}>`);
+  }
   return out.length ? `<div class="rtags">${out.join('')}</div>` : '';
 }
 // Hearts and squares from Rhythia's supporter card, drifting up a supporter's banner.
@@ -118,13 +122,24 @@ function hero() {
   const dayBefore = date => new Date(Date.parse(date + 'T00:00:00Z') - 864e5).toISOString().slice(0, 10);
   const last = c.H.at(-1), yday = c.H.length > 1 && c.H.at(-2).date === dayBefore(last.date) ? c.H.at(-2) : null;
   const ch = k => (yday ? yday[k] - last[k] : 0);
-  const r1 = ch('globalRank'), c1 = ch('countryRank'), rp1 = -ch('skillPoints');
-  const d = (n, f = 0) => lock && n && ON('statHistory') ? `<span class="d ${tone(n)}" data-tip="Change since yesterday">${n > 0 ? '▲' : '▼'} ${fmt(Math.abs(n), f)}</span>` : '';
+  // Without a community day for yesterday, the global rank's change is Rhythia's own (rank_change, as its profile
+  // shows). Rhythia does not say since when it counts it (not since yesterday), so its tip is Rhythia's own words.
+  const r1 = yday ? ch('globalRank') : Number(U.rank_change) || 0, c1 = ch('countryRank'), rp1 = -ch('skillPoints');
+  const rhythiaTip = n => `${n > 0 ? 'Climbed' : 'Dropped'} ${fmt(Math.abs(n))} ${Math.abs(n) === 1 ? 'rank' : 'ranks'}`;
+  const d = (n, f = 0, tip = 'Change since yesterday') => lock && n && ON('statHistory') ? `<span class="d ${tone(n)}" data-tip="${tip}">${n > 0 ? '▲' : '▼'} ${fmt(Math.abs(n), f)}</span>` : '';
   // Under each number, hidden, the same number in every mode: the box keeps the widest one's size, so switching
   // the mode does not move what was just clicked.
   const dd = (n, f = 0) => n && ON('statHistory') ? `<span class="d">${n > 0 ? '▲' : '▼'} ${fmt(Math.abs(n), f)}</span>` : '';
   const size = f => `<span class="rk-sz" aria-hidden="true">${Object.keys(MODES).map(k => `<strong class="num">${f(MODES[k], k === 'normal')}</strong>`).join('')}</span>`;
-  const board = U.flag ? `/leaderboards/${esc(U.flag)}${S.mode === 'normal' ? '' : `?mode=${S.mode}`}${m.country > 50 ? `${S.mode === 'normal' ? '?' : '&'}page=${Math.ceil(m.country / 50)}` : ''}` : '';
+  // A leaderboard (the world's, or a country's) in this mode, on the page with the player's place.
+  const boardAt = (flag, place) => {
+    const p = new URLSearchParams();
+    if (S.mode !== 'normal') p.set('mode', S.mode);
+    if (place > 50) p.set('page', String(Math.ceil(place / 50)));
+    return `/leaderboards${flag ? '/' + esc(flag) : ''}${p.size ? '?' + p : ''}`;
+  };
+  const board = U.flag ? boardAt(U.flag, m.country) : '', world = boardAt('', m.rank);
+  const onPage = `Opens on the page with ${S.viewer === 'owner' ? 'you' : 'this player'}`;
   const prev = (U.previous_usernames || []).map(p => `${esc(p.username)} <small>until ${new Date(p.changed_at).toLocaleDateString('en-GB', {month:'short', year:'numeric'})}</small>`).join('');
   const pt = U.playTime || 0, h = Math.floor(pt / 3600), mi = Math.floor(pt % 3600 / 60);
   const clanId = U.clans?.id ?? U.clan;
@@ -135,22 +150,23 @@ function hero() {
     ${U.verified && !REDUCED ? `<div class="pfs" aria-hidden="true">${SUP_FLOAT}</div>` : ''}
     <div class="container">
       <div class="hero-main">
-        <div class="avatar ${U.verified ? 'sup' : ''}" style="background-image:${cssUrl(U.avatar_url)}${U.verified ? ',linear-gradient(135deg,#fbcfe8,#e879f9 30%,#f472b6 55%,#c084fc 80%,#fbcfe8)' : ''}" role="img" aria-label="${esc(U.username)}">${U.is_online ? '<span class="dot" data-tip="Online now"></span>' : ''}${U.verified ? `<a class="sup-heart" href="/support" data-tip="<b>Rhythia Supporter</b><small>Supports Rhythia’s development</small>"><img src="${SITE}/supporterheart.png" alt="Rhythia Supporter"></a>` : ''}</div>
+        <div class="id-card"><div class="avatar ${U.verified ? 'sup' : ''}" style="background-image:${cssUrl(U.avatar_url)}${U.verified ? ',linear-gradient(135deg,#fbcfe8,#e879f9 30%,#f472b6 55%,#c084fc 80%,#fbcfe8)' : ''}" role="img" aria-label="${esc(U.username)}">${U.is_online ? '<span class="dot" data-tip="Online now"></span>' : ''}${U.verified ? `<a class="sup-heart" href="/support" data-tip="<b>Rhythia Supporter</b><small>Supports Rhythia’s development</small>"><img src="${SITE}/supporterheart.png" alt="Rhythia Supporter"></a>` : ''}</div>
         <div class="who" style="min-width:0">
-          <div class="name-row"><h1 class="name">${esc(U.username)}${prev ? `<button class="prev-btn" type="button" aria-label="Previous usernames" data-tip="<b>Previous names</b><small>${esc(prev).replace(/&lt;(\/?)small&gt;/g, '<$1small>')}</small>">${ico('hist')}</button>` : ''}</h1>${S.viewer === 'owner' ? '' : friendButton()}${ON('playerCompare') ? `<button class="btn mini" type="button" data-compare data-tip="<b>Compare</b><small>${esc(U.username)} against another player</small>">${ico('cmp')}Compare</button>` : ''}${S.viewer === 'owner' ? '' : `<button class="btn mini sq" type="button" data-menu="profile" aria-haspopup="menu" aria-expanded="false" aria-label="More" data-tip="More">${ico('more')}</button>`}</div>
+          <div class="name-row"><h1 class="name">${esc(U.username)}${prev ? `<button class="prev-btn" type="button" aria-label="Previous usernames" data-tip="<b>Previous names</b><small>${esc(prev).replace(/&lt;(\/?)small&gt;/g, '<$1small>')}</small>">${ico('hist')}</button>` : ''}</h1>${S.viewer === 'owner' ? '' : friendButton()}${S.viewer === 'owner' ? '' : `<button class="btn mini sq" type="button" data-menu="profile" aria-haspopup="menu" aria-expanded="false" aria-label="More" data-tip="More">${ico('more')}</button>`}</div>
           ${badgeRow()}
           <div class="meta">
-            ${U.flag ? `<span><img class="flag" src="${SITE}/flags/${esc(U.flag)}.svg" alt="">${esc(COUNTRY)}</span>` : ''}
+            ${U.flag ? `<a href="/leaderboards/${esc(U.flag)}" data-tip="<b>${esc(COUNTRY)} leaderboard</b>"><img class="flag" src="${SITE}/flags/${esc(U.flag)}.svg" alt="">${esc(COUNTRY)}</a>` : ''}
             ${U.clans?.name ? `<a class="clan" href="/clans/${esc(clanId)}">${U.clans.avatar_url ? `<img src="${esc(U.clans.avatar_url)}" alt="">` : ''}${esc(U.clans.name)}</a>` : ''}
             ${S.viewer === 'owner' && ON('friendsList') ? `<button class="friends-btn" type="button" data-friends data-tip="<b>Your friends</b><small>See who is online</small>">${ico('user')}${fmt(U.friend_count)} friends</button>` : `<span tabindex="0" data-tip="<b>${fmt(U.friend_count)} friends</b><small>Only the owner can see the list</small>">${ico('user')}${fmt(U.friend_count)} friends</span>`}
             ${U.is_online ? '<span class="on">Online</span>' : U.last_active_timestamp ? `<span>Last seen ${ago(new Date(U.last_active_timestamp).toISOString())}</span>` : ''}
           </div>
-        </div>
+        </div></div>
         <div class="ranks-wrap">
           <div class="ranks">
-            <div class="ranks-modes" role="group" aria-label="Game mode" style="--i:${Object.keys(MODES).indexOf(S.mode)}">${Object.entries(MODES).map(([k, v]) => `<button type="button" aria-pressed="${S.mode === k}" data-mode="${k}">${v.label}</button>`).join('')}<i class="mk" aria-hidden="true"></i></div>
-            <div><span class="cap">Global</span><strong class="num">${m.rank ? counter(m.rank, 0, '#') : noRank()}${d(r1)}</strong>${size((x, l) => (x.rank ? '#' + fmt(x.rank) : noRank(false)) + (l ? dd(r1) : ''))}</div>
-            <div class="${board ? 'rk-ct' : ''}">${board ? `<a class="rk-go" href="${board}" aria-label="${esc(COUNTRY)} leaderboard" data-tip="<b>${esc(COUNTRY)} leaderboard</b><small>Opens on ${S.viewer === 'owner' ? 'your' : 'this player’s'} page of it</small>"></a>` : ''}<span class="cap">${esc(COUNTRY)}</span><strong class="num">${m.country ? counter(m.country, 0, '#') : noRank()}${d(c1)}</strong>${size((x, l) => (x.country ? '#' + fmt(x.country) : noRank(false)) + (l ? dd(c1) : ''))}</div>
+            <div class="ranks-modes" role="group" aria-label="Game mode">${Object.entries(MODES).map(([k, v]) => `<button type="button" aria-pressed="${S.mode === k}" data-mode="${k}">${v.label}</button>`).join('')}</div>
+            ${ON('playerCompare') ? `<button class="rk-cmp" type="button" data-compare data-tip="<b>Compare</b><small>${esc(U.username)} against another player</small>">${ico('cmp')}Compare</button>` : ''}
+            <div class="rk-ct"><a class="rk-go" href="${world}" aria-label="Global leaderboard" data-tip="<b>Global leaderboard</b><small>${m.rank ? onPage : 'Not ranked in this mode'}</small>"></a><span class="cap">Global</span><strong class="num">${m.rank ? counter(m.rank, 0, '#') : noRank()}${d(r1, 0, yday ? undefined : rhythiaTip(r1))}</strong>${size((x, l) => (x.rank ? '#' + fmt(x.rank) : noRank(false)) + (l ? dd(r1) : ''))}</div>
+            <div class="${board ? 'rk-ct' : ''}">${board ? `<a class="rk-go" href="${board}" aria-label="${esc(COUNTRY)} leaderboard" data-tip="<b>${esc(COUNTRY)} leaderboard</b><small>${onPage}</small>"></a>` : ''}<span class="cap">${esc(COUNTRY)}</span><strong class="num">${m.country ? counter(m.country, 0, '#') : noRank()}${d(c1)}</strong>${size((x, l) => (x.country ? '#' + fmt(x.country) : noRank(false)) + (l ? dd(c1) : ''))}</div>
             <div class="rp"><span class="cap">Rhythm points</span><strong class="num">${counter(m.rp, 2)}${d(rp1, 1)}</strong>${size((x, l) => fmt(x.rp || 0, 2) + (l ? dd(rp1, 1) : ''))}</div>
           </div>
         </div>
@@ -172,11 +188,29 @@ function hero() {
 }
 
 /* ── Intro ── */
+// A social link's name and icon, as Rhythia shows them (its getSocialLabel and SocialIcon): Font Awesome Free brand
+// icons (CC BY 4.0, fontawesome.com) and Simple Icons' TikTok (CC0, simpleicons.org). Any other site keeps the link icon.
+const SOCIAL = {
+  Discord: ['0 0 640 512', 'M524.531,69.836a1.5,1.5,0,0,0-.764-.7A485.065,485.065,0,0,0,404.081,32.03a1.816,1.816,0,0,0-1.923.91,337.461,337.461,0,0,0-14.9,30.6,447.848,447.848,0,0,0-134.426,0,309.541,309.541,0,0,0-15.135-30.6,1.89,1.89,0,0,0-1.924-.91A483.689,483.689,0,0,0,116.085,69.137a1.712,1.712,0,0,0-.788.676C39.068,183.651,18.186,294.69,28.43,404.354a2.016,2.016,0,0,0,.765,1.375A487.666,487.666,0,0,0,176.02,479.918a1.9,1.9,0,0,0,2.063-.676A348.2,348.2,0,0,0,208.12,430.4a1.86,1.86,0,0,0-1.019-2.588,321.173,321.173,0,0,1-45.868-21.853,1.885,1.885,0,0,1-.185-3.126c3.082-2.309,6.166-4.711,9.109-7.137a1.819,1.819,0,0,1,1.9-.256c96.229,43.917,200.41,43.917,295.5,0a1.812,1.812,0,0,1,1.924.233c2.944,2.426,6.027,4.851,9.132,7.16a1.884,1.884,0,0,1-.162,3.126,301.407,301.407,0,0,1-45.89,21.83,1.875,1.875,0,0,0-1,2.611,391.055,391.055,0,0,0,30.014,48.815,1.864,1.864,0,0,0,2.063.7A486.048,486.048,0,0,0,610.7,405.729a1.882,1.882,0,0,0,.765-1.352C623.729,277.594,590.933,167.465,524.531,69.836ZM222.491,337.58c-28.972,0-52.844-26.587-52.844-59.239S193.056,219.1,222.491,219.1c29.665,0,53.306,26.82,52.843,59.239C275.334,310.993,251.924,337.58,222.491,337.58Zm195.38,0c-28.971,0-52.843-26.587-52.843-59.239S388.437,219.1,417.871,219.1c29.667,0,53.307,26.82,52.844,59.239C470.715,310.993,447.538,337.58,417.871,337.58Z'],
+  Telegram: ['0 0 448 512', 'M446.7 98.6l-67.6 318.8c-5.1 22.5-18.4 28.1-37.3 17.5l-103-75.9-49.7 47.8c-5.5 5.5-10.1 10.1-20.7 10.1l7.4-104.9 190.9-172.5c8.3-7.4-1.8-11.5-12.9-4.1L117.8 284 16.2 252.2c-22.1-6.9-22.5-22.1 4.6-32.7L418.2 66.4c18.4-6.9 34.5 4.1 28.5 32.2z'],
+  YouTube: ['0 0 576 512', 'M549.655 124.083c-6.281-23.65-24.787-42.276-48.284-48.597C458.781 64 288 64 288 64S117.22 64 74.629 75.486c-23.497 6.322-42.003 24.947-48.284 48.597-11.412 42.867-11.412 132.305-11.412 132.305s0 89.438 11.412 132.305c6.281 23.65 24.787 41.5 48.284 47.821C117.22 448 288 448 288 448s170.78 0 213.371-11.486c23.497-6.321 42.003-24.171 48.284-47.821 11.412-42.867 11.412-132.305 11.412-132.305s0-89.438-11.412-132.305zm-317.51 213.508V175.185l142.739 81.205-142.739 81.201z'],
+  Twitch: ['0 0 512 512', 'M391.17,103.47H352.54v109.7h38.63ZM285,103H246.37V212.75H285ZM120.83,0,24.31,91.42V420.58H140.14V512l96.53-91.42h77.25L487.69,256V0ZM449.07,237.75l-77.22,73.12H294.61l-67.6,64v-64H140.14V36.58H449.07Z'],
+  X: ['0 0 512 512', 'M389.2 48h70.6L305.6 224.2 487 464H345L233.7 318.6 106.5 464H35.8L200.7 275.5 26.8 48H172.4L272.9 180.9 389.2 48zM364.4 421.8h39.1L151.1 88h-42L364.4 421.8z'],
+  Twitter: ['0 0 512 512', 'M459.37 151.716c.325 4.548.325 9.097.325 13.645 0 138.72-105.583 298.558-298.558 298.558-59.452 0-114.68-17.219-161.137-47.106 8.447.974 16.568 1.299 25.34 1.299 49.055 0 94.213-16.568 130.274-44.832-46.132-.975-84.792-31.188-98.112-72.772 6.498.974 12.995 1.624 19.818 1.624 9.421 0 18.843-1.3 27.614-3.573-48.081-9.747-84.143-51.98-84.143-102.985v-1.299c13.969 7.797 30.214 12.67 47.431 13.319-28.264-18.843-46.781-51.005-46.781-87.391 0-19.492 5.197-37.36 14.294-52.954 51.655 63.675 129.3 105.258 216.365 109.807-1.624-7.797-2.599-15.918-2.599-24.04 0-57.828 46.782-104.934 104.934-104.934 30.213 0 57.502 12.67 76.67 33.137 23.715-4.548 46.456-13.32 66.599-25.34-7.798 24.366-24.366 44.833-46.132 57.827 21.117-2.273 41.584-8.122 60.426-16.243-14.292 20.791-32.161 39.308-52.628 54.253z'],
+  GitHub: ['0 0 496 512', 'M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z'],
+  Instagram: ['0 0 448 512', 'M224.1 141c-63.6 0-114.9 51.3-114.9 114.9s51.3 114.9 114.9 114.9S339 319.5 339 255.9 287.7 141 224.1 141zm0 189.6c-41.1 0-74.7-33.5-74.7-74.7s33.5-74.7 74.7-74.7 74.7 33.5 74.7 74.7-33.6 74.7-74.7 74.7zm146.4-194.3c0 14.9-12 26.8-26.8 26.8-14.9 0-26.8-12-26.8-26.8s12-26.8 26.8-26.8 26.8 12 26.8 26.8zm76.1 27.2c-1.7-35.9-9.9-67.7-36.2-93.9-26.2-26.2-58-34.4-93.9-36.2-37-2.1-147.9-2.1-184.9 0-35.8 1.7-67.6 9.9-93.9 36.1s-34.4 58-36.2 93.9c-2.1 37-2.1 147.9 0 184.9 1.7 35.9 9.9 67.7 36.2 93.9s58 34.4 93.9 36.2c37 2.1 147.9 2.1 184.9 0 35.9-1.7 67.7-9.9 93.9-36.2 26.2-26.2 34.4-58 36.2-93.9 2.1-37 2.1-147.8 0-184.8zM398.8 388c-7.8 19.6-22.9 34.7-42.6 42.6-29.5 11.7-99.5 9-132.1 9s-102.7 2.6-132.1-9c-19.6-7.8-34.7-22.9-42.6-42.6-11.7-29.5-9-99.5-9-132.1s-2.6-102.7 9-132.1c7.8-19.6 22.9-34.7 42.6-42.6 29.5-11.7 99.5-9 132.1-9s102.7-2.6 132.1 9c19.6 7.8 34.7 22.9 42.6 42.6 11.7 29.5 9 99.5 9 132.1s2.7 102.7-9 132.1z'],
+  TikTok: ['0 0 24 24', 'M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.15 1.07-.14 1.61.24 1.64 1.82 3.02 3.5 2.87 1.12-.01 2.19-.66 2.77-1.61.19-.33.4-.67.41-1.06.1-1.79.06-3.57.07-5.36.01-4.03-.01-8.05.02-12.07z'],
+  Facebook: ['0 0 320 512', 'M279.14 288l14.22-92.66h-88.91v-60.13c0-25.35 12.42-50.06 52.24-50.06h40.42V6.26S260.43 0 225.36 0c-73.22 0-121.08 44.38-121.08 124.72v70.62H22.89V288h81.39v224h100.17V288z'],
+  Steam: ['0 0 496 512', 'M496 256c0 137-111.2 248-248.4 248-113.8 0-209.6-76.3-239-180.4l95.2 39.3c6.4 32.1 34.9 56.4 68.9 56.4 39.2 0 71.9-32.4 70.2-73.5l84.5-60.2c52.1 1.3 95.8-40.9 95.8-93.5 0-51.6-42-93.5-93.7-93.5s-93.7 42-93.7 93.5v1.2L176.6 279c-15.5-.9-30.7 3.4-43.5 12.1L0 236.1C10.2 108.4 117.1 8 247.6 8 384.8 8 496 119 496 256zM155.7 384.3l-30.5-12.6a52.79 52.79 0 0 0 27.2 25.8c26.9 11.2 57.8-1.6 69-28.4 5.4-13 5.5-27.3.1-40.3-5.4-13-15.5-23.2-28.5-28.6-12.9-5.4-26.7-5.2-38.9-.6l31.5 13c19.8 8.2 29.2 30.9 20.9 50.7-8.3 19.9-31 29.2-50.8 21zm173.8-129.9c-34.4 0-62.4-28-62.4-62.3s28-62.3 62.4-62.3 62.4 28 62.4 62.3-27.9 62.3-62.4 62.3zm.1-15.6c25.9 0 46.9-21 46.9-46.8 0-25.9-21-46.8-46.9-46.8s-46.9 21-46.9 46.8c.1 25.8 21.1 46.8 46.9 46.8z'],
+};
+const socialName = host => host === 'x.com' || host.endsWith('.x.com') ? 'X' : host === 't.me' || host === 'telegram.me' ? 'Telegram'
+  : [['discord', 'Discord'], ['youtu', 'YouTube'], ['twitch', 'Twitch'], ['twitter', 'Twitter'], ['github', 'GitHub'], ['instagram', 'Instagram'],
+    ['tiktok', 'TikTok'], ['facebook', 'Facebook'], ['steamcommunity', 'Steam']].find(([k]) => host.includes(k))?.[1];
 function socialIcon(u) {
-  const host = u.replace(/^https?:\/\/(www\.)?/, '').split('/')[0];
-  const id = /github/.test(host) ? 'gh' : /youtu/.test(host) ? 'yt' : /twitch/.test(host) ? 'tw' : 'link';
-  const name = {gh: 'GitHub', yt: 'YouTube', tw: 'Twitch', link: host}[id];
-  return `<a class="social" href="${esc(u)}" target="_blank" rel="noopener" aria-label="${esc(name)}" data-tip="<b>${esc(name)}</b><small>${esc(u.replace(/^https?:\/\/(www\.)?/, ''))}</small>">${ico(id)}</a>`;
+  const bare = u.replace(/^https?:\/\/(www\.)?/, ''), host = bare.split('/')[0].toLowerCase();
+  const name = socialName(host), art = SOCIAL[name];
+  const svg = art ? `<svg class="ico brand" viewBox="${art[0]}" aria-hidden="true"><path d="${art[1]}"/></svg>` : ico('link');
+  return `<a class="social" href="${esc(u)}" target="_blank" rel="noopener" aria-label="${esc(name || host)}" data-tip="<b>${esc(name || host)}</b><small>${esc(bare)}</small>">${svg}</a>`;
 }
 // Inline profile editor. Rhythia keeps the bio (10,000 characters) and two social links;
 // pinned scores are managed here too, as a draft until Save. The links help is the sentence Settings shows
@@ -188,11 +222,32 @@ function edPins() {
   return list.map((s, i) => `<li><i style="background-image:${cssUrl(s.thumb)}"></i><span title="${esc(s.beatmapTitle)}">${esc(s.beatmapTitle)}<small class="num">${fmt(s.raw)} RP · ${fmt(s.acc, 2)}% · ${s.speedKey}×</small></span>
     <button class="iconbtn" type="button" data-pin-drop="${i}" aria-label="Unpin" data-tip="<b>Unpin</b><small>Applied when you save</small>">${ico('x')}</button></li>`).join('');
 }
+// Rhythia's formatting buttons for About me: [key, name, what the button shows, before, after, placeholder, whole lines].
+const FMT = [['bold', 'Bold', '<b>B</b>', '**', '**', 'text'], ['italic', 'Italic', '<i>I</i>', '*', '*', 'text'], ['strike', 'Strikethrough', '<s>S</s>', '~~', '~~', 'text'],
+  ['heading', 'Heading', 'H', '## ', '', 'Heading', true], ['link', 'Link', 'Link', '[', '](Enter link)', 'link text'], ['list', 'List', 'List', '- ', '', 'List item', true],
+  ['image', 'Image', 'Image', '![', '](Enter link)', 'image description']];
+// Wraps the selection (or a placeholder) in the button's marks, or marks each selected line; the browser's own
+// undo takes it back. Past 10,000 characters nothing changes, as on Rhythia.
+function formatBio(key) {
+  const ta = $('#bio-input'), f = FMT.find(x => x[0] === key);
+  if (!ta || !f) return;
+  const [, , , before, after, placeholder, lines] = f, v = ta.value;
+  let a = ta.selectionStart, b = ta.selectionEnd;
+  if (lines) { a = v.lastIndexOf('\n', a - 1) + 1; const e = v.indexOf('\n', b > a && v[b - 1] === '\n' ? b - 1 : b); b = e < 0 ? v.length : e; }
+  const sel = v.slice(a, b) || placeholder;
+  const text = lines ? sel.split('\n').map(l => before + l).join('\n') : before + sel + after;
+  if (v.length - (b - a) + text.length > 10000) return;
+  ta.focus(); ta.setSelectionRange(a, b);
+  if (!document.execCommand?.('insertText', false, text)) { ta.value = v.slice(0, a) + text + v.slice(b); ta.dispatchEvent(new Event('input', {bubbles: true})); }
+  if (!lines) ta.setSelectionRange(a + before.length, a + before.length + sel.length);
+}
 function editor() {
   const d = S.draft;
   return `<div class="editor">
     <div class="ed-l"><label for="bio-input">About me</label><small class="num" id="bio-count">${fmt(d.bio.length)} / 10,000</small></div>
+    <div class="ed-fmt" role="group" aria-label="Formatting">${FMT.map(([k, l, g]) => `<button class="iconbtn" type="button" data-fmt="${k}" aria-label="${l}" data-tip="${l}">${g}</button>`).join('')}</div>
     <textarea id="bio-input" rows="5" maxlength="10000">${esc(d.bio)}</textarea>
+    <p class="cap ed-warn">Inappropriate content gets an account banned or restricted for good. That includes links to NSFW content, images and explicit descriptions.</p>
     <div class="ed-l"><span>Social links</span></div>
     <div class="ed-links">${[0, 1].map(i => `<input class="field" id="link-${i}" type="url" inputmode="url" placeholder="https://github.com" aria-label="Social link ${i + 1}" value="${esc(d.links[i] || '')}">`).join('')}</div>
     <p class="cap ed-help">${SOCIAL_HELP}</p>
@@ -254,7 +309,8 @@ async function saveShowcase(next, done) {
   if (ac.signal.aborted) return;
   if (!S.editing) refreshIntro();
 }
-/* Friends: the signed-in player's own list, online first. Rhythia shares it only with its owner. */
+/* Friends: the signed-in player's own list, online first, with whether each one added them back and Remove, as on
+   Rhythia's Friends page. Rhythia shares it only with its owner. */
 let friendsSeq = 0;
 async function openFriends() {
   const dlg = $('#pick'), seq = ++friendsSeq;
@@ -273,10 +329,42 @@ async function openFriends() {
     const n = list.filter(f => f.on).length;
     $('#fr-list').innerHTML = list.length
       ? `<p class="fr-sum">${n ? `<span class="fr-dot"></span>${n === 1 ? 'One friend is' : `${n} friends are`} playing now` : 'No friends online'}</p>`
-        + list.map((f, i) => `<a class="fr-row fadein ${f.on ? 'on' : ''}" style="animation-delay:${Math.min(i, 20) * 20}ms" href="/player/${esc(f.id)}"><i class="av" style="background-image:${cssUrl(f.avatar_url)}">${f.on ? '<span class="fr-dot"></span>' : ''}</i><span class="fr-name">${esc(f.username)}${f.flag ? `<img class="flg" src="${SITE}/flags/${esc(f.flag)}.svg" alt="${esc(f.flag)}">` : ''}</span><span class="cap">${f.on ? 'Playing now' : 'Profile'}</span></a>`).join('')
+        + list.map((f, i) => `<div class="fr-item fadein" style="animation-delay:${Math.min(i, 20) * 20}ms"><a class="fr-row ${f.on ? 'on' : ''}" href="/player/${esc(f.id)}"><i class="av" style="background-image:${cssUrl(f.avatar_url)}">${f.on ? '<span class="fr-dot"></span>' : ''}</i><span class="fr-name">${esc(f.username)}${f.flag ? `<img class="flg" src="${SITE}/flags/${esc(f.flag)}.svg" alt="${esc(f.flag)}">` : ''}</span><span class="cap">${f.on ? '<b>Playing now</b> · ' : ''}${f.is_mutual ? 'Mutual friend' : 'Not mutual'}</span></a>`
+          + `<button class="btn mini fr-rm" type="button" data-fr-remove="${esc(f.id)}" data-fr-name="${esc(f.username)}" aria-label="Remove ${esc(f.username)} from your friends">Remove</button></div>`).join('')
       : '<div class="empty"><b>No friends yet</b>Open a player’s profile and choose Add friend.</div>';
   } catch (e) {
     if (seq === friendsSeq && dlg.open && !ac.signal.aborted) $('#fr-list').innerHTML = `<div class="empty"><b>Could not load your friends</b>${esc(e.message)}</div>`;
+  }
+}
+
+// Remove in the friends window: the first click asks (for four seconds), the second removes. True once removed.
+const frSure = {btn: null, timer: 0};
+function frAsk(btn) {
+  if (frSure.btn && frSure.btn !== btn) { frSure.btn.textContent = 'Remove'; frSure.btn.classList.remove('sure'); }
+  clearTimeout(frSure.timer);
+  frSure.btn = btn;
+  if (!btn) return;
+  btn.textContent = 'Remove?'; btn.classList.add('sure');
+  frSure.timer = setTimeout(() => frAsk(null), 4000);
+}
+async function removeFromFriends(btn) {
+  if (btn.disabled) return false;
+  if (frSure.btn !== btn) { frAsk(btn); return false; }
+  clearTimeout(frSure.timer); frSure.btn = null;
+  const {frRemove: id, frName: name} = btn.dataset;
+  btn.disabled = true; btn.textContent = 'Removing…';
+  try {
+    await ctx.actions.removeFriend(id);
+    RhythiaX.ExodusData.forget(id);
+    U.friend_count = Math.max(0, (U.friend_count || 1) - 1);
+    btn.closest('.fr-item')?.remove();
+    const count = $('#pick .cmp-head .num'); if (count) count.textContent = fmt(U.friend_count);
+    toast(`${name} is no longer on your friends list.`);
+    return true;
+  } catch (err) {
+    btn.disabled = false; btn.textContent = 'Remove'; btn.classList.remove('sure');
+    toast(`Could not remove ${name}: ${RhythiaX.ExodusKit.failure(err)}`);
+    return false;
   }
 }
 
@@ -311,17 +399,17 @@ function intro() {
   const raw = String(U.about_me || '');
   const text = bioText(raw);
   const links = socialLinks(raw);
-  // With the title beside it, the showcase gets its own row below both, so a long About never leaves the title column empty.
+  // With the title beside it, the showcase goes under the shorter of the two columns (pages/profile.js foldBio).
   const side = ON('titleProgression'), extras = S.editing ? '' : showcaseItems() + showcase(), below = side && extras;
   return `<div class="container reveal" id="intro"><div class="intro ${side ? '' : 'solo'} ${below ? 'has-more' : ''}">
     <section class="panel" aria-labelledby="about-h">
       <div class="about-head"><h3 id="about-h">${S.editing ? 'Edit profile' : 'About'}</h3><div class="socials">${links.map(socialIcon).join('')}${S.viewer === 'owner' && !S.editing ? `<button class="social" type="button" data-edit-bio aria-label="Edit profile" data-tip="<b>Edit profile</b><small>About me, social links and pinned scores</small>">${ico('edit')}</button>` : ''}</div></div>
-      ${S.editing ? editor() : `<div class="bio-wrap ${S.bioOpen ? 'open' : ''}"><div class="bio md">${md(text) || '<span class="cap">No bio yet.</span>'}</div><button class="link bio-more" type="button" data-bio-more hidden>${S.bioOpen ? 'Show less' : 'Show more'}</button></div>${below ? '' : extras}`}
+      ${S.editing ? editor() : `<div class="bio-wrap ${S.bioOpen ? 'open' : ''}"><div class="bio md">${md(text) || '<span class="cap">No bio yet.</span>'}</div><button class="btn bio-more" type="button" data-bio-more hidden>${S.bioOpen ? 'Show less' : 'Show more'}</button></div>${below ? '' : extras}`}
     </section>
     ${ON('titleProgression') ? c.title.html() : ''}
     ${below ? `<section class="panel intro-more" aria-label="Showcase">${extras}</section>` : ''}
   </div></div>`;
 }
 
-return {hero, intro, refreshEdPins, SHOWCASE_MAX, saveShowcase, openFriends, picker, openPicker, runPicker};
+return {hero, intro, formatBio, refreshEdPins, SHOWCASE_MAX, saveShowcase, openFriends, removeFromFriends, picker, openPicker, runPicker};
 };

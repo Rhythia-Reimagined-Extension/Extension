@@ -35,6 +35,24 @@ body[data-rhythiax-theme] #root .bg-white\/\[0\.08\] {
    background-color: var(--rhythiax-inner-surface) !important;
    border-color: var(--rhythiax-border) !important;
 }
+/* Rhythia's dropdown menus (the account menu) are put under <body>, outside #root: the same raised surface, text
+   and lines, and the item under the pointer or keyboard takes the accent's tint. */
+body[data-rhythiax-theme] [data-radix-popper-content-wrapper] > [role="menu"] {
+   background-color: var(--rhythiax-inner-surface) !important;
+   border-color: var(--rhythiax-border) !important;
+   color: var(--rhythiax-text-strong) !important;
+}
+body[data-rhythiax-theme] [data-radix-popper-content-wrapper] > [role="menu"] [role="separator"] {
+   background-color: var(--rhythiax-border) !important;
+}
+/* Notifications is a plain button in the menu, with Rhythia's white text of its own. */
+body[data-rhythiax-theme] [data-radix-popper-content-wrapper] > [role="menu"] button.text-white {
+   color: var(--rhythiax-text-strong) !important;
+}
+body[data-rhythiax-theme] [data-radix-popper-content-wrapper] > [role="menu"] :is([role="menuitem"]:is([data-highlighted], :focus), button:is(:hover, :focus)) {
+   background-color: color-mix(in srgb, var(--rhythiax-accent) 14%, var(--rhythiax-inner-surface)) !important;
+   color: var(--rhythiax-text-strong) !important;
+}
 body[data-rhythiax-theme] #root .bg-control,
 body[data-rhythiax-theme] #root .bg-control,
 body[data-rhythiax-theme] #root .focus\:bg-control-hover,

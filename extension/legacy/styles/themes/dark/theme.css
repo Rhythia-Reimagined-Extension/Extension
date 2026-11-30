@@ -41,14 +41,14 @@ body[data-rhythiax-theme="dark"] #root div:has(> .pointer-events-none[class*="bg
   color: #fff !important;
 }
 
-/* Built-in Dark keeps the search box, the changelog button and the active link neutral.
+/* Built-in Dark keeps the search box, the changelog button and the active link neutral; the top bar's own
+   buttons are Rhythia's (below).
    An own theme built on this stylesheet (theme.js marks <html> with data-rhythiax-own-theme) gets the
    bridge's instead, tinted with its accent (bridge/native-surfaces.css, native-final.css). :where() adds no
    specificity, so for built-in Dark these rules win exactly as before. */
 :where(html:not([data-rhythiax-own-theme])) body[data-rhythiax-theme="dark"] #root button[role="combobox"],
 :where(html:not([data-rhythiax-own-theme])) body[data-rhythiax-theme="dark"] #root .fixed.top-0 a[href="/changelog"],
-:where(html:not([data-rhythiax-own-theme])) body[data-rhythiax-theme="dark"] #root .fixed.top-0 a[aria-label="Changelog"],
-:where(html:not([data-rhythiax-own-theme])) body[data-rhythiax-theme="dark"] #root .fixed.top-0 [class*="bg-[#2F4184]"] {
+:where(html:not([data-rhythiax-own-theme])) body[data-rhythiax-theme="dark"] #root .fixed.top-0 a[aria-label="Changelog"] {
   background: var(--rhythiax-inner-surface) !important;
   border: 1px solid var(--rhythiax-border-strong) !important;
   color: var(--rhythiax-text-strong) !important;
@@ -56,11 +56,22 @@ body[data-rhythiax-theme="dark"] #root div:has(> .pointer-events-none[class*="bg
 
 :where(html:not([data-rhythiax-own-theme])) body[data-rhythiax-theme="dark"] #root button[role="combobox"]:hover,
 :where(html:not([data-rhythiax-own-theme])) body[data-rhythiax-theme="dark"] #root .fixed.top-0 a[href="/changelog"]:hover,
-:where(html:not([data-rhythiax-own-theme])) body[data-rhythiax-theme="dark"] #root .fixed.top-0 a[aria-label="Changelog"]:hover,
-:where(html:not([data-rhythiax-own-theme])) body[data-rhythiax-theme="dark"] #root .fixed.top-0 [class*="bg-[#2F4184]"]:hover {
+:where(html:not([data-rhythiax-own-theme])) body[data-rhythiax-theme="dark"] #root .fixed.top-0 a[aria-label="Changelog"]:hover {
   background: #24262e !important;
   border-color: rgba(255, 255, 255, .25) !important;
   color: #ffffff !important;
+}
+
+/* The top bar's buttons (language, history, search, account) as on rhythia.com: Rhythia's blue at half strength,
+   no visible border. As specific as the bridge's (bridge/native-surfaces.css), which this file follows. */
+:where(html:not([data-rhythiax-own-theme])) body[data-rhythiax-theme="dark"] #root .fixed.top-0.left-0.w-full[class*="h-[60px]"] [class*="bg-[#2F4184]"] {
+  background: rgba(47, 65, 132, .5) !important;
+  border-color: transparent !important;
+  color: #ffffff !important;
+}
+
+:where(html:not([data-rhythiax-own-theme])) body[data-rhythiax-theme="dark"] #root .fixed.top-0.left-0.w-full[class*="h-[60px]"] [class*="bg-[#2F4184]"]:hover {
+  background: #344a9e !important;
 }
 
 :where(html:not([data-rhythiax-own-theme])) body[data-rhythiax-theme="dark"] #root button[role="combobox"] svg,

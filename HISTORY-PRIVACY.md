@@ -1,6 +1,6 @@
 # Privacy — independent player-history service
 
-Updated November 21, 2026. This notice explains what the player-history service behind Reimagined keeps about Rhythia players, why, for how long, and how to have it shown, corrected or removed. A few legal questions are still being worked on; they are listed at the end.
+Updated November 29, 2026. This notice explains what the player-history service behind Reimagined keeps about Rhythia players, why, for how long, and how to have it shown, corrected or removed. A few legal questions are still being worked on; they are listed at the end.
 
 Contact: **Shuriel**, a private operator based in Poland · [privacy@shuriel.com](mailto:privacy@shuriel.com) (the same inbox as contact@shuriel.com)
 
@@ -23,10 +23,10 @@ Contact: **Shuriel**, a private operator based in Poland · [privacy@shuriel.com
 | A daily copy of Rhythia's public leaderboard: the top 50,000 players in Standard and the top 200 in Spin and VR, with ID, position, rhythm points and country, but no names | Private counts and summaries, such as players new to the leaderboard or rank changes. Not shown by the service. |
 | An hourly check of the top 5,000 leaderboard (position, rhythm points and play count), a trial that ended on November 6, 2026 | Testing a lighter way to read profiles. Private, and deleted within 30 days of being read. |
 | The last ban status seen, and when | To check why a profile cannot be read. Private and never shown. A missing profile is not taken to be banned. |
-| Maps: Rhythia's public map details and lists, including each mapper's public name and ID, and how each map plays, worked out from its file | Reimagined's map features (map types and map search). The notes themselves stay private. A map the service does not know can be asked for from its map page; it is read within a day (at most 300 such maps a day). A few maps are deliberately given a different type, depending on the access key, so copies of the map types can be recognised. |
-| Optional visit reports from Reimagined's Classic look: the viewed player's ID and counts | To find public profiles to collect. Private; a report never names the visitor's account. |
-| Connection information: IP address, what was asked for, time and the answer | To answer, keep fair limits and stop abuse. Counters are never saved and are cleared at the end of each day, and the seven-day totals used to set future limits no longer name the key or address once the day ends. The operator sees a private report of keys and addresses that hit the limits and can block them. The service's own log keeps only a shortened address. |
-| Access keys | To give full history to Reimagined and limit automated copying. Keys are checked, not stored; only a daily count of keys used and issued is kept. |
+| Maps: Rhythia's public map details and lists, including each mapper's public name and ID, and how each map plays, worked out from its file | Reimagined's map features (map types and map search). The notes themselves stay private. A map the service does not know is read within a day of someone opening its page. A few maps are deliberately given a different type, depending on the access key, so copies of the map types can be recognised. |
+| Optional visit reports from Reimagined (both looks): the viewed player's ID and counts | To find public profiles to collect. Private; a report never names the visitor's account. |
+| Connection information: IP address, what was asked for, time and the answer | To answer, keep fair limits and stop abuse. Limit counters stay in memory and are cleared each day; seven-day totals stop naming the key or address once the day ends. The operator sees a private report of keys and addresses that hit the limits and can block them. The service's own log keeps only a shortened address. |
+| Access keys | To give full history to Reimagined and limit automated copying. Keys are checked, not stored; only daily counts of keys used (that day and over the last seven days) and issued are kept. |
 | Diagnostics: unexpected answers from Rhythia's API | To find and fix collection problems. Private. |
 | Requests and exclusions | To handle your requests and make sure a removed player is not collected again. |
 

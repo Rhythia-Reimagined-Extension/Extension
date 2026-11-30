@@ -176,7 +176,7 @@ dialog textarea{height:220px;resize:vertical;outline:none}
       <div class="foot"><div class="state"></div><button class="act primary wide" data-save>Save theme</button>
         <div class="links${saved ? ' split' : ''}"><button class="lnk" data-cancel>Cancel</button>${saved ? '<button class="act sm danger del" data-delete>Delete theme</button>' : ''}</div></div>
       <input type="file" accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm" hidden data-file>
-      <dialog class="exp"><h3>Theme file</h3><p>Copy it to share the theme. A background picture is not included.</p><pre></pre><form method="dialog" class="dbtns"><button class="act primary">Close</button></form></dialog>
+      <dialog class="exp"><h3>Theme file</h3><p>Copy it to share the theme. Built-in pictures come with it; your own picture or video does not.</p><pre></pre><form method="dialog" class="dbtns"><button class="act primary">Close</button></form></dialog>
       <dialog class="imp"><h3>Import a theme</h3><p>Paste a theme file. It replaces what you have in the editor.</p><textarea spellcheck="false" aria-label="Theme file"></textarea><div class="dbtns"><button class="act" data-closedlg>Cancel</button><button class="act primary" data-doimport>Import</button></div></dialog>
       <dialog class="ask"><h3></h3><p></p><form method="dialog" class="dbtns"><button class="act" value="">Cancel</button><button class="act danger solid" value="yes"></button></form></dialog></div>`;
     document.documentElement.appendChild(host);
@@ -227,7 +227,10 @@ dialog textarea{height:220px;resize:vertical;outline:none}
   // The theme in small: the background (with the picture), Rhythia's top bar, a card with text and the accent.
   function miniBg() {
     const T = S.T;
-    return S.R.picture ? `linear-gradient(color-mix(in srgb,${T.page} ${T.bgDim}%,transparent) 0 0),var(--ed-pic) ${T.bgX}% ${T.bgY}%/cover` : S.X.gradient([T.page, T.page2].filter(Boolean), T.dir);
+    const dim = `linear-gradient(color-mix(in srgb,${T.page} ${T.bgDim}%,transparent) 0 0)`;
+    // A picture that comes with Reimagined (shared/theme-pictures.js); like the others it holds no double quote.
+    if (S.R.sample) return `${dim},${RhythiaX.ThemePictures.css(T.bg.sample)}`;
+    return S.R.picture ? `${dim},var(--ed-pic) ${T.bgX}% ${T.bgY}%/cover` : S.X.gradient([T.page, T.page2].filter(Boolean), T.dir);
   }
   function miniHtml() {
     const R = S.R, tk = R.tokens;
@@ -329,18 +332,18 @@ dialog textarea{height:220px;resize:vertical;outline:none}
     if (k === 'gradient') body = `<div class="prop"><div class="top"><span class="lbl">First colour</span>${colour('page', T.page, 'First colour')}</div></div>
       <div class="prop"><div class="top"><span class="lbl">Second colour</span>${colour('page2', T.page2, 'Second colour')}</div>${seg('dir', S.CT.DIRS)}<div class="note${S.R.mixed ? ' bad' : ''}" data-note="page2">${noteOf('page2')}</div></div>`;
     if (k === 'picture') {
-      body = `<div class="prop">${bg ? `<div class="file">${esc(bg.name || (bg.video ? 'Your video' : 'Your picture'))}</div>` : ''}
+      body = `<div class="prop">${bg ? `<div class="file">${esc(bg.sample ? 'A picture that comes with Reimagined' : bg.name || (bg.video ? 'Your video' : 'Your picture'))}</div>` : ''}
         <div class="acts"><button class="act" data-up>${bg ? 'Add new' : 'Upload a picture or video'}</button>${bg ? '<button class="act" data-remove>Remove</button>' : ''}</div>
         <div class="note">${bg?.video ? 'Videos play muted. ' : ''}Image or GIF up to 8 MB, MP4 or WebM up to 20 MB.</div>${uploadsHtml()}</div>`
         + (bg && S.media ? '<div class="prop"><button class="act wide" data-frompic>Use the picture&#39;s colours</button><div class="note">Sets the page colour, accent and darkening from the picture. Done for you when you add one.</div></div>' : '')
         + colourRow('page', 'Page colour');
-      if (bg) body += segRow('bgFit', 'Fit', [['cover', 'Fill screen'], ['contain', 'Fit inside']]) + rangeRow('bgDim') + rangeRow('bgBlur');
+      if (bg) body += (bg.sample ? '' : segRow('bgFit', 'Fit', [['cover', 'Fill screen'], ['contain', 'Fit inside']])) + rangeRow('bgDim') + rangeRow('bgBlur');
     }
     return `<div class="sec"><h4>Background</h4><div class="seg">${[['solid', 'Colour'], ['gradient', 'Gradient'], ['picture', 'Picture']].map(([o, l]) => `<button data-bgkind="${o}" aria-pressed="${k === o}">${l}</button>`).join('')}</div>${body}</div>`;
   }
   function basicHtml() {
     const T = S.T, CT = S.CT;
-    return `<div class="sec"><div class="mini" aria-hidden="true" style='background:${miniBg()}'>${miniHtml()}</div>
+    return `<div class="sec"><div class="mini" aria-hidden="true" style="background:${miniBg()}">${miniHtml()}</div>
         <div class="presets">${CT.PRESETS.map(p => `<button class="preset" data-preset="${p.n}" aria-pressed="${p.page === T.page && p.accent === T.accent && !T.page2}"><i style="background:${p.page};--a:${p.accent}"></i>${p.n}</button>`).join('')}</div></div>
       ${backgroundSec()}
       <div class="sec"><h4>Accent</h4><div class="quick">${CT.QUICK.map(q => `<button style="background:${q}" data-q="${q}" aria-pressed="${q === T.accent}" aria-label="${q}"></button>`).join('')}</div>
@@ -353,7 +356,7 @@ dialog textarea{height:220px;resize:vertical;outline:none}
     const bg = S.T.bg;
     return `<div class="sec" data-hl="cards"><h4>Panels</h4>${colourRow('panel', 'Colour', true)}${rangeRow('panelClear')}${rangeRow('panelBlur')}</div>
       <div class="sec"><h4>Text</h4>${colourRow('text', 'Colour', true)}</div>
-      ${bg ? `<div class="sec"><h4>Background picture</h4>${['bgZoom', 'bgX', 'bgY'].map(k => rangeRow(k)).join('')}</div>` : ''}
+      ${bg && !bg.sample ? `<div class="sec"><h4>Background picture</h4>${['bgZoom', 'bgX', 'bgY'].map(k => rangeRow(k)).join('')}</div>` : ''}
       <div class="sec"><h4>Readability</h4><div class="checks">${checksHtml()}</div></div>
       <div class="sec"><h4>Theme file</h4><div class="acts"><button class="act" data-export>Export</button><button class="act" data-import>Import</button></div></div>`;
   }
@@ -412,10 +415,11 @@ dialog textarea{height:220px;resize:vertical;outline:none}
     await area.remove(CT.imageKey(id));
     close();
   }
-  // A theme file is the theme without its id and picture; a pasted one keeps this theme's id.
+  // A theme file is the theme without its id and own picture (a picture that comes with Reimagined is only its name,
+  // so it stays); a pasted one keeps this theme's id.
   function exportTheme() {
     const { id, bg, image, base, ...t } = S.T;
-    S.$('dialog.exp pre').textContent = JSON.stringify({ format: 'rhythiax-classic-theme', version: 1, ...t, name: S.$('.name').value.trim() || t.name }, null, 2);
+    S.$('dialog.exp pre').textContent = JSON.stringify({ format: 'rhythiax-classic-theme', version: 1, ...t, ...(bg?.sample ? { bg: { sample: bg.sample } } : {}), name: S.$('.name').value.trim() || t.name }, null, 2);
     S.$('dialog.exp').showModal();
   }
   function importTheme() {

@@ -37,7 +37,7 @@ var RhythiaX = RhythiaX || {};
       </svg>`;
     }
     if (/^[A-Z]{2}$/.test(c)) {
-      return `<img src="/flags/${c.toLowerCase()}.svg" alt="${RhythiaX.escapeHtml(c)}" style="width:16px;height:11px;border-radius:2px;vertical-align:-1px;display:inline-block;margin-right:4px;" onerror="this.outerHTML='<span style=\\'margin-right:4px;\\'>${RhythiaX.escapeHtml(c)}</span>'">`;
+      return `<img src="/flags/${c}.svg" alt="${RhythiaX.escapeHtml(c)}" style="width:16px;height:11px;border-radius:2px;vertical-align:-1px;display:inline-block;margin-right:4px;" onerror="this.outerHTML='<span style=\\'margin-right:4px;\\'>${RhythiaX.escapeHtml(c)}</span>'">`;
     }
     return `<span style="margin-right:4px;">${RhythiaX.escapeHtml(c)}</span>`;
   }
@@ -71,10 +71,10 @@ var RhythiaX = RhythiaX || {};
     const fmt = (v, d) => Number(v).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
     const rp = v => `${fmt(v, 0)} RP`, pct = v => `${fmt(v * 100, 0)}%`;
     const rows = [
-      ['Average Play', a.avgRp, b.avgRp, rp, rp],
-      ['Best Play', a.bestRp, b.bestRp, rp, rp],
-      ['Full Combos', a.fullCombos, b.fullCombos, v => fmt(v, 0), v => fmt(v, 0)],
-      ['Map Difficulty', a.stars, b.stars, v => `★ ${fmt(v, 2)}`, v => fmt(v, 2)],
+      ['Average play', a.avgRp, b.avgRp, rp, rp],
+      ['Best play', a.bestRp, b.bestRp, rp, rp],
+      ['Full combos', a.fullCombos, b.fullCombos, v => fmt(v, 0), v => fmt(v, 0)],
+      ['Map difficulty', a.stars, b.stars, v => `★ ${fmt(v, 2)}`, v => fmt(v, 2)],
       ['Played at 1.45×', a.fast, b.fast, pct, pct],
     ].filter(([, x, y]) => x != null && y != null);
     if (!rows.length) return '';
@@ -110,23 +110,23 @@ var RhythiaX = RhythiaX || {};
     const spdPillClass = spdDelta >= 0 ? 'is-pos' : 'is-neg';
 
     const missPillText = missDelta <= 0
-      ? '-' + Math.abs(missDelta).toFixed(2) + '% Cleaner'
-      : '+' + missDelta.toFixed(2) + '% More Misses';
+      ? '-' + Math.abs(missDelta).toFixed(2) + '% cleaner'
+      : '+' + missDelta.toFixed(2) + '% more misses';
     const missPillClass = missDelta <= 0 ? 'is-pos' : 'is-neg';
 
     const winsPillText = winsDelta >= 0
-      ? '+' + winsDelta + ' Maps Lead'
-      : winsDelta + ' Maps Behind';
+      ? '+' + winsDelta + ' maps ahead'
+      : winsDelta + ' maps behind';
     const winsPillClass = winsDelta >= 0 ? 'is-pos' : 'is-neg';
 
     const activeWins = isRefP1 ? battle.p1Wins : battle.p2Wins;
-    const betterTitle = `Better in ${activeWins} ${activeWins === 1 ? 'Map' : 'Maps'}`;
+    const betterTitle = `Better in ${activeWins} ${activeWins === 1 ? 'map' : 'maps'}`;
 
     return `
         <!-- Header -->
         <div class="rhythiax-modal-header">
           <div class="rhythiax-modal-headline">
-            <h2>Player Comparison</h2>
+            <h2>Player comparison</h2>
             <p>${battle.totalShared} shared maps</p>
           </div>
           <div class="rhythiax-modal-actions">
@@ -148,9 +148,9 @@ var RhythiaX = RhythiaX || {};
                 <div class="rhythiax-card-name-row">
                   <span class="rhythiax-card-name">${RhythiaX.escapeHtml(p1.username)}</span>
                   ${isRefP1
-                    ? '<span class="rhythiax-card-perspective-badge">COMPARING AS</span>'
+                    ? '<span class="rhythiax-card-perspective-badge">Comparing as</span>'
                     : '<span class="rhythiax-card-switch-hint">Click to compare as ' + RhythiaX.escapeHtml(p1.username) + '</span>'}
-                  ${battle.p1Wins > battle.p2Wins ? `<span class="rhythiax-card-lead-badge">LEAD (${battle.p1Wins})</span>` : ''}
+                  ${battle.p1Wins > battle.p2Wins ? `<span class="rhythiax-card-lead-badge">Lead (${battle.p1Wins})</span>` : ''}
                 </div>
                 <div class="rhythiax-card-ranks">
                   <span>${RhythiaX.escapeHtml(p1.player?.globalRank || p1.globalRank || '#—')} Global</span>
@@ -161,7 +161,7 @@ var RhythiaX = RhythiaX || {};
             </div>
             <div class="rhythiax-card-right">
               <div class="rhythiax-card-wins-val">${battle.p1Wins} / ${battle.totalShared}</div>
-              <div class="rhythiax-card-wins-lbl">Map Wins</div>
+              <div class="rhythiax-card-wins-lbl">Map wins</div>
             </div>
           </div>
 
@@ -175,9 +175,9 @@ var RhythiaX = RhythiaX || {};
                 <div class="rhythiax-card-name-row">
                   <span class="rhythiax-card-name">${RhythiaX.escapeHtml(p2.username)}</span>
                   ${!isRefP1
-                    ? '<span class="rhythiax-card-perspective-badge">COMPARING AS</span>'
+                    ? '<span class="rhythiax-card-perspective-badge">Comparing as</span>'
                     : '<span class="rhythiax-card-switch-hint">Click to compare as ' + RhythiaX.escapeHtml(p2.username) + '</span>'}
-                  ${battle.p2Wins > battle.p1Wins ? `<span class="rhythiax-card-lead-badge">LEAD (${battle.p2Wins})</span>` : ''}
+                  ${battle.p2Wins > battle.p1Wins ? `<span class="rhythiax-card-lead-badge">Lead (${battle.p2Wins})</span>` : ''}
                 </div>
                 <div class="rhythiax-card-ranks">
                   <span>${RhythiaX.escapeHtml(p2.player?.globalRank || p2.globalRank || '#—')} Global</span>
@@ -188,7 +188,7 @@ var RhythiaX = RhythiaX || {};
             </div>
             <div class="rhythiax-card-right">
               <div class="rhythiax-card-wins-val">${battle.p2Wins} / ${battle.totalShared}</div>
-              <div class="rhythiax-card-wins-lbl">Map Wins</div>
+              <div class="rhythiax-card-wins-lbl">Map wins</div>
             </div>
           </div>
         </div>
@@ -221,12 +221,12 @@ var RhythiaX = RhythiaX || {};
                 <circle class="rhythiax-radar-dot-p1" cx="${p1Coords.left.x}" cy="${p1Coords.left.y}" r="3.2"/>
 
                 <!-- Axis vertex labels - perfectly centered and balanced -->
-                <text x="135" y="18" text-anchor="middle" fill="currentColor" font-size="10" font-weight="800" letter-spacing="0.05em">ACCURACY</text>
-                <text x="208" y="102" text-anchor="start" fill="currentColor" font-size="10" font-weight="800" letter-spacing="0.05em">SPEED</text>
-                <text x="135" y="182" text-anchor="middle" fill="currentColor" font-size="10" font-weight="800" letter-spacing="0.05em">CLEANLINESS</text>
-                <text x="63" y="94" text-anchor="end" fill="currentColor" font-size="10" font-weight="800" letter-spacing="0.05em">
-                  <tspan x="63" dy="0">MAP</tspan>
-                  <tspan x="63" dy="12">WINS</tspan>
+                <text x="135" y="18" text-anchor="middle" fill="currentColor" font-size="10.5" font-weight="600">Accuracy</text>
+                <text x="208" y="102" text-anchor="start" fill="currentColor" font-size="10.5" font-weight="600">Speed</text>
+                <text x="135" y="182" text-anchor="middle" fill="currentColor" font-size="10.5" font-weight="600">Cleanliness</text>
+                <text x="63" y="94" text-anchor="end" fill="currentColor" font-size="10.5" font-weight="600">
+                  <tspan x="63" dy="0">Map</tspan>
+                  <tspan x="63" dy="12">wins</tspan>
                 </text>
               </svg>
             </div>
@@ -242,7 +242,7 @@ var RhythiaX = RhythiaX || {};
             <!-- Metric 1: Average Accuracy -->
             <div class="rhythiax-bento-card">
               <div class="rhythiax-bento-header">
-                <span class="rhythiax-bento-title">Average Accuracy</span>
+                <span class="rhythiax-bento-title">Average accuracy</span>
                 <span class="rhythiax-bento-pill ${accPillClass}">${accPillText}</span>
               </div>
               <div class="rhythiax-bento-comparison">
@@ -260,7 +260,7 @@ var RhythiaX = RhythiaX || {};
             <!-- Metric 2: Average Speed -->
             <div class="rhythiax-bento-card">
               <div class="rhythiax-bento-header">
-                <span class="rhythiax-bento-title">Average Speed</span>
+                <span class="rhythiax-bento-title">Average speed</span>
                 <span class="rhythiax-bento-pill ${spdPillClass}">${spdPillText}</span>
               </div>
               <div class="rhythiax-bento-comparison">
@@ -278,7 +278,7 @@ var RhythiaX = RhythiaX || {};
             <!-- Metric 3: Average Miss Rate -->
             <div class="rhythiax-bento-card">
               <div class="rhythiax-bento-header">
-                <span class="rhythiax-bento-title">Average Miss Rate</span>
+                <span class="rhythiax-bento-title">Average miss rate</span>
                 <span class="rhythiax-bento-pill ${missPillClass}">${missPillText}</span>
               </div>
               <div class="rhythiax-bento-comparison">
@@ -318,7 +318,7 @@ var RhythiaX = RhythiaX || {};
         <!-- Shared Maps -->
         <div>
           <div class="rhythiax-clashes-header">
-            <span class="rhythiax-clashes-heading">Shared Maps</span>
+            <span class="rhythiax-clashes-heading">Shared maps</span>
             <span class="rhythiax-clashes-count">${battle.totalShared} matching scores</span>
           </div>
 
@@ -333,8 +333,8 @@ var RhythiaX = RhythiaX || {};
             </select>
             <select class="rhythiax-toolbar-select" id="rhythiax-clash-sort">
               <option value="delta">Sort: Biggest difference</option>
-              <option value="acc">Sort: Best Accuracy</option>
-              <option value="speed">Sort: Highest Speed</option>
+              <option value="acc">Sort: Best accuracy</option>
+              <option value="speed">Sort: Highest speed</option>
             </select>
           </div>
 
@@ -373,7 +373,7 @@ var RhythiaX = RhythiaX || {};
       const metaStats = [];
       if (c.difficulty) metaStats.push(`${c.difficulty.toFixed(2)}★`);
       if (c.bpm) metaStats.push(`BPM ${c.bpm}`);
-      if (c.notes) metaStats.push(`${c.notes} Notes`);
+      if (c.notes) metaStats.push(`${c.notes} notes`);
 
       const p1Mods = Array.isArray(c.p1.mods) ? c.p1.mods : [];
       const p2Mods = Array.isArray(c.p2.mods) ? c.p2.mods : [];

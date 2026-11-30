@@ -104,7 +104,7 @@ async function pick(id) {
   cmp.searchSeq++; clearTimeout(cmp.timer);
   $('#cmp').classList.remove('picking');
   body.innerHTML = `<div class="duel">${[0, 1].map(() => `<div class="duelist"><span class="av"></span><div class="who"><div class="skeleton" style="width:60%"></div><div class="skeleton" style="width:40%;margin-top:8px"></div></div></div>`).join('')}</div>
-    <div class="core"><div class="panel" style="height:260px"></div><div class="cards">${'<div class="panel mcard"><div class="skeleton" style="width:50%"></div><div class="skeleton" style="width:80%;margin-top:22px;height:20px"></div></div>'.repeat(4)}</div></div>`;
+    <div class="core"><div class="panel" style="height:260px"></div><div class="panel" style="height:260px"></div></div>`;
   try {
     const [p, sc] = await Promise.all([api('getProfile', {session: '', id: Number(id)}), api('getUserScores', {session: '', id: Number(id), limit: 100})]);
     // Closed, reopened or another player picked meanwhile: this answer is not drawn.
@@ -203,7 +203,7 @@ function verdicts(m, K) {
   add(by(wins[0], wins[1], 1), 'Wins more shared maps', (w, o) => `<b>${wins[w]} of ${total}</b> maps both have in their top 100, against ${wins[o]}${ties ? ` (${ties} even)` : ''}.`);
   add(by(st[0].acc, st[1].acc, .1), 'More accurate', (w, o) => `<b>${fmt(st[w].acc, 2)}%</b> average accuracy on the top 100, against ${fmt(st[o].acc, 2)}%.`);
   add(by(st[0].speed, st[1].speed, .03), 'Plays faster', (w, o) => `<b>${fmt(st[w].speed, 2)}×</b> average speed, against ${fmt(st[o].speed, 2)}×.`);
-  add(by(st[1].miss, st[0].miss, .1), 'Misses less', (w, o) => `<b>${fmt(st[w].miss, 2)}%</b> of notes missed, about ${fmt(st[w].perMap)} a map, against ${fmt(st[o].miss, 2)}% (${fmt(st[o].perMap)} a map).`);
+  add(by(st[1].miss, st[0].miss, .1), 'Misses less', (w, o) => `<b>${fmt(st[w].perMap)}</b> misses per play, against ${fmt(st[o].perMap)} (${fmt(st[w].miss, 2)}% and ${fmt(st[o].miss, 2)}% of notes).`);
   if (st[0].best && st[1].best) add(ratio(st[0].best.raw, st[1].best.raw, 1.03), 'Higher best play',
     (w, o) => `<b>${fmt(st[w].best.raw)} RP</b> on ${esc(st[w].best.beatmapTitle)} at ${st[w].best.speedKey}×, against ${fmt(st[o].best.raw)} RP.`);
   if (st[0].full && st[1].full) add(ratio(st[0].floor, st[1].floor, 1.05), 'Deeper top 100',
@@ -231,7 +231,7 @@ function styleBlock(m, K) {
     const p = m.P[i], rows = K.map(r => [r.k, r.side[i].n]), main = rows.slice().sort((a, b) => b[1] - a[1])[0];
     return `<div class="ps-row"><span class="ps-who" style="color:${p.t}">${esc(p.u.username)}</span>
       <div class="stack">${rows.filter(r => r[1]).map(([k, n]) => `<i style="flex:${n};background:var(--k-${k})" data-tip="<b>${KIND[k][0]}</b><small>${n} of ${known[i]} maps in ${esc(p.u.username)}’s top 100<br>${KIND[k][1]}</small>"></i>`).join('')}</div>
-      <span class="ps-main">${main[1] ? `${main[1] * 2 >= known[i] ? 'Mostly' : 'Most often'} <b>${NOUN[main[0]][0]}</b> · ${main[1]} of ${known[i]}` : '—'}</span></div>`;
+      <span class="ps-main">${main[1] ? RhythiaX.ExodusKit.typeLead(NOUN[main[0]][0], main[1], known[i]) : '—'}</span></div>`;
   }).join('');
   const cards = K.map(r => {
     const [a, b] = order.map(i => r.side[i]), [pa, pb] = order.map(i => m.P[i]), both = a.n && b.n;
@@ -260,7 +260,7 @@ function styleBlock(m, K) {
 }
 
 function renderCompare(first) {
-  const m = model(), {o, P, st, bt, total, wins, me, them} = m, A = st[me], B = st[them], K = kinds(m);
+  const m = model(), {o, P, st, bt, total, wins, me} = m, K = kinds(m);
   // Diamond radar: accuracy (top), speed (right), cleanliness (bottom), map wins (left). Same scaling as the extension.
   const C = {x: 150, y: 116}, R = 76;
   const coords = (s, w) => {
@@ -269,34 +269,22 @@ function renderCompare(first) {
     return `${C.x},${C.y - acc * R} ${C.x + spd * R},${C.y} ${C.x},${C.y + cln * R} ${C.x - win * R},${C.y}`;
   };
   const ring = k => `${C.x},${C.y - R * k} ${C.x + R * k},${C.y} ${C.x},${C.y + R * k} ${C.x - R * k},${C.y}`;
-  const card = (title, va, vb, fa, delta, dTxt, lowWins = false) => {
-    const aLead = lowWins ? va <= vb : va >= vb;
-    return `<div class="panel mcard"><header><span>${title}</span><span class="dpill ${tone(delta)}">${dTxt}</span></header>
-      <div class="pair"><div><small>${esc(P[me].u.username)}</small><b class="num ${aLead ? 'lead' : ''}" style="${aLead ? `color:${P[me].c}` : ''}">${fa(va)}</b></div>
-        <div><small>${esc(P[them].u.username)}</small><b class="num ${!aLead ? 'lead' : ''}" style="${!aLead ? `color:${P[them].c}` : ''}">${fa(vb)}</b></div></div>
-      <div class="split"><i style="flex-grow:${lowWins ? (vb || 1) : (va || 0.01)};background:${P[me].c}"></i><i style="flex-grow:${lowWins ? (va || 1) : (vb || 0.01)};background:${P[them].c}"></i></div></div>`;
-  };
-  const dAcc = A.acc - B.acc, dSpd = A.speed - B.speed, dMiss = B.miss - A.miss, dWin = wins[me] - wins[them];
+  // Each axis names both players' own number on hover.
+  const axis = (label, what, f, attrs) => `<text ${attrs} data-tip="<b>${what}</b><small>${P.map((p, k) => `${esc(p.u.username)} ${f(k)}`).join(' · ')}</small>">${label}</text>`;
   const head = $('#cmp-title'); head.innerHTML = `Compare players<span class="num">${total} shared maps</span>`;
   $('#cmp-body').innerHTML = `<div class="duel">${P.map((p, k) => `<button type="button" class="duelist" style="--pc:${p.c}" aria-pressed="${me === k}" data-ref="${k}" ${me === k ? '' : `data-tip="View as ${esc(p.u.username)}"`}>
         <span class="av" style="background-image:${cssUrl(p.u.avatar_url)}"></span>
         <span class="who"><strong>${esc(p.u.username)}${me === k ? '<span class="as">VIEWING AS</span>' : ''}</strong><span class="cap num">#${fmt(st[k].rank)} global · ${fmt(st[k].rp, 1)} RP</span></span>
         <span class="wins"><b class="num">${wins[k]}<span class="cap"> / ${total}</span></b><span class="cap">map wins</span></span></button>`).join('')}</div>
-    ${summary(m, K)}
     <div class="core">
       <div class="panel radar"><svg viewBox="0 0 300 232" role="img" aria-label="Radar of accuracy, speed, cleanliness and map wins">
           ${[1, .66, .33].map(k => `<polygon points="${ring(k)}" fill="none" style="stroke:rgba(var(--ink),.08)"/>`).join('')}
           <line x1="${C.x}" y1="${C.y - R - 6}" x2="${C.x}" y2="${C.y + R + 6}" style="stroke:rgba(var(--ink),.08)" stroke-dasharray="2 3"/><line x1="${C.x - R - 6}" y1="${C.y}" x2="${C.x + R + 6}" y2="${C.y}" style="stroke:rgba(var(--ink),.08)" stroke-dasharray="2 3"/>
           <polygon class="p2" points="${coords(st[1], wins[1])}" ${first ? '' : 'style="animation:none"'}/><polygon class="p1" points="${coords(st[0], wins[0])}" ${first ? '' : 'style="animation:none"'}/>
-          <text x="${C.x}" y="${C.y - R - 14}" text-anchor="middle">ACCURACY</text><text x="${C.x + R + 12}" y="${C.y + 4}">SPEED</text>
-          <text x="${C.x}" y="${C.y + R + 22}" text-anchor="middle">CLEANLINESS</text><text x="${C.x - R - 12}" y="${C.y + 4}" text-anchor="end">WINS</text>
+          ${axis('ACCURACY', 'Accuracy · top 100', k => fmt(st[k].acc, 2) + '%', `x="${C.x}" y="${C.y - R - 14}" text-anchor="middle"`)}${axis('SPEED', 'Average speed · top 100', k => fmt(st[k].speed, 2) + '×', `x="${C.x + R + 12}" y="${C.y + 4}"`)}
+          ${axis('CLEANLINESS', 'Misses per play · top 100', k => fmt(st[k].perMap), `x="${C.x}" y="${C.y + R + 22}" text-anchor="middle"`)}${axis('WINS', 'Map wins', k => `${wins[k]} of ${total}`, `x="${C.x - R - 12}" y="${C.y + 4}" text-anchor="end"`)}
         </svg><div class="key">${P.map(p => `<span style="--pc:${p.c}">${esc(p.u.username)}</span>`).join('')}</div></div>
-      <div class="cards">
-        ${card('Average accuracy', A.acc, B.acc, v => fmt(v, 2) + '%', dAcc, sgn(dAcc, 2, '%'))}
-        ${card('Average speed', A.speed, B.speed, v => fmt(v, 2) + '×', dSpd, sgn(dSpd, 2, '×'))}
-        ${card('Miss rate', A.miss, B.miss, v => fmt(v, 2) + '%', dMiss, dMiss >= 0 ? `${fmt(dMiss, 2)}% cleaner` : `${fmt(-dMiss, 2)}% more misses`, true)}
-        ${card('Map wins', wins[me], wins[them], v => fmt(v), dWin, dWin >= 0 ? `${dWin} maps ahead` : `${-dWin} maps behind`)}
-      </div>
+      ${summary(m, K)}
     </div>
     <div class="facts-row">
       ${[['Global rank', s => '#' + fmt(s.rank)], ['Rhythm points', s => fmt(s.rp, 1)], ['Play count', s => fmt(s.plays)], ['Playtime', s => fmt(s.time) + 'h']].map(([l, f]) =>
@@ -366,7 +354,7 @@ RhythiaX.ExodusCompare.css = `
 .try-h span{font-weight:500;color:var(--muted)}
 .try-near{margin-top:16px}
 .try-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
-.try-card{display:flex;align-items:center;gap:12px;min-width:0;padding:10px 14px;border:0;border-radius:14px;background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line);color:var(--text);text-align:left;transition:background-color .15s,box-shadow .15s,transform .2s var(--ease)}
+.try-card{display:flex;align-items:center;gap:12px;min-width:0;padding:10px 14px;border:0;border-radius:5px;background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line);color:var(--text);text-align:left;transition:background-color .15s,box-shadow .15s,transform .2s var(--ease)}
 .try-card:not(.is-load):hover{background:var(--panel-3);box-shadow:inset 0 0 0 1px var(--line-2);transform:translateY(-2px)}
 .try-card:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .try-card .av{flex:none;width:40px;height:40px;border-radius:50%;background:var(--panel-3) center/cover;box-shadow:0 0 0 2px var(--line-2)}
@@ -375,7 +363,7 @@ RhythiaX.ExodusCompare.css = `
 .try-who .flg{width:16px;border-radius:2px;flex:none}
 .try-who small{margin-top:3px;font-size:13px;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .try-who small span{color:var(--muted)}
-.try-tag{flex:none;align-self:center;padding:3px 8px;border-radius:999px;font-style:normal;font-size:12px;font-weight:650;color:var(--accent-2);background:color-mix(in srgb,var(--accent) 14%,transparent)}
+.try-tag{flex:none;align-self:center;padding:3px 8px;border-radius:4px;font-style:normal;font-size:12px;font-weight:650;color:var(--accent-2);background:color-mix(in srgb,var(--accent) 14%,transparent)}
 @media (prefers-reduced-motion:reduce){.try-card{transition:none}.try-card:not(.is-load):hover{transform:none}}
 /* Compare: one scroll area under the header, a narrow window while picking a player */
 dialog.cmp[open]{display:flex;flex-direction:column;overflow:hidden}
@@ -383,6 +371,8 @@ dialog.cmp{transition:width .25s var(--ease)}
 dialog.cmp.picking{width:min(620px,calc(100vw - 32px))}
 /* Compare: who is better at what */
 .cmp-sum,.cmp-style{margin-top:12px;padding:18px 20px}
+.core .cmp-sum{margin-top:0}
+.radar text[data-tip]{cursor:help}
 .cmp-sum .panel-head,.cmp-style .panel-head{margin-bottom:14px}
 .sum-score{display:flex;align-items:center;gap:8px;font-size:13px}
 .sum-score b{font-weight:700}
@@ -402,12 +392,12 @@ dialog.cmp.picking{width:min(620px,calc(100vw - 32px))}
 .ps-main{font-size:13px;color:var(--text-2);text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ps-main b{color:var(--text);font-weight:650}
 .k-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:18px}
-.k-card{min-width:0;padding:12px 14px 14px;border-radius:12px;background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line)}
+.k-card{min-width:0;padding:12px 14px 14px;border-radius:5px;background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line)}
 .k-card.none{opacity:.45}
 .k-card header{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:22px;margin-bottom:10px}
 .k-card header strong{display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:650;white-space:nowrap}
-.k-card header strong::before{content:"";width:10px;height:10px;border-radius:3px;background:var(--c)}
-.k-card .edge{min-width:0;padding:2px 8px;border-radius:999px;font-style:normal;font-size:11.5px;font-weight:700;color:var(--pt);background:color-mix(in srgb,var(--pc) 15%,transparent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.k-card header strong::before{content:"";width:10px;height:10px;border-radius:2px;background:var(--c)}
+.k-card .edge{min-width:0;padding:2px 8px;border-radius:4px;font-style:normal;font-size:11.5px;font-weight:700;color:var(--pt);background:color-mix(in srgb,var(--pc) 15%,transparent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .k-card .edge.even{color:var(--muted);background:rgba(var(--ink),.06)}
 /* The label column never gets narrower than its words, so a number never runs over "Accuracy". */
 .k-grid{display:grid;grid-template-columns:minmax(max-content,1fr) auto auto;gap:7px 12px;align-items:baseline;font-size:13px}

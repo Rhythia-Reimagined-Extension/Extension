@@ -34,7 +34,10 @@ RhythiaX.ExodusNotify = (function () {
     const act = inv
       ? `<span class="nt-acts"><button class="iconbtn" type="button" data-nt-deny="${esc(inv.id)}" ${busy ? 'disabled' : ''} aria-label="Decline invite from ${esc(inv.clan?.name)}" data-tip="Decline">${CROSS}</button><button class="iconbtn ok" type="button" data-nt-accept="${esc(inv.id)}" ${busy ? 'disabled' : ''} aria-label="Accept invite from ${esc(inv.clan?.name)}" data-tip="Accept">${CHECK}</button></span>`
       : x.dismissible ? `<span class="nt-acts"><button class="btn mini" type="button" data-nt-read="${esc(x.id)}" ${busy ? 'disabled' : ''}>${S.busy === String(x.id) ? 'Saving…' : 'Mark as read'}</button></span>` : '';
-    return `<div class="nt-row"><a class="nt-main" href="${esc(/^\/(?![/\\])/.test(x.href || '') ? x.href : '#')}" data-nt-go="${esc(x.id)}">${pic}<span><b>${esc(x.title)}</b><small>${esc(x.message)}</small></span></a>${act}</div>`;
+    // A notice with a page of the site opens it; one without stays plain text (no "#" link).
+    const inner = `${pic}<span><b>${esc(x.title)}</b><small>${esc(x.message)}</small></span>`;
+    const main = /^\/(?![/\\])/.test(x.href || '') ? `<a class="nt-main" href="${esc(x.href)}" data-nt-go="${esc(x.id)}">${inner}</a>` : `<span class="nt-main">${inner}</span>`;
+    return `<div class="nt-row">${main}${act}</div>`;
   }
   function popHtml() {
     const {esc, fmt} = K();
@@ -78,7 +81,7 @@ RhythiaX.ExodusNotify = (function () {
   async function act(fn, key, done) {
     if (S.busy) return;
     S.busy = key; draw();
-    try { await fn(); if (done) opts.toast?.(done); } catch (err) { opts.toast?.(`Could not save: ${String(err.message || '').replace(/^\w+: /, '')}`); }
+    try { await fn(); if (done) opts.toast?.(done); } catch (err) { opts.toast?.(`Could not save: ${K().failure(err)}`); }
     S.busy = '';
     await load();
   }
@@ -106,8 +109,11 @@ RhythiaX.ExodusNotify = (function () {
     root = r; opts = o;
     root.addEventListener('click', onClick);
     root.addEventListener('keydown', e => { if (e.key === 'Escape' && S.open) { setOpen(false); root.querySelector('[data-notify]')?.focus(); } });
-    addEventListener('focus', () => { if (me) load(); });
-    document.addEventListener('visibilitychange', () => { if (!document.hidden && me) load(); });
+    // Coming back to the tab fires both focus and visibilitychange: one read for the two.
+    let woke = 0;
+    const wake = () => { if (me && !document.hidden && Date.now() - woke > 2000) { woke = Date.now(); load(); } };
+    addEventListener('focus', wake);
+    document.addEventListener('visibilitychange', wake);
   }
   // Who is signed in (an id, or '' when nobody is): the bell shows only for a player.
   function setMe(id) {
@@ -120,8 +126,8 @@ RhythiaX.ExodusNotify = (function () {
   const css = `
 .site .me .nt-slot{position:relative;display:flex}
 .nt-bell{position:relative}
-.nt-count{position:absolute;top:-3px;right:-4px;display:grid;place-items:center;min-width:18px;height:18px;padding:0 5px;border-radius:9px;font-size:11px;font-weight:750;line-height:1;color:#fff;background:#e11d48;box-shadow:0 0 0 2px var(--page)}
-.nt-pop{position:absolute;top:calc(100% + 12px);right:-46px;z-index:60;width:min(380px,calc(100vw - 24px));border-radius:14px;overflow:hidden;background:var(--dialog);box-shadow:0 0 0 1px var(--line-2),0 16px 40px rgba(0,0,0,.35);animation:ntIn .16s var(--ease)}
+.nt-count{position:absolute;top:-3px;right:-4px;display:grid;place-items:center;min-width:18px;height:18px;padding:0 5px;border-radius:4px;font-size:11px;font-weight:750;line-height:1;color:#fff;background:#e11d48;box-shadow:0 0 0 2px var(--page)}
+.nt-pop{position:absolute;top:calc(100% + 12px);right:-46px;z-index:60;width:min(380px,calc(100vw - 24px));border-radius:5px;overflow:hidden;background:var(--dialog);box-shadow:0 0 0 1px var(--line-2),0 16px 40px rgba(0,0,0,.35);animation:ntIn .16s var(--ease)}
 @keyframes ntIn{from{opacity:0;transform:translateY(-4px)}}
 .nt-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:14px 16px 12px;border-bottom:1px solid var(--line)}
 .nt-head b{font-size:15px;font-weight:750}

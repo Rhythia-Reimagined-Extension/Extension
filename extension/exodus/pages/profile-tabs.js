@@ -19,21 +19,25 @@ const sig = {signal: ac.signal};
 
 // Each tab keeps what it showed, so going back to it paints at once.
 const T = {
-  maps: {status: '', page: 1, data: null, busy: false, seq: 0},
-  skins: {type: 'rhs', page: 1, data: null, counts: null, busy: false, seq: 0, picked: false},
+  maps: {status: '', page: 1, data: null, err: '', busy: false, seq: 0},
+  skins: {type: 'rhs', page: 1, data: null, err: '', counts: null, busy: false, seq: 0, picked: false},
   inv: {data: null, err: '', sel: null, hue: null, saving: '', seq: 0},
 };
 // A page number button of these tabs; the profile's own [data-page] belongs to its score list.
 const tabPager = (p, pages, range) => pager(p, pages, '', range).replace(/data-page=/g, 'data-tpage=');
+// A load that failed with nothing saved to show: the error and Try again, never an empty state, which would say the
+// player has nothing there.
+const failed = (what, err, tab) => `<div class="empty pt-empty"><b>The ${what} did not load</b>${esc(err)}<div class="pt-emptyact"><button class="btn" type="button" data-tab-retry="${tab}">Try again</button></div></div>`;
 const segs = (key, list, cur, attr) => `<div class="tabs seg" role="tablist" data-ink="${key}">${list.map(([k, l, n]) =>
   `<button role="tab" type="button" aria-selected="${cur === k}" ${attr}="${esc(k)}">${l}${n == null ? '' : ` <span class="num cap">${fmt(n)}</span>`}</button>`).join('')}</div>`;
-const skeleton = (n, ratio) => Array.from({length: n}, () => `<div class="skeleton" style="height:auto;aspect-ratio:${ratio};border-radius:16px"></div>`).join('');
+const skeleton = (n, ratio) => Array.from({length: n}, () => `<div class="skeleton" style="height:auto;aspect-ratio:${ratio};border-radius:6px"></div>`).join('');
 
 /* ── Maps ── */
 // Rhythia's own filter on this tab: All maps, Ranked, Qualified (waiting to be ranked) and Unranked.
 const MAP_STATUS = [['', 'All maps'], ['RANKED', 'Ranked'], ['QUALIFIED', 'Qualified'], ['UNRANKED', 'Unranked']];
 function mapsBody() {
   const t = T.maps, d = t.data;
+  if (t.err && !d) return failed('maps', t.err, 'maps');
   if (!d) return `<div class="h-maps v-mgrid">${skeleton(10, '4/3.2')}</div>`;
   if (!d.maps.length) {
     const what = t.status ? `${MAP_STATUS.find(x => x[0] === t.status)[1].toLowerCase()} maps` : 'maps';
@@ -51,15 +55,15 @@ async function loadMaps() {
   const snap = await Data().playerMapsSnapshot(U.id, status, page).catch(() => null);
   if (seq !== t.seq || ac.signal.aborted) return;
   if (snap) t.data = snap;
-  t.busy = Boolean(t.data); draw();
+  t.err = ''; t.busy = Boolean(t.data); draw();
   try {
     const d = await Data().playerMaps(U.id, status, page, ac.signal);
     if (seq !== t.seq) return;
     t.data = d;
   } catch (err) {
     if (seq !== t.seq || ac.signal.aborted) return;
-    if (!t.data) t.data = {total: 0, perPage: 50, maps: [], failed: err.message};
-    toast(snap ? 'Showing the saved maps; Rhythia did not answer.' : `The maps did not load (${err.message}).`);
+    if (t.data) toast('Showing the saved maps; Rhythia did not answer.');
+    else t.err = err.message;
   }
   t.busy = false; draw(); t.anim = false;
 }
@@ -68,6 +72,8 @@ async function loadMaps() {
 function skinsBody() {
   const t = T.skins, d = t.data, types = Cards()?.TYPES || [], one = (types.find(x => x[0] === t.type) || ['', '', 'asset'])[2];
   if (!Cards()) return '<div class="empty pt-empty"><b>Skins are switched off</b>Turn the Skins page on in the popup to see them here.</div>';
+  if (!Cards().noticeOk()) return Cards().NOTICE;
+  if (t.err && !d) return failed('skins', t.err, 'skins');
   if (!d) return `<div class="v-skins ${t.type === 'rhs' ? 'rhs' : ''}">${skeleton(4, t.type === 'rhs' ? '4/4.1' : '4/5.6')}</div>`;
   if (!d.assets.length) return `<div class="empty pt-empty"><b>No ${esc(one)}s shared</b>${OWN ? `Skins you share on Rhythia show here.<div class="pt-emptyact"><a class="btn" href="/skins">Share a ${esc(one)}</a></div>` : `${esc(U.username)} has not shared any ${esc(one)}s.`}</div>`;
   return `<div class="v-skins ${t.type === 'rhs' ? 'rhs' : ''} ${t.anim ? 'anim' : ''} ${t.busy ? 'busy' : ''}">${d.assets.map((a, i) => Cards().card(a, i, {open: false, by: false})).join('')}</div>${tabPager(t.page, Math.ceil(d.total / d.perPage), {perPage: d.perPage, total: d.total, noun: 'uploads'})}`;
@@ -84,15 +90,15 @@ async function loadSkins() {
   const snap = await Data().playerSkinsSnapshot(U.id, type, page).catch(() => null);
   if (seq !== t.seq || ac.signal.aborted) return;
   if (snap) t.data = snap;
-  t.busy = Boolean(t.data); draw();
+  t.err = ''; t.busy = Boolean(t.data); draw();
   try {
     const d = await Data().playerSkins(U.id, type, page, ac.signal);
     if (seq !== t.seq) return;
     t.data = d;
   } catch (err) {
     if (seq !== t.seq || ac.signal.aborted) return;
-    if (!t.data) t.data = {total: 0, perPage: 12, assets: []};
-    toast(snap ? 'Showing the saved skins; Rhythia did not answer.' : `The skins did not load (${err.message}).`);
+    if (t.data) toast('Showing the saved skins; Rhythia did not answer.');
+    else t.err = err.message;
   }
   t.busy = false; draw(); t.anim = false;
 }
@@ -146,8 +152,8 @@ function bannerPreview(it) {
 }
 function invHtml() {
   const t = T.inv, inv = t.data;
-  if (t.err && !inv) return `<div class="sec-head"><div><h2>Inventory</h2></div></div><div class="empty pt-empty"><b>The inventory did not load</b>${esc(t.err)}<div class="pt-emptyact"><button class="btn" type="button" data-inv-retry>Try again</button></div></div>`;
-  if (!inv) return `<div class="sec-head"><div><h2>Inventory</h2></div></div><div class="iv-grid"><div class="skeleton" style="height:320px;border-radius:16px"></div><div class="skeleton" style="height:320px;border-radius:16px"></div></div>`;
+  if (t.err && !inv) return `<div class="sec-head"><div><h2>Inventory</h2></div></div>${failed('inventory', t.err, 'inv')}`;
+  if (!inv) return `<div class="sec-head"><div><h2>Inventory</h2></div></div><div class="iv-grid"><div class="skeleton" style="height:320px;border-radius:6px"></div><div class="skeleton" style="height:320px;border-radius:6px"></div></div>`;
   const items = inv.items, count = items.reduce((a, it) => a + (Number(it.quantity) || 0), 0);
   const head = `<div class="sec-head"><div><h2>${OWN ? 'Your items' : `${WHOSE} items`} <span class="cap num">${fmt(count)}</span></h2><p class="lede">Items come from achievements, titles, game events and Supporter.</p></div></div>`;
   if (!items.length) return `${head}<div class="empty pt-empty"><b>${OWN ? 'Your inventory is empty' : 'This inventory is empty'}</b>${OWN ? 'Items you receive show here.' : `${esc(U.username)} has no items yet.`}</div>`;
@@ -231,7 +237,7 @@ const toTop = () => { const el = $('#ptab'); if (el && el.getBoundingClientRect(
 
 R.addEventListener('click', e => {
   if (!has(S.section)) return;
-  const b = e.target.closest('[data-pm-status],[data-ps-type],[data-tpage],[data-copy],[data-inv-item],[data-inv-equip],[data-inv-unequip],[data-inv-name],[data-inv-retry]');
+  const b = e.target.closest('[data-pm-status],[data-ps-type],[data-tpage],[data-copy],[data-inv-item],[data-inv-equip],[data-inv-unequip],[data-inv-name],[data-tab-retry],[data-notice]');
   if (!b || b.disabled || !b.closest('#ptab')) return;
   const d = b.dataset;
   if ('pmStatus' in d) { if (d.pmStatus === T.maps.status) return; T.maps.status = d.pmStatus; T.maps.page = 1; T.maps.anim = true; return loadMaps(); }
@@ -241,12 +247,13 @@ R.addEventListener('click', e => {
     t.page = Number(d.tpage); t.anim = true; toTop();
     return S.section === 'maps' ? loadMaps() : loadSkins();
   }
-  if (d.copy) { Cards()?.copyText(Cards().shareUrl(d.copy)).then(ok => toast(ok ? 'Share link copied.' : 'Could not copy: the browser blocked clipboard access.')); return; }
+  if (d.copy) { Cards()?.copyShare(d.copy, toast); return; }
+  if ('notice' in d) { Cards().acceptNotice(); const body = $('#pt-body'); if (body) body.innerHTML = skinsBody(); return; }
   if (d.invItem) { if (T.inv.sel === d.invItem) return; T.inv.sel = d.invItem; T.inv.hue = null; R.querySelectorAll('[data-inv-item]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.invItem === d.invItem))); return redrawDetail(); }
   if ('invEquip' in d) return equip(false);
   if ('invUnequip' in d) return equip(true);
   if ('invName' in d) return ctx.account ? ctx.account() : toast('Open Settings in the header to change your name.');
-  if ('invRetry' in d) return loadInv();
+  if ('tabRetry' in d) return {maps: loadMaps, skins: loadSkins, inv: loadInv}[d.tabRetry]();
 }, sig);
 // Dragging the tint updates the preview and the slider's thumb without drawing the panel again.
 R.addEventListener('input', e => {

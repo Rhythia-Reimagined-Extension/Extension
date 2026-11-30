@@ -21,12 +21,12 @@
   margin: 0;
   padding: 0 14px;
   border: 1px solid var(--rhythiax-border-strong, rgba(255, 255, 255, .24));
-  border-radius: 9px;
+  border-radius: 8px;
   color: var(--rhythiax-text, #f8fafc);
   background: var(--rhythiax-surface, #1b1a24);
   font-family: inherit;
-  font-size: 13px;
-  font-weight: 700;
+  font-size: .875rem;
+  font-weight: 600;
   cursor: pointer;
   box-sizing: border-box;
   transition: all 160ms ease;
@@ -319,15 +319,15 @@
   fill: none;
 }
 
-/* Players near the rank of the one player in the tray (content/features/compare/view.js renderNear): Rhythia's
-   popover over the tray, in the tray's theme tokens. */
+/* The second player's picker over the tray (content/features/compare/view.js renderPicker): a search field and the
+   players near the rank of the one in the tray, in Rhythia's popover look and the tray's theme tokens. */
 .rhythiax-tray-near {
   position: absolute;
   right: 0;
   bottom: calc(100% + 8px);
   width: 288px;
   padding: 6px;
-  border-radius: 12px;
+  border-radius: 8px;
   background: var(--rhythiax-surface, #150f20) !important;
   border: 1px solid var(--rhythiax-border-strong, rgba(255, 255, 255, .26)) !important;
   box-shadow: 0 16px 40px rgba(0, 0, 0, .4);
@@ -335,8 +335,25 @@
   animation: rhythiax-tray-slide-in 240ms cubic-bezier(.16, 1, .3, 1) both;
 }
 .rhythiax-tray-near-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 4px 6px 6px; }
-.rhythiax-tray-near-head span { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--rhythiax-text-muted, #a3a3a3); }
-.rhythiax-tray-near-head small { font-size: 11px; color: var(--rhythiax-text-muted, #a3a3a3); opacity: .8; }
+.rhythiax-tray-near-head span { font-size: 12px; font-weight: 600; color: var(--rhythiax-text-muted, #a3a3a3); }
+.rhythiax-tray-find {
+  display: flex;
+  height: 36px;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 4px;
+  padding: 0 10px;
+  border: 1px solid var(--rhythiax-border-strong, rgba(255, 255, 255, .2));
+  border-radius: 8px;
+  background: var(--rhythiax-input-surface, var(--rhythiax-inner-surface, rgba(255, 255, 255, .06)));
+  color: var(--rhythiax-text-muted, #a3a3a3);
+  cursor: text;
+}
+.rhythiax-tray-find:focus-within { border-color: var(--rhythiax-accent, #c084fc); }
+.rhythiax-tray-find svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.rhythiax-tray-find input { min-width: 0; height: 100%; flex: 1; padding: 0; border: 0; outline: 0; background: none; color: var(--rhythiax-text-strong, #fff); font: inherit; font-size: 13px; }
+.rhythiax-tray-find input::placeholder { color: var(--rhythiax-text-muted, #a3a3a3); }
+.rhythiax-tray-near-empty { margin: 0; padding: 10px 6px; font-size: 12.5px; color: var(--rhythiax-text-muted, #a3a3a3); }
 .rhythiax-tray-near-list { display: flex; flex-direction: column; gap: 2px; }
 .rhythiax-tray-near-row {
   display: flex;
@@ -359,6 +376,7 @@
 .rhythiax-tray-near-who { display: flex; min-width: 0; flex: 1; flex-direction: column; line-height: 1.25; }
 .rhythiax-tray-near-who b { overflow: hidden; font-size: 13px; font-weight: 700; color: var(--rhythiax-text-strong, #fff); text-overflow: ellipsis; white-space: nowrap; }
 .rhythiax-tray-near-who small { font-size: 11.5px; color: var(--rhythiax-text-muted, #a3a3a3); font-variant-numeric: tabular-nums; }
+.rhythiax-tray-near-flag { width: 16px; height: 11px; margin-right: 2px; border-radius: 2px; object-fit: cover; vertical-align: -1px; }
 .rhythiax-tray-near-tag { flex: none; font-size: 11px; font-weight: 600; color: var(--rhythiax-text-muted, #a3a3a3); }
 .rhythiax-tray-near-row.is-load { cursor: default; }
 .rhythiax-tray-near-line { height: 10px; flex: 1; border-radius: 999px; background: var(--rhythiax-inner-surface, rgba(255, 255, 255, .08)); }

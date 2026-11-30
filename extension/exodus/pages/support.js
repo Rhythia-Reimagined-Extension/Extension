@@ -8,7 +8,7 @@ var RhythiaX = RhythiaX || {};
 (function () {
 'use strict';
 const K = () => RhythiaX.ExodusKit;
-const {SITE, Data, esc, fmt, REDUCED} = RhythiaX.ExodusKit;
+const {SITE, Data, esc, fmt, REDUCED, timeLeft} = RhythiaX.ExodusKit;
 
 /* ════════════════════ Support ════════════════════ */
 // Rhythia's texts and pictures. Paying stays in Rhythia's own dialog (Paynet), and the page Paynet
@@ -22,7 +22,6 @@ const QUOTE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 const HEART_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>';
 const GIFT_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/></svg>';
 // The same rounding as Rhythia's own "… left".
-const timeLeft = d => { const t = Math.ceil((new Date(d) - Date.now()) / 864e5); if (t <= 0) return 'expired'; const [n, u] = t >= 365 ? [Math.max(1, Math.round(t / 365)), 'year'] : t >= 30 ? [Math.max(1, Math.round(t / 30)), 'month'] : [t, 'day']; return `${n} ${u}${n === 1 ? '' : 's'} left`; };
 // Rhythia's title next to the name, as on its leaderboard (core/kit.js titleOf).
 const titleImg = (rp = 0, pos = 0) => { const {id: k, name: l} = K().titleOf(rp, pos); return `<img class="s-ctt" src="${SITE}/titles/${k}.png" alt="${l}" data-tip="<b>${l}</b><small>Rhythia title</small>">`; };
 const SUP_NOTE = '<p class="s-note">Each payment adds one month of supporter status to your account or a recipient of your choice.</p>';
@@ -30,7 +29,7 @@ function support(host, ctx) {
   const R = host.shadowRoot, ac = new AbortController(), sig = {signal: ac.signal}, $ = s => R.querySelector(s);
   const ui = K().shell(R, sig);
   const S = {me: undefined};
-  let io = null, raf = 0, gift = 0;
+  let io = null, raf = 0, gift = () => {};
 
   // Hearts and squares from Rhythia's supporter card, drifting up the banner.
   const floaters = () => Array.from({length: 14}, (_, i) => `<i class="s-fl ${i % 3 ? 'h' : 'q'}" style="--x:${(i * 37 + 11) % 100}%;--d:${9 + (i * 7) % 8}s;--w:${-((i * 13) % 17)}s;--s:${.6 + ((i * 5) % 7) / 10}"></i>`).join('')
@@ -95,13 +94,10 @@ function support(host, ctx) {
     // Signed out (known): Rhythia shows its sign-in prompt. Not known yet: look for the switch anyway; a signed-out
     // player never gets it and the search simply ends.
     if (S.me === null) return;
-    const t0 = Date.now();
-    clearInterval(gift);
-    gift = setInterval(() => {
-      const b = [...document.querySelectorAll('[role=dialog] button')].find(x => x.textContent.trim() === 'For another user');
-      if (b) { b.click(); clearInterval(gift); setTimeout(() => document.querySelector('[role=dialog] input[placeholder*="username" i]')?.focus(), 60); }
-      else if (Date.now() - t0 > 3000) { clearInterval(gift); if (S.me) ui.toast('Choose “For another user” in Rhythia’s dialog to send it as a gift.'); }
-    }, 80);
+    gift();
+    gift = K().whenEl(() => [...document.querySelectorAll('[role=dialog] button')].find(x => x.textContent.trim() === 'For another user'), 3000,
+      b => { b.click(); setTimeout(() => document.querySelector('[role=dialog] input[placeholder*="username" i]')?.focus(), 60); },
+      () => { if (S.me) ui.toast('Choose “For another user” in Rhythia’s dialog to send it as a gift.'); });
   }, sig);
 
   render();
@@ -110,7 +106,7 @@ function support(host, ctx) {
 
   return {
     state: () => ({}), idle: () => true, relayout() {}, page() {},
-    destroy() { ac.abort(); ui.hide(); io?.disconnect(); cancelAnimationFrame(raf); clearInterval(gift); },
+    destroy() { ac.abort(); ui.hide(); io?.disconnect(); cancelAnimationFrame(raf); gift(); },
   };
 }
 
@@ -120,7 +116,7 @@ const css = `
 @keyframes sBan{from{opacity:0;scale:1.06}to{opacity:1;scale:1}}
 .s-fls{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .s-fl{position:absolute;bottom:-24px;left:var(--x);width:14px;height:14px;opacity:0;scale:var(--s);animation:sFl var(--d) linear var(--w) infinite}
-.s-fl.q{border:2px solid rgba(240,190,255,.5);border-radius:4px}
+.s-fl.q{border:2px solid rgba(240,190,255,.5);border-radius:2px}
 .s-fl.h{background:rgba(240,190,255,.5);-webkit-mask:var(--heart) center/contain no-repeat;mask:var(--heart) center/contain no-repeat}
 .s-fls{--heart:url('data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="3"%3E%3Cpath d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/%3E%3C/svg%3E')}
 .s-tw{position:absolute;left:var(--x);top:var(--y);width:10px;height:10px;opacity:0;background:#f6d8ff;clip-path:polygon(50% 0,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 40%);filter:drop-shadow(0 0 4px #e9a8ff);animation:sTw var(--d) ease-in-out var(--w) infinite}
@@ -131,7 +127,7 @@ const css = `
 .s-in{display:flex;flex-direction:column;gap:24px;max-width:1100px;margin-top:32px}
 .s-rv{opacity:0;transform:translateY(18px);transition:opacity .6s var(--ease) var(--rd,0ms),transform .6s var(--ease) var(--rd,0ms)}
 .s-rv.in{opacity:1;transform:none}
-.s-quote{position:relative;margin:0;padding:26px 56px 22px;border-radius:18px;background:var(--dialog);box-shadow:inset 0 0 0 1px var(--line-2),0 24px 60px rgba(0,0,0,calc(.4 * var(--sh)))}
+.s-quote{position:relative;margin:0;padding:26px 56px 22px;border-radius:6px;background:var(--dialog);box-shadow:inset 0 0 0 1px var(--line-2),0 24px 60px rgba(0,0,0,calc(.4 * var(--sh)))}
 .s-quote > svg{position:absolute;width:24px;height:24px;color:var(--muted);opacity:.7}
 .s-quote > svg:first-of-type{left:20px;top:22px;rotate:180deg}
 .s-quote > svg:last-of-type{right:20px;bottom:52px}
@@ -139,7 +135,7 @@ const css = `
 .s-quote blockquote p{margin:0}
 .s-quote strong{color:var(--text);font-weight:650}
 .s-quote figcaption{margin-top:14px;text-align:right;font-size:13.5px;color:var(--muted)}
-.s-cta{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px;align-items:center;padding:24px 28px;border-radius:18px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line)}
+.s-cta{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px;align-items:center;padding:24px 28px;border-radius:6px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line)}
 .s-ctal h2{margin:0;font-size:22px;font-weight:800}
 .s-ctal > p{margin:4px 0 0;color:var(--muted);font-size:14.5px}
 .s-ctar{display:grid;grid-template-columns:auto auto;align-items:center;justify-items:end;gap:12px 20px}
@@ -161,7 +157,7 @@ const css = `
 .s-pay{grid-column:1/-1;height:26px;width:auto;opacity:.85}
 .s-terms{grid-column:1/-1;font-size:12.5px;color:var(--muted)}
 .s-terms a:hover{color:var(--text)}
-.s-status{display:flex;align-items:center;gap:14px;margin-top:16px;padding:12px 16px;border-radius:12px;background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line);width:max-content;max-width:100%}
+.s-status{display:flex;align-items:center;gap:14px;margin-top:16px;padding:12px 16px;border-radius:5px;background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line);width:max-content;max-width:100%}
 .s-status.on{background:linear-gradient(90deg,rgba(244,114,182,.14),rgba(232,121,249,.05));box-shadow:inset 0 0 0 1px rgba(232,121,249,.35)}
 .s-sub{display:flex;flex-direction:column;gap:1px}
 .s-sub small{font-size:12px;color:var(--muted);font-weight:600}
@@ -173,7 +169,7 @@ const css = `
 .s-ph{margin:24px 0 0;text-align:center;font-size:30px;font-weight:900;letter-spacing:-.01em}
 .s-perks{display:flex;flex-direction:column;gap:14px}
 .s-perk{position:relative;isolation:isolate;display:flex;align-items:center;min-height:160px;color:#fff}
-.s-band{position:absolute;inset:16px 12px 16px 80px;z-index:-1;border-radius:24px;background:linear-gradient(90deg,var(--a),var(--b));clip-path:inset(0 100% 0 0 round 24px);transition:clip-path .8s var(--ease) calc(var(--rd,0ms) + 120ms)}
+.s-band{position:absolute;inset:16px 12px 16px 80px;z-index:-1;border-radius:6px;background:linear-gradient(90deg,var(--a),var(--b));clip-path:inset(0 100% 0 0 round 24px);transition:clip-path .8s var(--ease) calc(var(--rd,0ms) + 120ms)}
 .s-perk.in .s-band{clip-path:inset(0 0 0 0 round 24px)}
 .s-pimg{position:absolute;left:0;top:50%;width:160px;height:160px;object-fit:contain;translate:0 -50%;scale:.5;opacity:0;transition:scale .7s cubic-bezier(.34,1.56,.64,1) calc(var(--rd,0ms) + 260ms),opacity .3s calc(var(--rd,0ms) + 260ms)}
 .s-pimg.lg{width:176px;height:176px;left:-8px}
@@ -185,7 +181,7 @@ const css = `
 .s-ptxt{padding:28px 32px 28px 184px;min-width:0}
 .s-ptxt h3{margin:0;font-size:21px;font-weight:900}
 .s-ptxt p{margin:4px 0 0;font-size:16.5px;line-height:1.55;color:rgba(255,255,255,.92)}
-.s-card{position:relative;display:flex;align-items:center;gap:14px;margin-top:14px;height:56px;padding:0 52px 0 14px;border-radius:14px;overflow:hidden;background:rgba(30,12,40,.35);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);box-shadow:0 0 0 1px rgba(255,255,255,.16),0 10px 28px rgba(60,0,30,.35),0 0 22px rgba(228,92,255,.18);max-width:560px;text-align:left;animation:sCard 5s ease-in-out infinite}
+.s-card{position:relative;display:flex;align-items:center;gap:14px;margin-top:14px;height:56px;padding:0 52px 0 14px;border-radius:5px;overflow:hidden;background:rgba(30,12,40,.35);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);box-shadow:0 0 0 1px rgba(255,255,255,.16),0 10px 28px rgba(60,0,30,.35),0 0 22px rgba(228,92,255,.18);max-width:560px;text-align:left;animation:sCard 5s ease-in-out infinite}
 @keyframes sCard{0%,100%{translate:0 0}50%{translate:0 -3px}}
 .s-card picture,.s-card picture img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:right;opacity:.82;-webkit-mask:linear-gradient(90deg,rgba(0,0,0,.55),#000 35%);mask:linear-gradient(90deg,rgba(0,0,0,.55),#000 35%)}
 .s-card::after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.14) 50%,transparent 65%) -150% 0/50% 100% no-repeat;animation:sShine 6s ease-in-out 2s infinite}
@@ -195,7 +191,7 @@ const css = `
 .s-flag{width:23px;height:16px;border-radius:2px;object-fit:cover;flex:none}
 .s-cpos{font-size:14px;font-weight:700;color:rgba(255,255,255,.75);min-width:44px}
 .s-ctt{width:20px;height:20px;flex:none;object-fit:contain}
-.s-cav{width:32px;height:32px;border-radius:8px;flex:none;background:#2a2b2e center/cover}
+.s-cav{width:32px;height:32px;border-radius:3px;flex:none;background:#2a2b2e center/cover}
 .s-crp{position:relative;font-size:13.5px;font-weight:650;color:rgba(255,255,255,.85)}
 .s-cheart{position:absolute;right:14px;top:50%;height:24px;translate:0 -50%}
 @media (max-width:860px){.s-hero{aspect-ratio:auto;height:220px}.s-cta{grid-template-columns:1fr}.s-ctar{justify-items:start;grid-template-columns:1fr}.s-in{margin-top:24px}}

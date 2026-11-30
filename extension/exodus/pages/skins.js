@@ -13,10 +13,21 @@ const {SITE, Data, esc, fmt, REDUCED, ago, fullDate, av, shell, pager: pageNumbe
 /* ════════════════════ Skins ════════════════════ */
 const SKIN_TYPES = [['rhs', 'RHS', 'RHS skin'], ['cursor', 'Cursors', 'cursor'], ['note', 'Notes', 'note'], ['border', 'Borders', 'border'], ['colorset', 'Colorsets', 'colorset']];
 const SKIN_SORTS = [['newest', 'Newest'], ['downloads', 'Downloads']];
+// Rhythia's notice before community skins, here and on a profile's Skins tab. It is acknowledged for a week under
+// the same key as Rhythia's own, so either page counts.
 const SKIN_NOTICE = 'rhythia_community_skins_notice_v1';
+function noticeOk() {
+  try { const v = JSON.parse(localStorage.getItem(SKIN_NOTICE) || 'null'); return v?.version === 1 && v.expiresAt > Date.now(); } catch (_) { return false; }
+}
+const acceptNotice = () => { try { localStorage.setItem(SKIN_NOTICE, JSON.stringify({version: 1, expiresAt: Date.now() + 7 * 864e5})); } catch (_) {} };
+const NOTICE = `<div class="v-notice"><h2>Before you browse community skins</h2>
+      <p>Community members upload the skins available here. Rhythia cannot guarantee that every upload is correctly licensed or that its uploader holds all necessary rights.</p>
+      <p>Please send any report, including copyright or licensing concerns, to <a href="mailto:support@rhythia.com">support@rhythia.com</a>.</p>
+      <p>Rhythia.com is an independent community portal for Rhythia and Sound Space implementations.</p>
+      <button class="btn primary" type="button" data-notice>I understand</button></div>`;
 // Cursors, notes and borders are transparent images; the backdrop decides what shows behind them.
 const BACKDROPS = [['dark', 'Dark'], ['light', 'Light'], ['check', 'Checkered']];
-const shareUrl = id => `https://production.rhythia.com/api/getSkinAssetShare?assetId=${encodeURIComponent(id)}&download=1`;
+const downloadUrl = id => `https://production.rhythia.com/api/getSkinAssetShare?assetId=${encodeURIComponent(id)}&download=1`;
 const bytes = n => n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(1)} MB`;
 const TRASH = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>';
 async function copyText(text) {
@@ -28,6 +39,9 @@ async function copyText(text) {
   t.remove();
   return ok;
 }
+// Copy link on a skin card, here and on the profile's Skins tab, and a word on how it went. As on Rhythia, the link
+// copied is the download itself (its /skins/share/:id only sends the browser there).
+const copyShare = (id, say) => copyText(downloadUrl(id)).then(ok => say(ok ? 'Share link copied.' : 'Could not copy: the browser blocked clipboard access.'));
 // A colorset's values reach a style attribute, so only plain colour tokens pass: #rgb, #rgba, #rrggbb, #rrggbbaa,
 // rgb()/rgba()/hsl()/hsla() with numbers only, or a few colour names. Anything else is drawn as an empty swatch.
 const COLOR_NAMES = new Set(['black', 'white', 'gray', 'grey', 'silver', 'red', 'maroon', 'orange', 'yellow', 'olive', 'lime', 'green', 'teal', 'cyan', 'aqua', 'blue', 'navy', 'purple', 'magenta', 'fuchsia', 'pink', 'brown', 'transparent']);
@@ -58,7 +72,7 @@ function skinCard(a, i, {del = false, open = true, by = true} = {}) {
     <div class="v-skbody"><h3 title="${esc(a.name)}">${esc(a.name)}</h3>
       ${by ? `<a class="v-skby" href="/player/${esc(a.owner.id)}">${av(a.owner.avatarUrl)}<span>${esc(a.owner.username)}</span></a>` : ''}
       <div class="v-skmeta"><span class="num">${bytes(a.sizeBytes)}</span><span class="num">${fmt(n)} ${n === 1 ? 'download' : 'downloads'}</span><span data-tip="<b>${esc(fullDate(a.createdAt))}</b>">${esc(ago(a.createdAt))}</span></div>
-      <div class="v-skact"><a class="btn" href="${esc(shareUrl(a.id))}" target="_blank" rel="noreferrer"><svg class="ico" aria-hidden="true"><use href="#i-dl"/></svg>Download</a><button class="btn v-sq" type="button" data-copy="${esc(a.id)}" aria-label="Copy share link for ${esc(a.name)}" data-tip="<b>Copy link</b>"><svg class="ico" aria-hidden="true"><use href="#i-link"/></svg></button></div>
+      <div class="v-skact"><a class="btn" href="${esc(downloadUrl(a.id))}" target="_blank" rel="noreferrer"><svg class="ico" aria-hidden="true"><use href="#i-dl"/></svg>Download</a><button class="btn v-sq" type="button" data-copy="${esc(a.id)}" aria-label="Copy share link for ${esc(a.name)}" data-tip="<b>Copy link</b>"><svg class="ico" aria-hidden="true"><use href="#i-link"/></svg></button></div>
     </div></article>`;
 }
 
@@ -90,9 +104,6 @@ function skins(host, ctx) {
     return `/skins${s ? '?' + s : ''}`;
   }
   const go = patch => ctx.go(urlOf({...S.q, ...patch}));
-  function noticeOk() {
-    try { const v = JSON.parse(localStorage.getItem(SKIN_NOTICE) || 'null'); return v?.version === 1 && v.expiresAt > Date.now(); } catch (_) { return false; }
-  }
   const typeOf = k => SKIN_TYPES.find(t => t[0] === k) || SKIN_TYPES[0];
   const canDelete = a => Boolean(S.me && (S.me.id === a.owner.id || (S.me.badges || []).includes('Global Moderator')));
   const findAsset = id => S.data?.assets.find(a => a.id === id);
@@ -122,12 +133,8 @@ function skins(host, ctx) {
   const card = (a, i) => skinCard(a, i, {del: canDelete(a)});
   function grid() {
     const d = S.data, [, label, one] = typeOf(S.q.type);
-    if (!S.ok) return `<div class="v-notice"><h2>Before you browse community skins</h2>
-      <p>Community members upload the skins available here. Rhythia cannot guarantee that every upload is correctly licensed or that its uploader holds all necessary rights.</p>
-      <p>Please send any report, including copyright or licensing concerns, to <a href="mailto:support@rhythia.com">support@rhythia.com</a>.</p>
-      <p>Rhythia.com is an independent community portal for Rhythia and Sound Space implementations.</p>
-      <button class="btn primary" type="button" data-notice>I understand</button></div>`;
-    if (!d) return `<div class="v-skins ${S.q.type === 'rhs' ? 'rhs' : ''}">${Array.from({length: 12}, () => `<div class="skeleton" style="height:auto;aspect-ratio:${S.q.type === 'rhs' ? '4/4.1' : '4/5.6'};border-radius:16px"></div>`).join('')}</div>`;
+    if (!S.ok) return NOTICE;
+    if (!d) return `<div class="v-skins ${S.q.type === 'rhs' ? 'rhs' : ''}">${Array.from({length: 12}, () => `<div class="skeleton" style="height:auto;aspect-ratio:${S.q.type === 'rhs' ? '4/4.1' : '4/5.6'};border-radius:6px"></div>`).join('')}</div>`;
     if (!d.assets.length) return S.q.search || S.q.owner
       ? `<div class="empty" style="padding:72px 0"><b>No ${esc(label.toLowerCase())} found</b>Try a different search.</div>`
       : `<div class="empty" style="padding:72px 0"><b>No ${esc(label.toLowerCase())} yet</b>Be the first to share a ${esc(one)}.</div>`;
@@ -160,7 +167,7 @@ function skins(host, ctx) {
           <dl>${facts.map(([k, v]) => `<div><dt>${k}</dt><dd class="num">${v}</dd></div>`).join('')}</dl>
           ${image ? bgPills() : ''}
           <div class="v-skact col">
-            <a class="btn primary" href="${esc(shareUrl(a.id))}" target="_blank" rel="noreferrer"><svg class="ico" aria-hidden="true"><use href="#i-dl"/></svg>Download</a>
+            <a class="btn primary" href="${esc(downloadUrl(a.id))}" target="_blank" rel="noreferrer"><svg class="ico" aria-hidden="true"><use href="#i-dl"/></svg>Download</a>
             <button class="btn" type="button" data-copy="${esc(a.id)}"><svg class="ico" aria-hidden="true"><use href="#i-link"/></svg>Copy link</button>
             ${a.assetType === 'colorset' && Array.isArray(a.colors) && a.colors.length ? `<button class="btn" type="button" data-copy-colors="${esc(a.id)}">Copy colors</button>` : ''}
             ${String(a.owner.id) !== S.q.owner ? `<button class="btn" type="button" data-owner="${esc(a.owner.id)}">More from ${esc(a.owner.username)}</button>` : ''}
@@ -251,6 +258,8 @@ function skins(host, ctx) {
   }
 
   R.addEventListener('click', e => {
+    // Rhythia's Upload asset window (kit.js opens it): once it closes, the list is read again, so a new upload shows.
+    if (e.target.closest('[data-native-click="Upload asset"]')) ctx.afterNativeDialog(() => { if (!ac.signal.aborted) load(); });
     const t = e.target.closest('[data-type],[data-sort],[data-dir],[data-page],[data-notice],[data-open],[data-del],[data-copy],[data-copy-colors],[data-hex],[data-owner],[data-clear-owner],[data-bg],[data-close],[data-unconfirm],[data-delete],[data-retry]');
     if (!t || t.disabled) return;
     const d = t.dataset;
@@ -258,15 +267,14 @@ function skins(host, ctx) {
     if (d.sort) { if (d.sort !== S.q.sort) go({sort: d.sort, page: 1}); return; }
     if ('dir' in d) { go({dir: S.q.dir === 'desc' ? 'asc' : 'desc', page: 1}); return; }
     if (d.page) { go({page: Number(d.page)}); const el = $('.v-mlist'); if (el && el.getBoundingClientRect().top < 0) scrollTo({top: el.getBoundingClientRect().top + scrollY - 120, behavior: REDUCED ? 'auto' : 'smooth'}); return; }
-    // Same acknowledgement as Rhythia's own (one week), so either page counts.
-    if ('notice' in d) { try { localStorage.setItem(SKIN_NOTICE, JSON.stringify({version: 1, expiresAt: Date.now() + 7 * 864e5})); } catch (_) {} S.ok = true; refresh(); return; }
+    if ('notice' in d) { acceptNotice(); S.ok = true; refresh(); return; }
     if ('retry' in d) { load(); return; }
     if (d.bg) { setBg(d.bg); return; }
     if (d.open) { const a = findAsset(d.open); if (a) openViewer(a); return; }
     if (d.del) { const a = findAsset(d.del) || S.open; if (a) openViewer(a, true); return; }
     if ('unconfirm' in d) { S.confirm = false; redrawViewer(); return; }
     if (d.delete) { remove(d.delete); return; }
-    if (d.copy) { copyText(shareUrl(d.copy)).then(ok => ui.toast(ok ? 'Share link copied.' : 'Could not copy: the browser blocked clipboard access.')); return; }
+    if (d.copy) { copyShare(d.copy, ui.toast); return; }
     if (d.copyColors) {
       // Only real colours are copied; the values drawn as a neutral swatch are left out.
       const a = findAsset(d.copyColors) || S.open, list = Array.isArray(a?.colors) ? a.colors.map(cleanColor).filter(Boolean) : [];
@@ -322,7 +330,7 @@ const css = `
 .v-skins.rhs{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
 .v-skins.busy{opacity:.6;transition:opacity .2s .35s}
 .v-skins.anim .v-skin{animation:hRise .5s var(--ease) both;animation-delay:calc(var(--i) * 25ms)}
-.v-skin{position:relative;display:flex;flex-direction:column;min-width:0;border-radius:16px;overflow:hidden;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line)}
+.v-skin{position:relative;display:flex;flex-direction:column;min-width:0;border-radius:6px;overflow:hidden;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line)}
 .v-skart{position:relative;display:grid;place-items:center;width:100%;aspect-ratio:1;padding:0;border:0;border-bottom:1px solid var(--line);overflow:hidden;cursor:zoom-in;background:#08090b}
 .v-skart.wide{aspect-ratio:16/9}
 .v-skart img{width:100%;height:100%;object-fit:contain;padding:28px;transition:transform .5s var(--ease)}
@@ -354,18 +362,15 @@ const css = `
 .v-skby .v-av{width:24px;height:24px}
 .v-skby:hover{color:var(--accent-2)}
 .v-skmeta{display:flex;flex-wrap:wrap;gap:6px}
-.v-skmeta span{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:6px;font-size:12px;font-weight:600;color:var(--text-2);background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line)}
+.v-skmeta span{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:3px;font-size:12px;font-weight:600;color:var(--text-2);background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line)}
 .v-skact{display:flex;gap:8px;margin-top:4px}
 .v-skact .btn{flex:1;min-width:0}
 .v-skact .btn.v-sq{flex:none;width:38px;padding:0}
 .v-skact.col{flex-direction:column}
 .v-skact.col .btn{flex:none;width:100%}
-.btn.danger{color:#fca5a5;background:rgba(229,72,77,.12);box-shadow:inset 0 0 0 1px rgba(229,72,77,.35)}
-.btn.danger:hover{background:rgba(229,72,77,.22)}
-[data-theme="white"] .btn.danger{color:#b91c1c}
 dialog.cmp.v-skdlg.small{width:min(520px,calc(100vw - 32px))}
 .v-skview{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:24px;align-items:start}
-.v-skbig{display:grid;place-items:center;min-height:320px;border-radius:14px;overflow:hidden;box-shadow:inset 0 0 0 1px var(--line)}
+.v-skbig{display:grid;place-items:center;min-height:320px;border-radius:5px;overflow:hidden;box-shadow:inset 0 0 0 1px var(--line)}
 .v-skbig img{display:block;max-width:100%;max-height:calc(100vh - 220px);object-fit:contain}
 .v-skbig:not(.rhs) img{padding:32px}
 .v-skbig.colorset{padding:28px}
@@ -384,5 +389,5 @@ dialog.cmp.v-skdlg.small{width:min(520px,calc(100vw - 32px))}
 
 K().page('skins', skins, css);
 // The cards and their links, for a profile's Skins tab (pages/profile-tabs.js).
-RhythiaX.ExodusSkinCards = {card: skinCard, shareUrl, copyText, TYPES: SKIN_TYPES};
+RhythiaX.ExodusSkinCards = {card: skinCard, copyShare, TYPES: SKIN_TYPES, noticeOk, acceptNotice, NOTICE};
 })();

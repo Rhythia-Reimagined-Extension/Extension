@@ -14,7 +14,7 @@ div:has(> svg.lucide-users-round) {
   min-height: 38px;
   padding: .45rem .6rem;
   border: 1px solid var(--rhythiax-border-strong);
-  border-radius: .375rem;
+  border-radius: 8px;
   color: var(--rhythiax-text-strong);
   background: var(--rhythiax-inner-surface);
   font: inherit;

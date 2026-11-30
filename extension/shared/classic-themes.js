@@ -3,7 +3,8 @@
 // =============================================
 // Loaded by Classic (legacy/: paints a theme and edits it) and by the popup (lists and previews themes).
 // The colour maths, the check a saved background must pass and the background placing come from
-// shared/colour.js, which must load first.
+// shared/colour.js, which must load first; a picture that comes with the extension (bg.sample) from
+// shared/theme-pictures.js, also loaded first.
 //
 // Kept simple on purpose: a background colour or a two-colour gradient, an accent, optionally panels (and how
 // see-through they are, at most 40%) and text, a contrast level, the profile banner shown or hidden, and a
@@ -27,6 +28,9 @@ RhythiaX.ClassicThemes = (function () {
   const ACTIVE_KEY = 'rhythiaxClassicCustomTheme';
   const IMAGE_PREFIX = 'rhythiaxClassicThemeImg:';
   const MAX_THEMES = 12;
+  // Rhythia's own page backgrounds step aside for what lies behind the page (an own theme's picture, the Christmas
+  // event in legacy/content/features/christmas/service.js); on: the html selector it holds for.
+  const pageAside = on => ['', ' #root', ' #root > div', ' #root > div > div.mx-auto'].map(s => `${on} body[data-rhythiax-theme]${s}`).join(',') + '{background:transparent!important}';
 
   const PRESETS = [
     { n: 'Dark', page: '#0a0a0a', accent: '#3b82f6' }, { n: 'Purple', page: '#0f0a18', accent: '#c084fc' },
@@ -70,7 +74,7 @@ RhythiaX.ClassicThemes = (function () {
     if (raw.bg && typeof raw.bg === 'object' && raw.bg.local === true && raw.image === true) {
       t.bg = { local: true, name: String(raw.bg.name || '').slice(0, 80), video: raw.bg.video === true };
       t.image = true;
-    }
+    } else if (raw.bg && typeof raw.bg === 'object' && RhythiaX.ThemePictures?.css(raw.bg.sample)) t.bg = { sample: raw.bg.sample };
     t.base = baseOf(t);
     return t;
   }
@@ -133,6 +137,8 @@ RhythiaX.ClassicThemes = (function () {
     const kind = last && last.media === media && last.kind != null ? last.kind : T.bg?.local ? mediaKind(media) : null;
     const video = Boolean(T.bg?.local && T.bg.video && kind === 'video');
     const picture = Boolean(T.bg?.local && !T.bg.video && kind === 'picture');
+    // A picture that comes with the extension (shared/theme-pictures.js): drawn in CSS, nothing to check or read.
+    const sample = T.bg?.sample ? RhythiaX.ThemePictures?.css(T.bg.sample) || '' : '';
     const gradient = stops.length > 1;
     // A gradient from light to dark: no text colour reads well on both ends.
     const mixed = gradient && new Set(stops.map(c => X.inkFor([c]))).size > 1;
@@ -162,13 +168,14 @@ RhythiaX.ClassicThemes = (function () {
           `@media (min-width:1024px){${CARD}::before{top:205px}}`,
           `${CARD} > div.relative[class*="h-[180px]"] > div.absolute.inset-0.overflow-hidden{display:none!important}`);
       }
-      if (gradient || video || picture) {
+      if (gradient || video || picture || sample) {
         r.push(`html[data-rhythiax-own-bg]{background:${gradient ? `${X.gradient(stops, T.dir)} fixed` : T.page}!important}`,
-          'html[data-rhythiax-own-bg] body[data-rhythiax-theme],html[data-rhythiax-own-bg] body[data-rhythiax-theme] #root,html[data-rhythiax-own-bg] body[data-rhythiax-theme] #root > div,html[data-rhythiax-own-bg] body[data-rhythiax-theme] #root > div > div.mx-auto{background:transparent!important}');
+          pageAside('html[data-rhythiax-own-bg]'));
       }
-      if (video || picture) {
+      if (video || picture || sample) {
         const b = T.bgBlur, look = `${T.bgDim ? `opacity:${+(1 - T.bgDim / 100).toFixed(2)};` : ''}${b ? `filter:blur(${b}px);` : ''}`;
-        r.push(`#rhythiax-own-bg{${X.placeLayer(frame, b)};z-index:-1;pointer-events:none;${look}${picture ? `background:var(--own-pic) ${T.bgX}% ${T.bgY}%/${T.bgFit} no-repeat` : ''}}`,
+        // z-index -2: the Christmas event's snow and trees (seasonal/christmas/christmas.js) lie at -1, over it.
+        r.push(`#rhythiax-own-bg{${X.placeLayer(frame, b)};z-index:-2;pointer-events:none;${look}${picture ? `background:var(--own-pic) ${T.bgX}% ${T.bgY}%/${T.bgFit} no-repeat` : sample ? `background:${sample}` : ''}}`,
           `#rhythiax-own-bg > video{display:block;width:100%;height:100%;object-fit:${T.bgFit};object-position:${T.bgX}% ${T.bgY}%}`);
       }
       return r.join('\n');
@@ -178,7 +185,7 @@ RhythiaX.ClassicThemes = (function () {
     // media (shared/colour.js blobHolder), as Chrome draws no data: URL over 2 MB in CSS.
     const pictureCss = (url = media) => (picture ? `#rhythiax-own-bg{--own-pic:url("${url}")}` : '');
     const preview = () => ({ page: X.gradient(stops, T.dir), panel: surface, accent });
-    return { T, base, tokens, solid, picked, checks, css, pictureCss, preview, video, picture, gradient, mixed, media, kind };
+    return { T, base, tokens, solid, picked, checks, css, pictureCss, preview, video, picture, sample: Boolean(sample), gradient, mixed, media, kind };
   }
 
   // A theme's colours from its picture (shared/colour.js pictureColours): the page is the picture's average,
@@ -194,7 +201,7 @@ RhythiaX.ClassicThemes = (function () {
   }
 
   return { LIST_KEY, ACTIVE_KEY, MAX_THEMES, PRESETS, QUICK, LEVEL, NUMBERS, DIRS,
-    create, normalize, list, active, imageKey, resolve, baseOf, fromPicture };
+    create, normalize, list, active, imageKey, resolve, baseOf, fromPicture, pageAside };
 })();
 
 if (typeof module !== 'undefined') module.exports = RhythiaX.ClassicThemes;

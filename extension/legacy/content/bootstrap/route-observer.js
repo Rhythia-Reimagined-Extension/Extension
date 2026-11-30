@@ -14,8 +14,8 @@ RhythiaX.ContentBootstrap = (function () {
     'div.relative.overflow-hidden.rounded-lg.border:not(.rhythiax-redesigned), ' +
     '.score-card:not(.rhythiax-redesigned), ' +
     '[class*="rounded-lg"][class*="border"]:has(a[href*="/score/"]):not(.rhythiax-redesigned)';
-  const OWN_CONTENT_SELECTOR = '.rhythiax-scores-hub, .rhythiax-pinned-scores-section, ' +
-    '[data-rhythiax-enhanced="true"]';
+  const OWN_CONTENT_SELECTOR = 'rhythiax-companion, .xm-back, .xm-front, .xm-garland-box, .rhythiax-scores-hub, ' +
+    '.rhythiax-pinned-scores-section, [data-rhythiax-enhanced="true"]';
 
   function clearMutationBatch() {
     if (mutationTimer) clearTimeout(mutationTimer);
@@ -84,7 +84,10 @@ RhythiaX.ContentBootstrap = (function () {
   function handleNavigation() {
     clearMutationBatch();
     const nextPath = window.location.pathname;
+    // Back or Forward comes here without checkUrlChange().
+    if (nextPath !== lastPath) RhythiaX.ClassicChristmas?.page();
     RhythiaX.ContentLifecycle.handleNavigation();
+    RhythiaX.ClassicCompanion?.sync();
     lastPath = nextPath;
     lastSearch = window.location.search;
   }
@@ -100,6 +103,8 @@ RhythiaX.ContentBootstrap = (function () {
     lastSearch = currentSearch;
     if (pathChanged) {
       RhythiaX.profileHistoryContext = null;
+      // Christmas with Mixed scenery: another page, another scene.
+      RhythiaX.ClassicChristmas?.page();
       const playerMatch = currentPath.match(/\/player\/(\d+)/);
       if (playerMatch?.[1]) {
         RhythiaX.prefetchPlayerData?.(playerMatch[1]);
@@ -122,6 +127,8 @@ RhythiaX.ContentBootstrap = (function () {
     if (document.documentElement?.dataset.rhythiaxSettingsReady !== 'true') return;
     RhythiaX.ContentLifecycle.recover();
     RhythiaX.ClassicAtlasLink?.refresh?.();
+    RhythiaX.ClassicCompanion?.sync();
+    RhythiaX.ClassicChristmas?.mutated?.();
     if (RhythiaX.PageRouteContext.type() === 'maps') return;
     if (RhythiaX.PageRouteContext.type() === 'profile') {
       RhythiaX.injectProfileCreatorBadge?.();

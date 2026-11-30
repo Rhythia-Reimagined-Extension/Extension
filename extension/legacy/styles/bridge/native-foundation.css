@@ -106,7 +106,9 @@ body[data-rhythiax-theme="rhythia-reimagined"] #root,
 body[data-rhythiax-theme="rhythia-reimagined"] #root > div {
    background: transparent !important;
 }
-body[data-rhythiax-theme="rhythia-reimagined"] #root [class*="bg-gradient-to-b"] {
+/* A from-black shade over a picture (the profile banner) keeps Rhythia's own: given the page fade, it turned
+   upside down, dark at the top. */
+body[data-rhythiax-theme="rhythia-reimagined"] #root [class*="bg-gradient-to-b"]:not([class*="from-black/"]) {
    --tw-gradient-from: color-mix(in srgb, var(--rhythiax-page-bg) 88%, transparent) !important;
    --tw-gradient-to: color-mix(in srgb, var(--rhythiax-page-bg) 8%, transparent) !important;
 }

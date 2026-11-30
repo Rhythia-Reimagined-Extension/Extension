@@ -31,20 +31,9 @@ RhythiaX.ExodusAccount = (function () {
   const regionName = (() => { try { const n = new Intl.DisplayNames(['en'], { type: 'region' }); return c => n.of(c) || c; } catch (_) { return c => c; } })();
   const flagImg = c => `<img class="ac-flag" src="${SITE}/flags/${esc(c || 'US')}.svg" alt="">`;
   const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-  const bioOf = raw => String(raw || '').replace(/\n?<!--rhythia-social(?:-2)?:[^>]+-->/gi, '').trimEnd();
-  const linksOf = raw => [/<!--rhythia-social:([^>]+)-->/i, /<!--rhythia-social-2:([^>]+)-->/i].map(re => {
-    const m = String(raw || '').match(re);
-    try { return m ? decodeURIComponent(m[1]) : ''; } catch (_) { return ''; }
-  });
   // '' for a blank link, null for one Rhythia would refuse, otherwise the link written out in full.
   const normalLink = v => RhythiaX.ExodusKit.socialLink(v);
-  const timeLeft = ms => {
-    const d = Math.ceil((ms - Date.now()) / 864e5);
-    if (d <= 0) return 'expired';
-    if (d >= 365) return `${plural(Math.max(1, Math.round(d / 365)), 'year', 'years')} left`;
-    if (d >= 30) return `${plural(Math.max(1, Math.round(d / 30)), 'month', 'months')} left`;
-    return `${plural(d, 'day', 'days')} left`;
-  };
+  const timeLeft = d => RhythiaX.ExodusKit.timeLeft(d);
   const price = p => { try { return new Intl.NumberFormat('en-US', { style: 'currency', currency: p.currency, maximumFractionDigits: 2 }).format(p.amountMinor / 100); } catch (_) { return '$4'; } };
 
   let S = null;
@@ -57,7 +46,7 @@ RhythiaX.ExodusAccount = (function () {
   const canFlag = u => u?.can_change_flag ?? true;
   const nameEditable = () => Boolean(S.product && S.product.allowed && (S.product.freeAvailable || S.product.credits > 0));
   function fromUser(u) {
-    return { username: u?.username || '', flag: u?.flag || 'US', bio: bioOf(u?.about_me), links: linksOf(u?.about_me),
+    return { username: u?.username || '', flag: u?.flag || 'US', bio: RhythiaX.ExodusKit.withoutLinks(u?.about_me), links: (l => [l[0] || '', l[1] || ''])(RhythiaX.ExodusKit.aboutLinks(u?.about_me)),
       spectator: u?.spectator_privacy ?? false, hideOnline: u?.hide_from_online_list ?? false };
   }
   function changes() {
@@ -313,6 +302,8 @@ RhythiaX.ExodusAccount = (function () {
   function onKey(e) {
     if (!S) return;
     if (e.key === 'Escape' && (S.flagOpen || S.flagAsk)) { e.preventDefault(); S.flagOpen = false; S.flagAsk = ''; paintFlag(); return; }
+    // Like a click on the backdrop, Escape keeps the window open while something is not saved yet.
+    if (e.key === 'Escape' && changes().length) { e.preventDefault(); S.toast('Save or cancel your changes first.'); return; }
     if (e.key === 'Enter' && e.target.id === 'ac-flag-q') { e.preventDefault(); S.dlg.querySelector('#ac-flag-list [data-flag]')?.click(); }
   }
 
@@ -339,13 +330,15 @@ RhythiaX.ExodusAccount = (function () {
     const dlg = opts.dlg;
     // Without a kept copy of the profile (rare), the window waits for it instead of showing wrong values.
     dlg.innerHTML = u ? body() : `<div class="ac-head"><div><h2 id="ac-title">Settings</h2></div><button class="iconbtn" type="button" data-ac="close" aria-label="Close">${ico('x')}</button></div>
-      <div class="ac-body"><div class="skeleton" style="height:150px;border-radius:12px"></div><div class="skeleton" style="width:40%;margin-top:22px"></div><div class="skeleton" style="height:40px;margin-top:22px;border-radius:9px"></div><div class="skeleton" style="height:96px;margin-top:22px;border-radius:9px"></div></div>
+      <div class="ac-body"><div class="skeleton" style="height:150px;border-radius:5px"></div><div class="skeleton" style="width:40%;margin-top:22px"></div><div class="skeleton" style="height:40px;margin-top:22px;border-radius:4px"></div><div class="skeleton" style="height:96px;margin-top:22px;border-radius:4px"></div></div>
       <div class="ac-foot"><span class="ac-hint" id="ac-hint"></span><button class="btn" type="button" data-ac="close">Cancel</button><button class="btn primary" type="button" id="ac-save" disabled>Save changes</button></div>`;
     dlg.showModal();
     dlg.querySelector('.ac-body').scrollTop = 0;
     dlg.addEventListener('click', onClick, { signal: ac.signal });
     dlg.addEventListener('input', onInput, { signal: ac.signal });
     dlg.addEventListener('keydown', onKey, { signal: ac.signal });
+    // The browser's own Escape close (cancel), for when the key event did not stop it.
+    dlg.addEventListener('cancel', e => { if (S && changes().length) e.preventDefault(); }, { signal: ac.signal });
     dlg.addEventListener('close', () => { if (S?.dlg === dlg) close(); }, { signal: ac.signal });
     paintFoot();
     const mine = S, A = RhythiaX.ExodusData.account;
@@ -378,9 +371,9 @@ dialog.acct[open]{display:flex;flex-direction:column}
 .ac-hint{flex:1;font-size:13px;color:var(--muted)}
 .ac-hint b{color:var(--text-2);font-weight:600}
 .ac-foot .btn:disabled{opacity:.5;cursor:default;transform:none}
-.ac-banner{position:relative;height:150px;border-radius:12px;background:var(--panel-2) center/cover no-repeat}
-.ac-size{position:absolute;right:10px;top:10px;padding:2px 8px;border-radius:6px;font-size:11.5px;color:#fff;background:rgba(var(--glass),.6);backdrop-filter:blur(6px)}
-.ac-plate{position:absolute;right:10px;bottom:10px;display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 11px;border:0;border-radius:9px;font-size:13px;font-weight:600;color:#fff;background:rgba(var(--glass),.68);box-shadow:inset 0 0 0 1px rgba(255,255,255,.16);backdrop-filter:blur(8px)}
+.ac-banner{position:relative;height:150px;border-radius:5px;background:var(--panel-2) center/cover no-repeat}
+.ac-size{position:absolute;right:10px;top:10px;padding:2px 8px;border-radius:3px;font-size:11.5px;color:#fff;background:rgba(var(--glass),.6);backdrop-filter:blur(6px)}
+.ac-plate{position:absolute;right:10px;bottom:10px;display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 11px;border:0;border-radius:4px;font-size:13px;font-weight:600;color:#fff;background:rgba(var(--glass),.68);box-shadow:inset 0 0 0 1px rgba(255,255,255,.16);backdrop-filter:blur(8px)}
 .ac-plate:hover{background:rgba(var(--glass),.85)}
 .ac-who{position:relative;display:flex;align-items:flex-end;gap:14px;margin:-40px 0 0 16px}
 .ac-who b{display:block;font-size:18px;font-weight:700;line-height:1.25}
@@ -388,13 +381,13 @@ dialog.acct[open]{display:flex;flex-direction:column}
 .ac-who small a{color:var(--text-2);text-decoration:none}
 .ac-who small a:hover{color:var(--accent-2)}
 .ac-who small b{display:inline;font-size:inherit;font-weight:600;color:var(--text-2)}
-.ac-ava{position:relative;flex:none;width:86px;height:86px;padding:0;border:0;border-radius:16px;background:var(--panel-3) center/cover no-repeat;box-shadow:0 0 0 3px var(--dialog)}
-.ac-ava span{position:absolute;right:4px;bottom:4px;display:grid;place-items:center;width:26px;height:26px;border-radius:8px;color:#fff;background:rgba(var(--glass),.72);box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
+.ac-ava{position:relative;flex:none;width:86px;height:86px;padding:0;border:0;border-radius:6px;background:var(--panel-3) center/cover no-repeat;box-shadow:0 0 0 3px var(--dialog)}
+.ac-ava span{position:absolute;right:4px;bottom:4px;display:grid;place-items:center;width:26px;height:26px;border-radius:3px;color:#fff;background:rgba(var(--glass),.72);box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
 .ac-sec{position:relative;margin-top:22px;padding-top:14px}
 .ac-sec::before{content:"";position:absolute;left:0;right:0;top:0;height:2px;background:var(--line-2)}
-.exo[data-variant="float"] .ac-sec{margin-top:16px;padding:16px;border-radius:14px;background:rgba(var(--ink),.03);box-shadow:inset 0 0 0 1px var(--line)}
+.exo[data-variant="float"] .ac-sec{margin-top:16px;padding:16px;border-radius:5px;background:rgba(var(--ink),.03);box-shadow:inset 0 0 0 1px var(--line)}
 .exo[data-variant="float"] .ac-sec::before{display:none}
-.ac-sec h3{margin:0 0 12px;font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.ac-sec h3{margin:0 0 12px;font-size:13px;font-weight:650;color:var(--muted)}
 .ac-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px 16px}
 .ac-f label,.ac-l{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px;font-size:13px;font-weight:600;color:var(--text-2)}
 .ac-f label small{font-weight:400;color:var(--muted)}
@@ -410,22 +403,22 @@ dialog.acct[open]{display:flex;flex-direction:column}
 .exo[data-theme="white"] .ac-warn{color:#b45309}
 .ac-link{padding:0;border:0;background:none;color:var(--accent-2);font:inherit;font-weight:600;cursor:pointer}
 .ac-sm{height:32px;padding:0 12px;font-size:13px;margin-top:8px}
-.ac-btn-sk{display:block;width:170px;height:32px;margin-top:8px;border-radius:9px}
+.ac-btn-sk{display:block;width:170px;height:32px;margin-top:8px;border-radius:4px}
 .ac-line-sk{display:block;height:11px;margin:4px 0 7px}
 .ac-select{display:flex;align-items:center;gap:10px;width:100%;padding:0 12px;border:0;text-align:left;color:var(--text);cursor:pointer}
 .ac-select span{flex:1}
 .ac-select .ico{color:var(--muted)}
 .ac-select:disabled{cursor:not-allowed;opacity:.6}
-.ac-flag{width:24px;height:16px;flex:none;border-radius:3px;object-fit:cover;box-shadow:0 0 0 1px rgba(0,0,0,.18)}
+.ac-flag{width:24px;height:16px;flex:none;border-radius:2px;object-fit:cover;box-shadow:0 0 0 1px rgba(0,0,0,.18)}
 #ac-flag{position:relative}
-.ac-pick{position:absolute;z-index:5;left:0;right:0;top:46px;border-radius:12px;background:var(--dialog);box-shadow:0 0 0 1px var(--line-2),0 18px 40px rgba(0,0,0,calc(.45 * var(--sh)));overflow:hidden}
-.ac-search{display:flex;align-items:center;gap:8px;height:40px;margin:6px;padding:0 10px;border-radius:9px}
+.ac-pick{position:absolute;z-index:5;left:0;right:0;top:46px;border-radius:5px;background:var(--dialog);box-shadow:0 0 0 1px var(--line-2),0 18px 40px rgba(0,0,0,calc(.45 * var(--sh)));overflow:hidden}
+.ac-search{display:flex;align-items:center;gap:8px;height:40px;margin:6px;padding:0 10px;border-radius:4px}
 .ac-search input{flex:1;min-width:0;border:0;background:none;outline:none;color:var(--text);font:inherit;font-size:14px}
 .ac-list{max-height:220px;overflow-y:auto;padding:0 6px 6px;scrollbar-width:thin}
-.ac-list button{display:flex;align-items:center;gap:10px;width:100%;height:34px;padding:0 8px;border:0;border-radius:8px;background:none;color:var(--text-2);font:inherit;font-size:13.5px;text-align:left;cursor:pointer}
+.ac-list button{display:flex;align-items:center;gap:10px;width:100%;height:34px;padding:0 8px;border:0;border-radius:3px;background:none;color:var(--text-2);font:inherit;font-size:13.5px;text-align:left;cursor:pointer}
 .ac-list button:hover{background:rgba(var(--ink),.06);color:var(--text)}
 .ac-list button.on{background:var(--accent-soft);color:var(--text)}
-.ac-confirm{padding:12px;border-radius:12px;background:color-mix(in srgb,var(--p2,#f59e0b) 10%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--p2,#f59e0b) 40%,transparent)}
+.ac-confirm{padding:12px;border-radius:5px;background:color-mix(in srgb,var(--p2,#f59e0b) 10%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--p2,#f59e0b) 40%,transparent)}
 .ac-confirm p{margin:0;font-size:13px;line-height:1.45;color:var(--text-2)}
 .ac-confirm p b{color:var(--text)}
 .ac-confirm div{display:flex;flex-wrap:wrap;gap:8px}
@@ -435,11 +428,11 @@ dialog.acct[open]{display:flex;flex-direction:column}
 .ac-tx b{display:block;font-size:14px;font-weight:650}
 .ac-tx small{display:block;font-size:12.5px;color:var(--muted);overflow-wrap:anywhere}
 .ac-row .ac-sm{margin-top:0}
-.ac-chip{flex:none;display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 9px;border-radius:999px;font-size:12px;font-weight:600;color:var(--muted);background:rgba(var(--ink),.06)}
+.ac-chip{flex:none;display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 9px;border-radius:4px;font-size:12px;font-weight:600;color:var(--muted);background:rgba(var(--ink),.06)}
 .ac-chip.ok{color:var(--text-2)}
-.ac-chip.ok::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--good)}
-.ac-sw{position:relative;flex:none;width:40px;height:23px;padding:0;border:0;border-radius:999px;background:rgba(var(--ink),.14);box-shadow:inset 0 0 0 1px rgba(var(--ink),.1);cursor:pointer;transition:background-color .2s}
-.ac-sw::after{content:"";position:absolute;top:3px;left:3px;width:17px;height:17px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3);transition:transform .25s var(--ease)}
+.ac-chip.ok::before{content:"";width:7px;height:7px;border-radius:1px;background:var(--good)}
+.ac-sw{position:relative;flex:none;width:40px;height:23px;padding:0;border:0;border-radius:4px;background:rgba(var(--ink),.14);box-shadow:inset 0 0 0 1px rgba(var(--ink),.1);cursor:pointer;transition:background-color .2s}
+.ac-sw::after{content:"";position:absolute;top:3px;left:3px;width:17px;height:17px;border-radius:2px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3);transition:transform .25s var(--ease)}
 .ac-sw[aria-checked="true"]{background:var(--accent);box-shadow:none}
 .ac-sw[aria-checked="true"]::after{transform:translateX(17px)}
 @media (max-width:560px){.ac-grid{grid-template-columns:1fr}.ac-head,.ac-foot{padding-left:16px;padding-right:16px}.ac-body{padding:0 16px 16px}.ac-hint{display:none}}

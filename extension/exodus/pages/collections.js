@@ -41,7 +41,7 @@ function collectionDialog(R, sig, {kind, d = {}, toast, done}) {
       dlg.close(); done?.(r);
     } catch (err) {
       F.busy = false; redraw();
-      toast(`Could not save: ${String(err.message || '').replace(/^\w+: /, '')}`);
+      toast(`Could not save: ${RhythiaX.ExodusKit.failure(err)}`);
     }
   }
   dlg.addEventListener('click', e => { if (e.target.closest('[data-cd-close]')) dlg.close(); else if (e.target.closest('[data-cd-ok]')) save(); }, on);
@@ -57,7 +57,9 @@ function collections(host, ctx) {
   const R = host.shadowRoot, ac = new AbortController(), sig = {signal: ac.signal}, $ = s => R.querySelector(s);
   const ui = K().shell(R, sig);
   const own = /^\/collections\/own\/?$/.test(location.pathname);
-  const S = {q: parse(), data: null, loading: false, seq: 0, enter: true, me: undefined};
+  // me: the signed-in player; null when signed out, undefined while unknown or when the profile did not load
+  // (core/data.js signedIn), which is not a reason to ask for a sign-in. meRead: the answer came.
+  const S = {q: parse(), data: null, loading: false, seq: 0, enter: true, me: undefined, meRead: false};
 
   function parse() {
     const p = new URLSearchParams(location.search);
@@ -88,7 +90,8 @@ function collections(host, ctx) {
   function grid() {
     const d = S.data;
     if (own && S.me === null) return '<div class="empty" style="padding:72px 0"><b>Sign in to see your collections.</b></div>';
-    if (!d) return `<div class="c-grid">${Array.from({length: 8}, () => '<div class="skeleton" style="height:156px;border-radius:16px"></div>').join('')}</div>`;
+    if (own && S.meRead && !S.me) return '<div class="empty" style="padding:72px 0"><b>Your profile did not load</b>Rhythia did not answer.<div style="margin-top:14px"><button class="btn" type="button" data-me-retry>Try again</button></div></div>';
+    if (!d) return `<div class="c-grid">${Array.from({length: 8}, () => '<div class="skeleton" style="height:156px;border-radius:6px"></div>').join('')}</div>`;
     if (!d.collections.length) return '<div class="empty" style="padding:72px 0"><b>No collections found</b>Try another search query or create your own collection.</div>';
     return `<div class="c-grid ${S.enter ? 'anim' : ''} ${S.loading ? 'busy' : ''}">${d.collections.map((c, i) => `<a class="c-card" href="/collections/${esc(c.id)}" style="--i:${Math.min(i, 24)}">
       <span class="c-main"><span class="c-by">${K().av(c.avatar)}<span>${esc(c.owner)}</span></span>
@@ -131,6 +134,7 @@ function collections(host, ctx) {
 
   R.addEventListener('click', e => {
     if (e.target.closest('[data-cd-create]')) { collectionDialog(R, sig, {kind: 'create', toast: ui.toast, done: newId => { ui.toast('Collection created.'); ctx.go(`/collections/${newId}`); }}); return; }
+    if (e.target.closest('[data-me-retry]')) { S.meRead = false; refresh(); return readMe(); }
     const t = e.target.closest('[data-page]');
     if (!t || t.disabled) return;
     go({page: Number(t.dataset.page)});
@@ -147,7 +151,9 @@ function collections(host, ctx) {
 
   render();
   if (!own) load();
-  Data().signedIn().then(me => { if (ac.signal.aborted) return; S.me = me || null; if (own) load(); else refresh(); }).catch(() => { S.me = null; if (own) refresh(); });
+  const readMe = () => Data().signedIn().then(me => { if (ac.signal.aborted) return; S.me = me; S.meRead = true; if (own) load(); else refresh(); })
+    .catch(() => { S.meRead = true; refresh(); });
+  readMe();
 
   return {
     state: () => ({}), idle: () => true, relayout() {},
@@ -171,7 +177,8 @@ function startDownload(id) {
   const run = {label: 'Reading the collection…', watchers: new Set()};
   const tell = (label, message) => { run.label = label; run.watchers.forEach(fn => fn(label, message)); };
   downloads.set(id, run);
-  RhythiaX.CollectionZip.download({id, onStep: st => {
+  // With the session, as the page read it (core/data.js collection()): an own collection of fewer than three maps is not public.
+  RhythiaX.CollectionZip.download({id, session: RhythiaX.ExodusData.session(), onStep: st => {
     if (st.phase === 'files') tell(`Downloading ${RhythiaX.ExodusKit.fmt(st.done)} of ${RhythiaX.ExodusKit.fmt(st.total)}…`);
     else if (st.phase === 'save') tell(st.done < st.total || st.part > 1 ? `Saving part ${st.part}…` : 'Saving the .zip…');
   }}).then(r => {
@@ -180,7 +187,7 @@ function startDownload(id) {
       : r.parts > 1 ? `${fmt(r.saved)} maps are in your downloads, in ${r.parts} .zip files.`
       : `The .zip with ${fmt(r.saved)} ${r.saved === 1 ? 'map' : 'maps'} is in your downloads.`;
     return r.saved || f ? `${what}${r.saved && f ? ` ${fmt(f)} ${f === 1 ? 'map' : 'maps'} could not be downloaded.` : ''}` : 'This collection has no maps to download.';
-  }, err => `Download all stopped: ${String(err?.message || err).replace(/^\w+: /, '')}`)
+  }, err => `Download all stopped: ${RhythiaX.ExodusKit.failure(err)}`)
     .then(message => { downloads.delete(id); tell('', message); });
 }
 // Before a big collection: Cancel, or ok() to download anyway.
@@ -198,7 +205,7 @@ function downloadDialog(R, sig, {count, ok}) {
 }
 
 /* ════════════════════ Collection ════════════════════ */
-const STATUS_F = [['ALL', 'All maps'], ['RANKED', 'Ranked'], ['UNRANKED', 'Unranked'], ['QUALIFIED', 'Qualified']];
+const STATUS_F = [['ALL', 'All maps'], ['RANKED', 'Ranked'], ['QUALIFIED', 'Qualified'], ['UNRANKED', 'Unranked'], ['LEGACY', 'Legacy']];
 const C_SORTS = [['order', 'Collection order'], ['stars', 'Star rating'], ['length', 'Length'], ['plays', 'Most played']];
 // Maps shown at first and added by Show more, rounded up to whole rows of the grid.
 const PAGE_MAPS = 30;
@@ -212,7 +219,9 @@ function collection(host, ctx) {
   const S = {d: null, me: undefined, status: 'ALL', sort: 'order', dir: 'desc', shown: PAGE_MAPS, enter: true, seq: 0, removing: 0, dl: '', atlas: null, kinds: null};
 
   const isOwner = () => Boolean(S.me && S.d && S.me.id === S.d.owner.id);
-  const statusOf = m => { const s = String(m.status || '').toUpperCase(); return s === 'APPROVED' ? 'RANKED' : ['RANKED', 'QUALIFIED'].includes(s) ? s : 'UNRANKED'; };
+  // Rhythia marks a map waiting to be ranked with qualified while its status can still read UNRANKED (as core/kit.js status()).
+  // Legacy is APPROVED in Rhythia's answers (core/kit.js STATUS).
+  const statusOf = m => { const s = String(m.status || '').toUpperCase(); return s === 'RANKED' ? 'RANKED' : s === 'QUALIFIED' || m.qualified ? 'QUALIFIED' : s === 'APPROVED' ? 'LEGACY' : 'UNRANKED'; };
   function shownMaps() {
     const list = S.d.maps.map((m, i) => ({...m, order: i})).filter(m => S.status === 'ALL' || statusOf(m) === S.status);
     if (S.sort === 'order') return S.dir === 'desc' ? list : list.reverse();
@@ -282,7 +291,6 @@ function collection(host, ctx) {
     S.kinds = known;
     render();
   }
-  const typeChip = m => { const k = kindOf(m); return k ? `<span class="h-star" title="Map type, worked out by Reimagined">${esc(RhythiaX.GameTerms.typeName(k.kind))}${k.quantum ? ' · Quantum' : ''}</span>` : ''; };
   function dlButton() {
     return S.dl
       ? `<button class="btn primary" type="button" data-dl-all disabled aria-live="polite" data-tip="<b>Downloading</b><small>Each .zip is saved as soon as it is full</small>"><svg class="ico" aria-hidden="true"><use href="#i-dl"/></svg>${esc(S.dl)}</button>`
@@ -303,19 +311,12 @@ function collection(host, ctx) {
     startDownload(id);
     watchDownload(); redrawDl();
   }
+  // The map card of every list (kit.mapTile: Download beside the stars, the mapper's link), with its place in a list
+  // layout and the owner's Remove.
   function card(m, i) {
-    const [dl, dc] = K().diff(m.difficulty), [sl, sc] = K().status(m), st = statusOf(m);
     const remove = isOwner() ? `<button class="iconbtn c-rm" type="button" data-remove="${esc(m.id)}" aria-label="Remove ${esc(m.title)} from the collection" data-tip="<b>Remove from collection</b>" ${S.removing === m.id ? 'disabled' : ''}><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button>` : '';
-    if (S.d.isList) return `<div class="c-lrow"><span class="pos num">${fmt(m.order + 1)}</span><a class="h-map" href="/maps/${esc(m.id)}" style="--i:${Math.min(i, 24)}">
-      <span class="art" style="background-image:${cssUrl(m.img)}"></span>
-      <span class="chips"><span class="h-diff" style="--c:${dc}">${dl}</span><span class="h-right"><span class="h-star num">★ ${K().fmt(m.stars, 2)}</span>${typeChip(m)}</span></span>
-      ${st !== 'RANKED' ? `<span class="v-mflags"><span class="h-diff" style="--c:${sc}">${sl}</span></span>` : ''}
-      <span class="plate"><b title="${esc(m.title)}">${esc(m.title)}</b><small><span>by ${esc(m.mapper || 'Unknown')}</span><span class="num">${K().mmss(m.length)}</span><span class="num">${fmt(m.plays)} plays</span></small></span></a>${remove}</div>`;
-    return `<div class="c-cell"><a class="h-map" href="/maps/${esc(m.id)}" style="--i:${Math.min(i, 24)}">
-      <span class="art" style="background-image:${cssUrl(m.img)}"></span>
-      <span class="chips"><span class="h-diff" style="--c:${dc}">${dl}</span><span class="h-right"><span class="h-star num">★ ${K().fmt(m.stars, 2)}</span>${typeChip(m)}</span></span>
-      ${st !== 'RANKED' ? `<span class="v-mflags"><span class="h-diff" style="--c:${sc}">${sl}</span></span>` : ''}
-      <span class="plate"><b title="${esc(m.title)}">${esc(m.title)}</b><small><span>by ${esc(m.mapper || 'Unknown')}</span><span class="num">${K().mmss(m.length)}</span><span class="num">${fmt(m.plays)} plays</span></small></span></a>${remove}</div>`;
+    const k = kindOf(m), tile = K().mapTile({...m, typeLabel: k ? RhythiaX.GameTerms.typeName(k.kind) : '', quantum: k?.quantum === true}, i);
+    return S.d.isList ? `<div class="c-lrow"><span class="pos num">${fmt(m.order + 1)}</span>${tile}${remove}</div>` : `<div class="c-cell">${tile}${remove}</div>`;
   }
   function mapsSec() {
     const list = shownMaps(), part = list.slice(0, S.shown);
@@ -323,7 +324,7 @@ function collection(host, ctx) {
         <div class="right">${S.d.maps.length ? sel.button() : ''}<div class="pills" aria-label="Filter collection maps by status">${STATUS_F.map(([k, l]) => `<button type="button" aria-pressed="${S.status === k}" data-status="${k}">${l}</button>`).join('')}</div>
           <div class="pills" aria-label="Sort">${C_SORTS.map(([k, l]) => `<button type="button" aria-pressed="${S.sort === k}" data-sort="${k}">${l}</button>`).join('')}</div>
           <button class="btn v-dir" type="button" data-dir aria-label="${S.dir === 'desc' ? 'Descending' : 'Ascending'}" data-tip="<b>${S.sort === 'order' ? (S.dir === 'desc' ? 'Collection order' : 'Reversed order') : S.dir === 'desc' ? 'Descending' : 'Ascending'}</b>"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${S.dir === 'desc' ? 'M12 5v14M6 13l6 6 6-6' : 'M12 19V5M6 11l6-6 6 6'}"/></svg></button></div></div>
-      ${part.length ? `<div class="${S.d.isList ? 'c-list' : 'h-maps c-mgrid'}">${part.map(card).join('')}</div>` : '<div class="empty" style="padding:56px 0"><b>No maps here.</b>Try another filter.</div>'}
+      ${part.length ? `<div class="${S.d.isList ? 'c-list' : 'h-maps c-mgrid'}">${part.map(card).join('')}</div>` : `<div class="empty" style="padding:56px 0">${S.status === 'ALL' ? `<b>This collection has no maps yet.</b>${isOwner() ? 'Add maps from their pages with Add to collection.' : ''}` : '<b>No maps here.</b>Try another filter.'}</div>`}
       ${list.length > S.shown ? `<div class="v-moreb"><button class="btn" type="button" data-more>Show ${fmt(Math.min(step(), list.length - S.shown))} more</button></div>` : ''}</section>`;
   }
   function render() {
@@ -406,7 +407,7 @@ function collection(host, ctx) {
 
   watchDownload();
   load();
-  Data().signedIn().then(me => { if (ac.signal.aborted) return; S.me = me || null; if (S.d && isOwner()) render(); }).catch(() => { S.me = null; });
+  Data().signedIn().then(me => { if (ac.signal.aborted) return; S.me = me; if (S.d && isOwner()) render(); }).catch(() => {});
 
   return {
     state: () => ({}), idle: () => !S.removing, relayout() {}, page() {},
@@ -418,7 +419,7 @@ const css = `
 .c-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;transition:opacity .2s}
 .c-grid.busy{opacity:.6;transition:opacity .2s .35s}
 .c-grid.anim .c-card{animation:hRise .5s var(--ease) both;animation-delay:calc(var(--i) * 25ms)}
-.c-card{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:18px;align-items:center;padding:18px 20px;border-radius:16px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line);transition:box-shadow .15s,background-color .15s}
+.c-card{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:18px;align-items:center;padding:18px 20px;border-radius:6px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line);transition:box-shadow .15s,background-color .15s}
 .c-card:hover{box-shadow:inset 0 0 0 1px var(--line-2);background:var(--panel-2)}
 .c-main{display:flex;flex-direction:column;gap:6px;min-width:0}
 .c-by{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--text-2)}
@@ -428,15 +429,15 @@ const css = `
 .c-desc{font-size:13.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .c-desc i,.c-hdesc i{font-style:italic}
 .c-chips{display:flex;gap:6px;margin-top:4px}
-.c-chips span{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:6px;font-size:12px;font-weight:650;color:var(--text-2);background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line)}
+.c-chips span{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:3px;font-size:12px;font-weight:650;color:var(--text-2);background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line)}
 .c-spread{display:flex;align-items:flex-end;gap:3px;height:96px}
 .c-spread > span{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:5px;width:11px;height:100%}
-.c-spread i{display:block;width:8px;min-height:0;border-radius:3px;background:var(--c)}
+.c-spread i{display:block;width:8px;min-height:0;border-radius:2px;background:var(--c)}
 .c-spread em{font-style:normal;font-size:9.5px;color:var(--muted);line-height:1}
 .c-spread.big{height:120px;gap:5px}
 .c-spread.big > span{width:16px}.c-spread.big i{width:12px}.c-spread.big em{font-size:10.5px}
 .c-hero{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:32px;align-items:center}
-.c-art{display:grid;grid-template-columns:1fr 1fr;gap:3px;width:150px;height:150px;flex:none;border-radius:22px;overflow:hidden;background:var(--panel-3);box-shadow:0 0 0 1px var(--line-2),0 20px 50px rgba(0,0,0,calc(.35 * var(--sh)))}
+.c-art{display:grid;grid-template-columns:1fr 1fr;gap:3px;width:150px;height:150px;flex:none;border-radius:6px;overflow:hidden;background:var(--panel-3);box-shadow:0 0 0 1px var(--line-2),0 20px 50px rgba(0,0,0,calc(.35 * var(--sh)))}
 .c-art i{background:center/cover}
 .c-art.n1 i{grid-column:1/-1;grid-row:1/-1}.c-art.n2 i{grid-row:1/-1}.c-art.n3 i:first-child{grid-row:1/3}
 .c-back{display:inline-flex;align-items:center;gap:6px;margin-bottom:10px;font-size:13px;font-weight:650;color:var(--muted)}
@@ -446,11 +447,11 @@ const css = `
 .c-hspread{display:flex;flex-direction:column;gap:8px}
 .c-hspread small{font-size:12.5px;font-weight:600;color:var(--muted)}
 .c-hspread .c-tlabel{margin-top:6px}
-.c-types{display:flex;gap:2px;height:8px;border-radius:999px;overflow:hidden;background:var(--panel-3)}
+.c-types{display:flex;gap:2px;height:8px;border-radius:4px;overflow:hidden;background:var(--panel-3)}
 .c-types i{display:block;min-width:3px;background:var(--c)}
 .c-twords{display:flex;flex-wrap:wrap;gap:2px 0;font-size:12.5px;color:var(--text-2)}
 .c-twords span + span::before{content:"·";margin:0 7px;color:var(--muted)}
-.c-warn{display:flex;flex-direction:column;gap:2px;margin-top:20px;padding:12px 16px;border-radius:12px;background:var(--panel);box-shadow:inset 0 0 0 1px rgba(250,204,21,.3);font-size:13.5px;color:var(--text-2)}
+.c-warn{display:flex;flex-direction:column;gap:2px;margin-top:20px;padding:12px 16px;border-radius:5px;background:var(--panel);box-shadow:inset 0 0 0 1px rgba(250,204,21,.3);font-size:13.5px;color:var(--text-2)}
 .c-warn > b{color:var(--text)}
 .c-mgrid{grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}
 .c-cell,.c-lrow{position:relative}

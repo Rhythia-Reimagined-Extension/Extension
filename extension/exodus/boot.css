@@ -30,9 +30,11 @@ html.rhythiax-exodus[data-rhythiax-exodus-theme="white"] body {
   background: var(--rhythiax-exodus-page, #f4f5f8) !important;
 }
 
-/* An own theme's gradient, picture or video lies behind the page (exodus/core/own-theme.js); the body would
-   cover it, so only the page itself keeps the colour. */
-html.rhythiax-exodus.rhythiax-exodus-backdrop body {
+/* An own theme's gradient, picture or video lies behind the page (exodus/core/own-theme.js), and the Christmas
+   event (exodus/core/season.js) lays its snow and trees between the page colour and the page; the body would
+   cover them, so only the page itself keeps the colour. */
+html.rhythiax-exodus.rhythiax-exodus-backdrop body,
+html.rhythiax-exodus.rhythiax-exodus-season body {
   background: transparent !important;
 }
 
@@ -44,7 +46,7 @@ html.rhythiax-exodus.rhythiax-exodus-backdrop body {
   z-index: 2147483000;
   padding: 10px 16px;
   border: 0;
-  border-radius: 12px;
+  border-radius: 5px;
   background: #c084fc;
   color: #1d0b33;
   font: 600 13px/1 system-ui, "Segoe UI", sans-serif;

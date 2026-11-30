@@ -23,14 +23,14 @@ RhythiaX.NoticeSkins.exodus = `
       --text: #0f172a; --text-2: #334155; --muted: #64748b; --accent: #2563eb; --accent-2: #1d4ed8; --on-accent: #fff; --bad: #dc2626; --sh: rgba(15,23,42,.16);
     }
     :host([data-look="exodus"]) .note {
-      background: var(--panel); color: var(--text); border: 1px solid var(--line-2); border-radius: 14px;
+      background: var(--panel); color: var(--text); border: 1px solid var(--line-2); border-radius: 5px;
       box-shadow: 0 12px 32px var(--sh); font: 400 13px/1.5 "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
       -webkit-font-smoothing: antialiased;
     }
     :host([data-look="exodus"]) .label { color: var(--muted); }
     :host([data-look="exodus"]) h2 { font-weight: 600; letter-spacing: -.01em; }
     :host([data-look="exodus"]) p { color: var(--text-2); }
-    :host([data-look="exodus"]) .act { border: 0; border-radius: 10px; background: var(--panel-2); color: var(--text); transition: background-color .15s; }
+    :host([data-look="exodus"]) .act { border: 0; border-radius: 4px; background: var(--panel-2); color: var(--text); transition: background-color .15s; }
     :host([data-look="exodus"]) .act:hover:not(:disabled) { background: var(--panel-3); }
     :host([data-look="exodus"]) .act.primary { background: var(--accent); color: var(--on-accent); }
     :host([data-look="exodus"]) .act.primary:hover:not(:disabled) { background: var(--accent-2); }

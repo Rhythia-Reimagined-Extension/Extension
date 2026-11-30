@@ -4,9 +4,11 @@
 // theme from html[data-rhythiax-theme]). Each look's colours are its skin, a string of rules it registers
 // in RhythiaX.NoticeSkins before this file runs (legacy/core/notice-skin.js, exodus/core/notice-skin.js);
 // a look without one gets plain system colours.
-//   RhythiaX.Notices.show({ id, label, title, body: [paragraphs], actions: [{ text, kind, run(event) }], check, link })
+//   RhythiaX.Notices.show({ id, label, title, body: [paragraphs], actions: [{ text, kind, run(event) }], check, link,
+//     wait, alone, onShow })
 //   returns { setStatus(text), setBusy(on), checked(), close() }; actions run only on trusted clicks. check: { text }
-//   adds a checkbox under the buttons, read with checked().
+//   adds a checkbox under the buttons, read with checked(). wait and alone: see waitFor() below; onShow() runs when the
+//   card is drawn.
 var RhythiaX = RhythiaX || {};
 
 (function () {
@@ -30,6 +32,7 @@ var RhythiaX = RhythiaX || {};
     p { margin: 0 0 8px; }
     .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
     .actions.one { grid-template-columns: 1fr; }
+    .actions > .act:nth-child(3) { grid-column: 1 / -1; }
     button { font: inherit; cursor: pointer; }
     .act { min-height: 36px; padding: 8px 10px; font-size: 13px; font-weight: 600; line-height: 1.25; }
     .act:disabled { opacity: .6; cursor: wait; }
@@ -121,7 +124,7 @@ var RhythiaX = RhythiaX || {};
     cards.delete(id);
     const remove = () => {
       card.remove();
-      if (!cards.size) { host?.remove(); observer?.disconnect(); observer = null; }
+      if (!cards.size) { host?.remove(); observer?.disconnect(); observer = null; if (pending.size && !pick) pick = setTimeout(next, 300); }
     };
     const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     if (still || !card.isConnected) return remove();
@@ -130,9 +133,45 @@ var RhythiaX = RhythiaX || {};
     setTimeout(remove, 300);
   }
 
+  // Cards that can wait (spec.wait: a number, the lowest first) are shown one at a time: only while no other card is,
+  // after a short pause so the cards a page asks for as it starts are all in before the first is picked. A card with
+  // spec.alone shows only on a page where no other card was shown; otherwise it waits for another page. Each caller
+  // gets its handle at once; until its card shows, setStatus and setBusy do nothing and close() drops it.
+  const pending = new Map();
+  let anyShown = false, pick = 0;
+  function waitFor(spec) {
+    const id = String(spec.id);
+    let real = null;
+    const handle = {
+      setStatus: text => real?.setStatus(text),
+      setBusy: on => real?.setBusy(on),
+      checked: () => Boolean(real?.checked()),
+      close: () => { if (real) real.close(); else pending.delete(id); },
+    };
+    pending.set(id, { spec, handle, show: () => { real = draw(spec); } });
+    if (!pick) pick = setTimeout(next, 600);
+    return handle;
+  }
+  function next() {
+    pick = 0;
+    if (cards.size || !pending.size) return;
+    const [id, p] = [...pending].sort((a, b) => a[1].spec.wait - b[1].spec.wait)[0];
+    pending.delete(id);
+    if (p.spec.alone && (anyShown || pending.size)) { next(); return; }
+    p.show();
+  }
+
   function show(spec) {
     const id = String(spec.id);
     if (cards.has(id)) return cards.get(id).handle;
+    if (pending.has(id)) return pending.get(id).handle;
+    return typeof spec.wait === 'number' ? waitFor(spec) : draw(spec);
+  }
+
+  function draw(spec) {
+    const id = String(spec.id);
+    anyShown = true;
+    spec.onShow?.();
     // Without Shadow DOM there is nowhere to draw it safely, and nothing is shown.
     if (!ensureHost()) return { setStatus() {}, setBusy() {}, close() {} };
     restyle();

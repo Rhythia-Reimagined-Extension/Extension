@@ -27,9 +27,12 @@ RhythiaX.ExodusData = (function () {
       body: JSON.stringify(body),
       signal,
     });
-    if (!res.ok) throw new Error(`${name}: HTTP ${res.status}`);
+    // Rhythia's reason and code (a refused Community Votes ballot: conflict, closed) ride on the error as reason
+    // and code, also when they come with an HTTP error; the message stays "name: …".
+    const refused = (why, json, status) => Object.assign(new Error(`${name}: ${why}`), { status, reason: typeof json?.error === 'string' ? json.error : '', code: typeof json?.code === 'string' ? json.code : '' });
+    if (!res.ok) throw refused(`HTTP ${res.status}`, await res.json().catch(() => null), res.status);
     const json = await res.json();
-    if (json?.error) throw new Error(`${name}: ${json.error}`);
+    if (json?.error) throw refused(json.error, json, res.status);
     return json;
   }
 
@@ -41,6 +44,8 @@ RhythiaX.ExodusData = (function () {
 
   // The signed-in player's full profile, if it was read in this tab with the current session.
   const cachedSelf = () => (self && self.session === session() ? self.user : null);
+  // After Rhythia's own Settings: the next signedIn() asks Rhythia again.
+  const forgetSelf = () => { self = null; };
   // The same, but undefined while the session is there and not read yet: null only means signed out.
   const knownSelf = () => (!session() ? null : self && self.session === session() ? self.user : undefined);
 
@@ -132,12 +137,31 @@ RhythiaX.ExodusData = (function () {
       if (signal?.aborted) throw err;
       return null;
     }
-    try { localStorage.setItem(MAP_PREFIX + songId, JSON.stringify({ at: Date.now(), meta })); } catch (_) {}
+    keepMeta(songId, meta);
     return meta;
+  }
+  function keepMeta(songId, meta) {
+    try { localStorage.setItem(MAP_PREFIX + songId, JSON.stringify({ at: Date.now(), meta })); } catch (_) {}
+  }
+
+  // With online history on, the history service gives the details of the maps on Rhythia's Ranked and Qualified
+  // lists, up to 100 a request (its copy of the same fields Rhythia's map page has), so a profile seen for the first
+  // time asks Rhythia's map page only for the others. Song id -> details, kept as fetchMeta keeps them.
+  async function serverMeta(ids, signal) {
+    const out = {};
+    const keys = ids.filter(id => typeof id === 'string' && id.length <= 512 && storedMap(id) === undefined && !metaRuns.has(id));
+    if (!keys.length || !(await historyAllowed())) return out;
+    for (const [id, c] of await Vps().cards(RhythiaX.Net.fetch, keys, signal)) {
+      if (!c?.art || !(c.id > 0)) continue;
+      out[id] = { img: c.art, thumb: c.thumb || c.art, mapper: c.mapper, stars: c.stars, mapId: c.id, length: c.length, file: c.file };
+      keepMeta(id, out[id]);
+    }
+    return out;
   }
 
   async function mapMetaAll(ids, signal) {
-    const out = {};
+    const out = await serverMeta(ids, signal);
+    ids = ids.filter(id => !(id in out));
     let next = 0;
     const worker = async () => {
       while (next < ids.length) {
@@ -172,7 +196,7 @@ RhythiaX.ExodusData = (function () {
   async function knownStyles(songIds, signal) {
     const V = Vps(), list = V.readSaved(), out = new Map(), ask = [];
     for (const id of new Set(songIds)) { if (V.fresh(list[id])) { if (list[id][1] >= 0) out.set(id, V.styleOf(list[id])); } else ask.push(id); }
-    for (const [id, s] of await serverStyles(ask, signal).catch(() => new Map())) if (V.KINDS.includes(s?.kind)) out.set(id, s);
+    for (const [id, e] of V.save(await serverStyles(ask, signal).catch(() => new Map()))) { const s = V.styleOf(e); if (s) out.set(id, s); }
     return out;
   }
 
@@ -444,7 +468,7 @@ RhythiaX.ExodusData = (function () {
     let res, body;
     try {
       res = await RhythiaX.Net.fetch(`${VPS}${Number(id)}/history`, { headers: { Accept: 'application/json' }, signal, maxWait: HIST_WAIT });
-      if (res.status === 404 || res.status === 410) return { list: [] };
+      if (res.status === 404) return { list: [] };
       if (!res.ok) return null;
       body = await res.json();
     } catch (_) {
@@ -741,7 +765,7 @@ RhythiaX.ExodusData = (function () {
   const slimMap = b => ({
     id: b.id, title: b.title, mapper: b.ownerUsername, mapperId: b.owner, stars: b.starRating, difficulty: b.difficulty,
     length: b.length, plays: b.playcount, notes: b.noteCount, created: b.created_at,
-    img: b.previewImage?.medium || b.image, thumb: b.previewImage?.small || b.image,
+    img: b.previewImage?.medium || b.image, thumb: b.previewImage?.small || b.image, file: b.beatmapFile || '',
   });
 
   async function storedHome() {
@@ -786,7 +810,7 @@ RhythiaX.ExodusData = (function () {
   async function loadHome(signal) {
     const s = session(), tag = viewerTag();
     // Rhythia's public stats can take a long time to answer; the page does not wait for them.
-    const [stats, online, lock, maps, log, me, friends, prev, awards] = await Promise.all([
+    const [stats, online, lock, maps, log, me, friends, prev, votes] = await Promise.all([
       timed(post('getPublicStats', {}, signal), 6000).catch(() => null),
       post('getOnlinePlayers', {}, signal).catch(() => null),
       leaderboard('normal', signal).catch(() => null),
@@ -795,9 +819,9 @@ RhythiaX.ExodusData = (function () {
       signedIn(signal),
       s ? post('getFriends', { session: s }, signal).catch(() => null) : { friends: [] },
       storedHome().catch(() => null),
-      // Rhythia's yearly Community Votes, as its own Home card asks: {event: {year, opensAt, closesAt, phase}, ballot}.
-      // A year without an event answers with event null or an error; Home then shows no event.
-      post('yearlyAwards', { action: 'get', year: new Date().getUTCFullYear(), session: s || '' }, signal).catch(() => null),
+      // Rhythia's yearly Community Votes (awards()). A year without an event answers with event null or an error;
+      // Home then shows no event.
+      awards(new Date().getUTCFullYear(), signal).catch(() => null),
     ]);
     const mine = prev && tag && prev.meTag === tag ? prev : null;
     // As on Rhythia: default "user…" names are left out and the first 70 are listed.
@@ -820,7 +844,7 @@ RhythiaX.ExodusData = (function () {
       me: me ? slimPlayer({ ...me, rank_change: 0 }) : me === null ? null : mine?.me,
       friends: friends ? (friends.friends || []).map(f => ({ id: f.id, username: f.username, avatar: f.avatar_url })) : mine?.friends || [],
       // The event on Home (pages/home.js shows it only while its voting is open); voted is the signed-in player's.
-      awards: awards ? (awards.event ? { year: awards.event.year, closesAt: awards.event.closesAt, phase: awards.event.phase, voted: Boolean(awards.ballot) } : null)
+      awards: votes ? (votes.event ? { year: votes.event.year, closesAt: votes.event.closesAt, phase: votes.event.phase, voted: Boolean(votes.ballot) } : null)
         : prev?.awards ? { ...prev.awards, voted: Boolean(mine?.awards?.voted) } : null,
       meTag: tag,
     };
@@ -966,7 +990,7 @@ RhythiaX.ExodusData = (function () {
         if (res.status === 429) { refused = true; return; }
         // Only an answer, or "no history" (404), is kept; a server error is asked again next time.
         const body = res.ok ? await res.json().catch(() => null) : null;
-        if (gen !== histGen || !(res.status === 404 || res.status === 410 || Array.isArray(body?.history))) continue;
+        if (gen !== histGen || !(res.status === 404 || Array.isArray(body?.history))) continue;
         const list = body?.history || [], recent = Boolean(body?.recentOnly);
         remember(histMemo, id, recent ? { at: Date.now(), list: trim(list), short: true, recent } : { at: Date.now(), list }, HIST_MEMO_MAX);
         out[id] = trim(list);
@@ -1011,7 +1035,7 @@ RhythiaX.ExodusData = (function () {
   const fullMap = b => b && ({
     ...slimMap(b), status: b.status, file: b.beatmapFile, art: b.previewImage?.large || b.imageLarge || b.image, offset: b.offset || 0,
     qualifiedBy: b.qualifiedByUsername, qualifiedById: b.qualifiedBy, updated: b.updated_at, description: b.description || '', tags: b.tags || '',
-    explicit: Boolean(b.explicit), hash: b.mapHash, mapperAvatar: b.ownerAvatar, video: b.videoUrl,
+    explicit: Boolean(b.explicit), hash: b.mapHash,
     qualified: Boolean(b.qualified), qualifiedAt: b.qualifiedAt || null,
     vetos: (Array.isArray(b.vetos) ? b.vetos : []).map(v => ({ userId: v.userId ?? null, username: v.username || '', reason: String(v.veto_reason || ''), at: v.created_at || null })),
     trophy: b.trophyOwner ? { scoreId: b.trophyOwner.scoreId, rp: b.trophyOwner.awardedSp, userId: b.trophyOwner.userId, username: b.trophyOwner.username, avatar: b.trophyOwner.userAvatarUrl, clan: b.trophyOwner.clanName ? { id: b.trophyOwner.clanId, name: b.trophyOwner.clanName, acronym: b.trophyOwner.clanAcronym } : null } : null,
@@ -1019,13 +1043,16 @@ RhythiaX.ExodusData = (function () {
 
   // One map page: the map, its top 50 for a mode (in one country, as Rhythia's own Global/country choice;
   // friends: only the signed-in player and their friends, Rhythia's Friends only) and, for a player, their
-  // best there with its place. A friends board is never saved.
+  // best there with its place. keep saves it under map:<id>:<mode>, so callers pass it only for a Global board; a
+  // friends board is never saved.
   async function mapPage(id, mode = 'normal', userId = 0, signal, keep = !userId, country = '', friends = false) {
     const s = session();
     const r = await post('getBeatmapPage', { id: Number(id), session: userId && s ? s : '', ...(country ? { country } : {}), ...(friends ? { friendsOnly: true } : {}), mode, limit: 50, ...(userId ? { user_id: Number(userId) } : {}) }, signal);
     if (!r.beatmap) throw new Error('This map does not exist.');
     const data = { fetchedAt: new Date().toISOString(), map: fullMap(r.beatmap), scores: (r.scores || []).map(slimScore), mine: r.userScore ? slimScore(r.userScore) : null };
-    return keep && !friends ? keepPage(`map:${id}:${mode}${country ? `:${country}` : ''}`, data) : data;
+    // The saved copy leaves out the player's own best, so it never shows on another account or to a guest.
+    if (keep && !friends) keepPage(`map:${id}:${mode}`, { ...data, mine: null });
+    return data;
   }
 
   // A map's likes and dislikes, as Rhythia's map page shows them, with the signed-in player's own vote
@@ -1035,6 +1062,17 @@ RhythiaX.ExodusData = (function () {
     const r = await post('getBeatmapVotes', { page: Number(mapId), session: session() }, signal);
     if (!r.votes) throw new Error('Votes unavailable.');
     return slimVotes(r.votes);
+  }
+  // Rhythia's yearly Community Votes, as its own window asks (pages/home.js votes()): the event and the signed-in
+  // player's ballot ({event: {year, opensAt, closesAt, phase} | null, ballot: {map, player, revision, updatedAt} | null,
+  // canVote, serverTime}; a guest sends an empty session), the eligible maps or players for a search (no session;
+  // [{id, name, image, subtitle}]), and a ballot saved over the revision it was read at (0 for a first one).
+  const awards = (year, signal) => post('yearlyAwards', { action: 'get', year, session: session() }, signal);
+  const awardsSearch = async (category, query, signal) => (await post('yearlyAwards', { action: 'search', category, query }, signal)).candidates || [];
+  async function saveAwards(year, mapId, playerId, revision) {
+    const r = await post('yearlyAwards', { action: 'vote', year, session: needSession(), mapId: Number(mapId), playerId: Number(playerId), revision: Number(revision) || 0 });
+    if (!r.ballot) throw new Error('Could not save your ballot. Please try again.');
+    return r.ballot;
   }
   async function voteMap(mapId, vote) {
     const r = await post('setBeatmapVote', { session: needSession(), page: Number(mapId), vote: vote || null });
@@ -1047,6 +1085,18 @@ RhythiaX.ExodusData = (function () {
     const r = await post('updateBeatmapTags', { session: needSession(), id: Number(mapId), action, tag });
     if (typeof r.tags !== 'string') throw new Error('Could not save tags. Please try again.');
     return { tags: r.tags };
+  }
+
+  // The owner changes their map page: any of description (up to 2,500 characters), explicit and offset (whole
+  // milliseconds), as Rhythia's own Update window sends them; Rhythia checks the owner and the values again.
+  async function editMap(mapId, fields) {
+    await post('updateBeatmapPage', { session: needSession(), id: Number(mapId), ...fields });
+    dropPages(k => k.startsWith(`map:${mapId}:`));
+  }
+  // The owner deletes their map page for good.
+  async function deleteMap(mapId) {
+    await post('deleteBeatmapPage', { session: needSession(), id: Number(mapId) });
+    dropPages(k => k.startsWith(`map:${mapId}:`));
   }
 
   // Team Ranked: qualify a map, or veto a qualified one with a reason (Rhythia checks the badge itself).
@@ -1084,19 +1134,11 @@ RhythiaX.ExodusData = (function () {
   // The player's community history around a play (same consent rule as everywhere else). Its part of the page
   // waits for it at most HIST_WAIT; a short answer is shown but not kept as the full history.
   async function historyOf(id, signal) {
-    if (!(await historyAllowed())) return null;
-    const hit = histMemo.get(Number(id));
-    if (hit && !hit.short && Date.now() - hit.at < HIST_FRESH) return hit.list;
-    const gen = histGen;
-    const res = await RhythiaX.Net.fetch(`${VPS}${Number(id)}/history`, { headers: { Accept: 'application/json' }, signal, maxWait: HIST_WAIT }).catch(() => null);
-    if (!res || !res.ok) return res?.status === 404 || res?.status === 410 ? [] : null;
-    const body = await res.json().catch(() => null);
-    if (!Array.isArray(body?.history)) return null;
-    if (gen !== histGen) return null;
-    if (body.recentOnly) return body.history;
-    remember(histMemo, Number(id), { at: Date.now(), list: body.history }, HIST_MEMO_MAX);
-    keepHist(Number(id));
-    return body.history;
+    const gen = histGen, before = histMemo.get(Number(id)), h = await history(id, signal);
+    if (!h || gen !== histGen) return null;
+    const now = histMemo.get(Number(id));
+    if (now && now !== before) keepHist(Number(id));
+    return h.list;
   }
 
   // Rhythia's map list with its own filters (the same names it keeps in the address).
@@ -1108,7 +1150,7 @@ RhythiaX.ExodusData = (function () {
     }, signal);
     const data = {
       fetchedAt: new Date().toISOString(), total: r.total || 0, perPage: r.viewPerPage || 50,
-      maps: (r.beatmaps || []).map(b => ({ ...slimMap(b), status: b.status, qualified: Boolean(b.qualified), explicit: Boolean(b.explicit), tags: b.tags || '', hash: b.mapHash, file: b.beatmapFile || '' })),
+      maps: (r.beatmaps || []).map(b => ({ ...slimMap(b), status: b.status, qualified: Boolean(b.qualified), explicit: Boolean(b.explicit), tags: b.tags || '', hash: b.mapHash })),
     };
     return keepPage(mapsKey(q), data);
   }
@@ -1204,8 +1246,8 @@ RhythiaX.ExodusData = (function () {
       fetchedAt: new Date().toISOString(), id: r.id, name: r.name, acronym: r.acronym || '', avatar: r.avatar_url, description: r.description || '',
       owner: r.owner, created: r.created_at, mode: r.mode, canInvite: Boolean(r.canInvite), stats: r.stats || {},
       friends: (r.relationships?.friends || []).map(x => x.clan), rivals: (r.relationships?.rivals || []).map(x => x.clan),
-      members: [...(r.users || []), ...more.flat()].map(slimMember), memberTotal: r.memberTotal || 0,
-      scores: (r.topScores || []).map(slimClanScore), scoreTotal: r.topScoreTotal || 0, scorePages: r.topScoreTotalPages || 1,
+      members: [...(r.users || []), ...more.flat()].map(slimMember),
+      scores: (r.topScores || []).map(slimClanScore), scoreTotal: r.topScoreTotal || 0,
     };
     return short ? data : keepPage(`clan:${id}:${mode}`, data);
   }
@@ -1227,9 +1269,32 @@ RhythiaX.ExodusData = (function () {
     const r = await post('createInvite', { session: needSession(), type: 'clan', resourceId: String(clanId), targetUsername: String(username).trim() });
     return r.invite || null;
   }
+  // A clan manager's tools, as on Rhythia's clan page: remove a member (not the leader, not oneself), and add or
+  // remove a friend or rival clan. Each drops the saved copies of the clan and the clan list.
+  const clanChanged = clanId => dropPages(k => k.startsWith(`clan:${clanId}:`) || k.startsWith('clans:'));
+  async function removeClanMember(clanId, profileId) {
+    const r = await post('removeClanMember', { session: needSession(), clanId: Number(clanId), profileId: Number(profileId) });
+    clanChanged(clanId);
+    return r;
+  }
+  async function setClanRelationship(clanId, targetClanId, type) {
+    const r = await post('setClanRelationship', { session: needSession(), clanId: Number(clanId), targetClanId: Number(targetClanId), relationshipType: type === 'rival' ? 'rival' : 'friend' });
+    clanChanged(clanId);
+    return r;
+  }
+  async function deleteClanRelationship(clanId, targetClanId) {
+    const r = await post('deleteClanRelationship', { session: needSession(), clanId: Number(clanId), targetClanId: Number(targetClanId) });
+    clanChanged(clanId);
+    return r;
+  }
+  // Clans by name for a friend or rival, up to eight, leaving out the clan itself.
+  async function searchClans(query, excludeClanId, signal) {
+    const r = await post('searchClans', { query: String(query).trim(), excludeClanId: Number(excludeClanId), limit: 8 }, signal);
+    return (r.clans || []).map(c => ({ id: c.id, name: String(c.name || ''), acronym: c.acronym || '', avatar_url: c.avatar_url || '' }));
+  }
   async function leaveClan(clanId) {
     const r = await post('leaveClan', { session: needSession(), clanId: Number(clanId) });
-    self = null; dropPages(k => k.startsWith(`clan:${clanId}:`) || k.startsWith('clans:'));
+    self = null; clanChanged(clanId);
     return r;
   }
 
@@ -1252,7 +1317,7 @@ RhythiaX.ExodusData = (function () {
     let short = false;
     const more = await Promise.all(Array.from({ length: Math.min(9, (r.totalPages || 1) - 1) }, (_, i) => ask(i + 2).then(x => x.collection?.beatmaps || [], () => { short = true; return []; })));
     const c = r.collection || {};
-    const maps = [...(c.beatmaps || []), ...more.flat()].map(b => ({ ...slimMap(b), status: b.status, img: b.previewImage?.medium || b.image, file: b.beatmapFile || '' }));
+    const maps = [...(c.beatmaps || []), ...more.flat()].map(b => ({ ...slimMap(b), status: b.status, qualified: Boolean(b.qualified), img: b.previewImage?.medium || b.image }));
     const data = {
       fetchedAt: new Date().toISOString(), id: Number(id), title: c.title || '', description: c.description || '', isList: Boolean(c.isList),
       owner: { id: c.owner?.id, username: c.owner?.username, avatar: c.owner?.avatar_url }, count: c.beatmapCount ?? maps.length, maps,
@@ -1327,6 +1392,18 @@ RhythiaX.ExodusData = (function () {
     return r;
   }
 
+  // The players who wear one of Rhythia's staff badges (Developer, Global Moderator, Team Ranked, Tester), for Credits
+  // and Team Ranked; kept five minutes, as Rhythia keeps them.
+  const badgeMemo = new Map();
+  async function badged(badge, signal) {
+    const hit = badgeMemo.get(badge);
+    if (hit && Date.now() - hit.at < 5 * 60e3) return hit.list;
+    const r = await post('getBadgedUsers', { badge }, signal);
+    const list = (r.leaderboard || []).map(u => ({ id: u.id, username: String(u.username || ''), flag: u.flag || '' }));
+    remember(badgeMemo, badge, { at: Date.now(), list });
+    return list;
+  }
+
   // Rhythia's changelog streams (public game releases and the website).
   async function changelog(type, skip = 0, limit = 50, signal) {
     const r = await post('getChangelog', { type, skip, limit }, signal);
@@ -1335,7 +1412,7 @@ RhythiaX.ExodusData = (function () {
 
   async function comments(mapId, signal) {
     const r = await post('getBeatmapComments', { page: Number(mapId) }, signal);
-    return (r.comments || []).map(c => ({ id: c.id, parentId: c.parentId ?? null, userId: c.owner, username: c.profiles?.username, avatar: c.profiles?.avatar_url, badges: c.profiles?.badges || [], text: String(c.content || ''), at: c.created_at }));
+    return (r.comments || []).map(c => ({ id: c.id, parentId: c.parentId ?? null, userId: c.owner, username: c.profiles?.username, avatar: c.profiles?.avatar_url, text: String(c.content || ''), at: c.created_at }));
   }
   // parentId: the comment this one replies to (Rhythia keeps replies one level deep).
   async function postComment(mapId, content, parentId) {
@@ -1352,5 +1429,5 @@ RhythiaX.ExodusData = (function () {
   const mapMetaFor = (ids, signal) => mapMetaAll([...new Set(ids)], signal);
   const onHistoryChange = fn => { historyListeners.push(fn); };
 
-  return { load, stale, mapMetaFor, mapStyles, basicKindsOn, mapPlays, knownStyles, mapSearchTypes, mapSearch, myTopMaps, storedStyles, snapshot, forget, post, session, composeAboutMe, actions, account, notes, cachedSelf, knownSelf, viewerTag, searchShowcase, loadHome, homeSnapshot, leaderboard, topPlaces, board, boardSnapshot, histories, historiesCached, historyAllowed, compare, nearMaps, onHistoryChange, signedIn, mapPage, qualifyMap, vetoMap, mapVotes, voteMap, tagMap, scorePage, pageSnapshot, historyOf, maps, mapsSnapshot, comments, postComment, skins, skinsSnapshot, skinCounts, deleteSkin, clans, clansSnapshot, clanPage, clanSnapshot, clanScores, clanRanks, inviteToClan, leaveClan, collections, collectionsSnapshot, collection, collectionSnapshot, removeFromCollection, ownCollections, addMapsToCollection, mapFiles, createCollection, editCollection, deleteCollection, changelog, playerMaps, playerMapsSnapshot, playerSkins, playerSkinsSnapshot, inventory, equip };
+  return { load, stale, allAchievements, mapMetaFor, mapStyles, basicKindsOn, mapPlays, knownStyles, mapSearchTypes, mapSearch, myTopMaps, storedStyles, snapshot, forget, post, session, composeAboutMe, actions, account, notes, cachedSelf, knownSelf, forgetSelf, viewerTag, searchShowcase, loadHome, homeSnapshot, leaderboard, topPlaces, board, boardSnapshot, histories, historiesCached, historyAllowed, compare, nearMaps, onHistoryChange, signedIn, mapPage, qualifyMap, vetoMap, mapVotes, voteMap, awards, awardsSearch, saveAwards, tagMap, editMap, deleteMap, scorePage, pageSnapshot, historyOf, maps, mapsSnapshot, comments, postComment, skins, skinsSnapshot, skinCounts, deleteSkin, clans, clansSnapshot, clanPage, clanSnapshot, clanScores, clanRanks, inviteToClan, leaveClan, removeClanMember, setClanRelationship, deleteClanRelationship, searchClans, collections, collectionsSnapshot, collection, collectionSnapshot, removeFromCollection, ownCollections, addMapsToCollection, mapFiles, createCollection, editCollection, deleteCollection, changelog, badged, playerMaps, playerMapsSnapshot, playerSkins, playerSkinsSnapshot, inventory, equip };
 })();

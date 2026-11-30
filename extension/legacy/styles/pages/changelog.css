@@ -235,9 +235,6 @@ body[data-rhythiax-theme="white"] .rhythiax-changelog-draft { color: #b45309; }
 .rhythiax-changelog-section[data-rhythiax-section="fixed"] { --rhythiax-category-color: #4ade80; }
 .rhythiax-changelog-section[data-rhythiax-section="removed"] { --rhythiax-category-color: #f87171; }
 .rhythiax-changelog-section[data-rhythiax-section="notes"] { --rhythiax-category-color: #fbbf24; }
-.rhythiax-changelog-section[data-rhythiax-section="experimental"] { --rhythiax-category-color: #ec4899; }
-.rhythiax-changelog-section[data-rhythiax-section="security"] { --rhythiax-category-color: #f59e0b; }
-.rhythiax-changelog-section[data-rhythiax-section="deprecated"] { --rhythiax-category-color: #c4b5fd; }
 
 body[data-rhythiax-theme="white"] .rhythiax-changelog-panel .rhythiax-changelog-section[data-rhythiax-section] {
   --rhythiax-category-color: #475569;

@@ -8,7 +8,7 @@ var RhythiaX = RhythiaX || {};
 (function () {
 'use strict';
 const K = () => RhythiaX.ExodusKit;
-const {SITE, esc, REDUCED, slugify, plainText, dropBroken} = RhythiaX.ExodusKit;
+const {SITE, esc, REDUCED, slugify, plainText, dropBroken, rhythiaCode} = RhythiaX.ExodusKit;
 
 /* ════════════════════ Wiki ════════════════════ */
 // Rhythia's list of wiki articles lives in its page code; it is read from there (the copy below
@@ -30,10 +30,8 @@ function objectLiteralToJson(src) {
 function wikiSections() {
   return wikiSectionsP ||= (async () => {
     try {
-      const src = document.querySelector('script[type="module"][src*="/assets/index-"]')?.src;
-      if (!src) throw new Error('no bundle');
-      const text = await (await fetch(src)).text();
-      const a = text.indexOf('wikiSections=['), b = text.indexOf(',wikiPages=', a);
+      const text = await rhythiaCode();
+      const a =text.indexOf('wikiSections=['), b = text.indexOf(',wikiPages=', a);
       if (a < 0 || b < 0) throw new Error('no list');
       const list = objectLiteralToJson(text.slice(a + 'wikiSections='.length, b));
       if (!Array.isArray(list) || !list.every(s => Array.isArray(s.items))) throw new Error('bad list');
@@ -68,7 +66,9 @@ function wiki(host, ctx) {
     if (path.startsWith('/')) parts = path.replace(/^\/+/, '').split('/');
     else { parts = S.slug.split('/'); parts.pop(); for (const seg of path.split('/')) { if (seg === '..') parts.pop(); else if (seg && seg !== '.') parts.push(seg); } }
     const slug = parts.join('/').replace(/\.md$/, '');
-    return pages().some(p => p.slug === slug) ? {href: `/wiki?page=${encodeURIComponent(slug)}${hash ? `#w-${hash}` : ''}`} : {href: SITE + '/' + path};
+    if (pages().some(p => p.slug === slug)) return {href: `/wiki?page=${encodeURIComponent(slug)}${hash ? `#w-${hash}` : ''}`};
+    // Anything else: a page of the site as written (/maps/123), or a file next to the article under /wiki/.
+    return {href: (path.startsWith('/') ? SITE + path : `${SITE}/wiki/${parts.join('/')}`) + (hash ? `#${hash}` : '')};
   }
 
   function head() {
@@ -98,11 +98,12 @@ function wiki(host, ctx) {
     if (S.err) body = `<div class="empty"><b>This article could not be loaded.</b>${esc(S.err)}</div>`;
     else if (S.text == null) body = '<div class="skeleton" style="height:18px;width:60%"></div><div class="skeleton" style="height:14px;margin-top:16px"></div><div class="skeleton" style="height:14px;margin-top:10px;width:90%"></div>';
     else body = RhythiaX.ExodusMarkdown.md(S.text, {idPrefix: 'w-', href});
-    const toc = S.text ? [...S.text.replace(/```[\s\S]*?```/g, '').matchAll(/^##\s+(.+?)\s*$/gm)].map(m => m[1].replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/[*_`~]/g, '').trim()) : [];
+    // On this page: the article's level-2 headings with the ids the markdown gave them (core/markdown.js).
+    const toc = S.text && !S.err ? [...body.matchAll(/<h2 id="w-([^"]+)">([\s\S]*?)<\/h2>/g)].map(m => ({id: m[1], label: m[2].replace(/<[^>]+>/g, '')})) : [];
     return `<article class="w-art"><header class="w-ah"><span class="cap">${esc(group)}</span><h2>${esc(p.title)}</h2>${p.description ? `<p>${esc(p.description)}</p>` : ''}</header>
       <div class="md">${body}</div>
       <footer class="w-pn">${prev ? `<a href="/wiki?page=${encodeURIComponent(prev.slug)}"><small>Previous</small><b>${esc(prev.title)}</b></a>` : '<span></span>'}${next ? `<a class="nx" href="/wiki?page=${encodeURIComponent(next.slug)}"><small>Next</small><b>${esc(next.title)}</b></a>` : ''}</footer></article>
-      ${toc.length > 1 ? `<aside class="w-toc" aria-label="On this page"><span class="w-gt">On this page</span>${toc.map(t => `<a href="#w-${esc(slugify(t))}">${esc(t)}</a>`).join('')}</aside>` : '<aside class="w-toc"></aside>'}`;
+      ${toc.length > 1 ? `<aside class="w-toc" aria-label="On this page"><span class="w-gt">On this page</span>${toc.map(t => `<a href="#w-${t.id}">${t.label}</a>`).join('')}</aside>` : '<aside class="w-toc"></aside>'}`;
   }
   function results() {
     const q = S.q.toLowerCase();
@@ -179,9 +180,9 @@ function wiki(host, ctx) {
 
 const css = `
 .w-find{position:relative}
-.w-res{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:30;display:flex;flex-direction:column;max-height:420px;overflow:auto;padding:6px;border-radius:14px;background:var(--dialog);box-shadow:0 0 0 1px var(--line-2),0 20px 60px rgba(0,0,0,calc(.5 * var(--sh)))}
+.w-res{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:30;display:flex;flex-direction:column;max-height:420px;overflow:auto;padding:6px;border-radius:5px;background:var(--dialog);box-shadow:0 0 0 1px var(--line-2),0 20px 60px rgba(0,0,0,calc(.5 * var(--sh)))}
 .w-res:empty{display:none}
-.w-res a{display:flex;flex-direction:column;padding:8px 12px;border-radius:9px}
+.w-res a{display:flex;flex-direction:column;padding:8px 12px;border-radius:4px}
 .w-res a:hover,.w-res a:focus-visible{background:var(--panel-3)}
 .w-res a b{font-weight:650}.w-res a small{font-size:12.5px;color:var(--muted)}
 .w-res .cap{margin:8px 12px}
@@ -190,14 +191,14 @@ const css = `
 .w-navd > summary{display:none}
 .w-navd{position:sticky;top:84px}
 .w-nav{display:flex;flex-direction:column;gap:18px;max-height:calc(100vh - 100px);overflow:auto;padding-right:4px}
-.w-entry{display:flex;flex-direction:column;padding:8px 10px;border-radius:10px;transition:background-color .15s}
+.w-entry{display:flex;flex-direction:column;padding:8px 10px;border-radius:4px;transition:background-color .15s}
 .w-entry b{font-size:14px;font-weight:650}
 .w-entry small{font-size:12px;color:var(--muted);line-height:1.35}
 .w-entry:hover{background:var(--panel-2)}
 .w-entry.on{background:var(--accent-soft)}
 .w-entry.on b{color:var(--accent-2)}
 .w-sub{display:flex;flex-direction:column;margin:4px 0 6px 16px;padding-left:10px;border-left:1px solid var(--line-2)}
-.w-sub a{padding:5px 8px;border-radius:7px;font-size:13px;color:var(--text-2)}
+.w-sub a{padding:5px 8px;border-radius:3px;font-size:13px;color:var(--text-2)}
 .w-sub a:hover{color:var(--text)}
 .w-sub a.on{color:var(--accent-2);font-weight:650}
 .w-art{min-width:0}
@@ -205,13 +206,13 @@ const css = `
 .w-ah h2{margin:4px 0 0;font-size:30px;font-weight:800;letter-spacing:-.02em}
 .w-ah p{margin:6px 0 0;color:var(--muted)}
 .w-pn{display:flex;justify-content:space-between;gap:12px;margin-top:40px;padding-top:20px;border-top:1px solid var(--line)}
-.w-pn a{display:flex;flex-direction:column;gap:2px;padding:12px 16px;border-radius:12px;box-shadow:inset 0 0 0 1px var(--line);min-width:0}
+.w-pn a{display:flex;flex-direction:column;gap:2px;padding:12px 16px;border-radius:5px;box-shadow:inset 0 0 0 1px var(--line);min-width:0}
 .w-pn a.nx{text-align:right;margin-left:auto}
 .w-pn a small{font-size:12px;color:var(--muted)}
 .w-pn a b{font-weight:650}
 .w-pn a:hover{box-shadow:inset 0 0 0 1px var(--accent)}
 @media (max-width:1100px){.w-main{grid-template-columns:1fr}.w-main .w-toc{display:none}}
-@media (max-width:860px){.w-layout{grid-template-columns:1fr}.w-navd{position:static;border-radius:12px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line)}.w-navd > summary{display:flex;flex-direction:column;padding:12px 16px;cursor:pointer;font-weight:650}.w-navd > summary small{font-weight:500;color:var(--muted)}.w-navd[open] > summary{border-bottom:1px solid var(--line)}.w-nav{max-height:none;padding:12px}}
+@media (max-width:860px){.w-layout{grid-template-columns:1fr}.w-navd{position:static;border-radius:5px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line)}.w-navd > summary{display:flex;flex-direction:column;padding:12px 16px;cursor:pointer;font-weight:650}.w-navd > summary small{font-weight:500;color:var(--muted)}.w-navd[open] > summary{border-bottom:1px solid var(--line)}.w-nav{max-height:none;padding:12px}}
 `;
 
 K().page('wiki', wiki, css);

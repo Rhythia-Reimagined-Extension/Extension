@@ -3,6 +3,89 @@
 All notable user-facing changes are documented in this file.
 
 ---
+version: 1.7.0
+date: 2026-11-30
+title: Christmas
+listed: yes
+---
+
+## 1.7.0 - Christmas - 2026-11-30
+
+## Featured
+
+- Christmas: Until 6 January, snow falls, a Christmas scenery stands beside the page and avatars wear Christmas decorations. Lacuna, the black cat or the Rhythia Cube stands beside your profile picture and plays a carol when clicked, and three snowy themes can be kept after Christmas. Each effect can be changed or turned off in the popup's Christmas section.
+
+## Changed
+
+- Popup: Settings in sections, one open at a time, with a search and fewer settings; Popup layout Tabs keeps all of them in four tabs. One group of themes at a time.
+- Online history: When Rhythia fails for a while, collecting pauses and goes on by itself once Rhythia answers again, so the day's read finishes later that day instead of being skipped.
+
+# Exodus
+
+## Added
+
+- From Rhythia: Rhythia's Titles, Credits and Ranking Criteria pages; the account menu and, on a narrow window, a pages menu; editing your own maps; About me formatting; managing a clan's members and friend or rival clans; friends who added you back and removing a friend; Download replay; Review your maps.
+- Maps: Minimum and Maximum stars in Advanced Filters, a Grid / Detailed switch that is kept, and Download beside the stars on every map card, whose mapper's name opens their profile.
+- Profile visit reports: The popup's switch now works in Exodus too.
+- Fonts: Five fonts that come with Reimagined (Inter, IBM Plex Sans, Space Grotesk, Atkinson Hyperlegible, JetBrains Mono), for any theme in the popup's Look or for one own theme.
+- Own themes: Basic also sets what a profile without a banner does.
+
+## Changed
+
+- Look: Sharper corners, Floating panels with a hard shadow (also behind a profile's picture and name, its tabs and score lists, and the footer), Lock, Spin, VR and Compare as tabs on the rank box, and banners in Rhythia's proportions ending above the name.
+- Clan, map and score pages: A clan's members and top scores in columns, a map's preview beside how it plays (which can be hidden for a bigger preview) with a loading bar, and a score's numbers in one strip.
+- Scores: Top, Reigning and Recent are buttons beside the heading, filters are in one Filters window with speed among the mods and chips for those in use, and choosing an order again turns it round.
+- Links: Flags, clan tags, players, maps, ranks and badges open their pages on the leaderboards, in a clan's top scores and on profiles.
+- Addresses: A profile's tab and mode and a map's leaderboard country are part of the address, so Back, a reload or a shared link open the same view, and Rhythia's Friends and Inventory addresses open your friends and your Inventory tab.
+- Search: The arrow keys pick a result and Enter opens it, or the first one even before the results are in; a failed search offers Try again.
+- Statistics: Playstyle shows only what the top 100 says, Momentum moved under Progress and Month in review has its own tab, a chart's figures are its tabs with a switch that folds the chart away, and map types and accuracy have one name across the tabs.
+- Compare and Near your rank: Compare shows who is better at what beside the radar, with both players' numbers on hover; Near your rank is one summary and tables instead of tiles, without repeating the Top 100 block above it, and also compares places climbed, RP gained and new top 10 plays a week.
+- Rank charts: Without online history, every mode shows Rhythia's own rank history instead of Not enough history yet.
+- Maps: Each group of filters is named, Advanced Filters closes while filters are in use and says how many are, and the search field says it also finds authors and genres.
+- Home: Rhythia's numbers are one strip, your own row shows below the top 10 in Spin and VR too, the latest ranked maps use the same cards as Maps, and Community Votes opens in a window of its own in your theme.
+- Profile: Top play sits under About or the title, whichever is shorter, achievements come in Rhythia's groups with your count in each, the Skins tab starts with Rhythia's notice about community skins, and with online history a first visit loads its maps' pictures, stars and mappers all at once.
+- About: Social links show their site's icon (Discord, YouTube, TikTok and the others), as on Rhythia, and Show more is a button under the text.
+- Collections: Legacy maps have their own filter instead of counting as Ranked, and the filters follow the map list's order.
+- Footer: On every page, with Cookie Settings and Rhythia's new Tournaments page.
+- Settings: Changing your banner, picture or name from another page opens Rhythia's Settings there instead of taking you to your profile.
+- Skins: A new upload shows once Rhythia's Upload asset window closes.
+- Changelog: An entry links the ones before and after it, and entries older than the newest 50 can be found.
+- Page numbers: The … between them opens a field to go to any page.
+
+## Fixed
+
+- Errors: A profile's Maps, Skins and Achievements, your collections and a Spin or VR leaderboard on Home say what failed, with Try again, instead of looking empty.
+- Maps and collections: The Legacy and Qualified filters find the right maps, Legacy maps are marked Legacy instead of Unranked, and Download all works on your own collections under three maps.
+- Scores: Clear filters works again, and Spin and VR no longer show an empty Pinned tab.
+- Map page: The description shows Rhythia's formatting instead of its marks, and a saved copy no longer shows the last signed-in player's best to someone else for a moment.
+- Settings: Escape no longer closes the window and loses changes you have not saved.
+- Clans: Leave clan goes away once you leave, and members who can invite can leave too.
+- Wiki: Links to Rhythia pages work, and headings with the same name each have their own place in On this page.
+- Top bar: Follows signing in or out in Rhythia's window or another tab.
+- Notifications: A notice without a page is plain text instead of a link that goes nowhere.
+- Statistics: With online history off, Month in review offers to turn it on instead of failing to draw.
+- White and own light themes: Rhythia's badge icons under a name are visible, and hints are no longer dark on dark.
+- Home: In White and own light themes the top picture fades into the page instead of ending in a hard line, and the buttons over it are readable.
+- About me: A video put in as a picture (.webm, .mp4) shows as a video with its controls, as on Rhythia, instead of a broken picture.
+
+# Classic
+
+## Added
+
+- Compare: A search field over the tray finds a player by name and adds them, besides the players near your rank.
+
+## Changed
+
+- Compare: The comparison window in Rhythia's plain look, with the shared maps as one table.
+- Dark: The top bar's buttons in Rhythia's blue, as on Rhythia.
+
+## Fixed
+
+- Look: The Skins tabs are no longer cut off, Rhythia's account menu takes the theme's colours, and Compare matches the profile buttons beside it; Compare shows every player's flag.
+- Footer: One band across the page as on Rhythia, without a box in the middle.
+- White: No dark band at the top of Home, and the Community Votes title is readable; in Reimagined a profile banner is no longer dark at the top.
+
+---
 version: 1.6.0
 date: 2026-11-22
 title: Atlas

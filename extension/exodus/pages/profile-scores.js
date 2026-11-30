@@ -11,7 +11,7 @@ RhythiaX.ExodusProfileParts = RhythiaX.ExodusProfileParts || {};
 RhythiaX.ExodusProfileParts.scores = function mountProfileScores(c) {
 'use strict';
 // What this part takes from pages/profile.js.
-const {R, U, SITE, ac, esc, fmt, onlineOffer, $, cssUrl, ico, ago, SPEED, GRADES, MODES, ACCOUNT, S, kpi, pinnedScores, SCORES_ALL, tone} = c;
+const {R, U, SITE, ac, esc, fmt, onlineOffer, $, cssUrl, ico, ago, SPEED, GRADES, MODES, ACCOUNT, S, pinnedScores, SCORES_ALL, tone} = c;
 
 /* ── Scores ── */
 const MOD_LABEL = {mirrorxy:'Mirror XY', mirrorx:'Mirror X', mirrory:'Mirror Y', ghost:'Ghost', hardrock:'Hard Rock', nofail:'No Fail', suddendeath:'Sudden Death',
@@ -27,12 +27,16 @@ const modChips = s => {
   for (const k of modsOf(s)) { const l = MOD_LABEL[k] || k; out.push(`<span class="mc" data-tip="<b>${esc(l)}</b><small>Mod</small>"><img src="${SITE}/mod${k}.png" alt="${esc(l)}" data-fb="b"></span>`); }
   return out.length ? `<span class="mods">${out.join('')}</span>` : '';
 };
-// The order a list can be shown in; '' keeps Rhythia's (the top by weighted RP, recent plays newest first).
-const SORTS = [['', 'Default order'], ['new', 'Newest first'], ['old', 'Oldest first'], ['acc', 'Accuracy: high to low'], ['acclow', 'Accuracy: low to high'], ['rp', 'Most RP'], ['stars', 'Hardest first']];
-const SORT_BY = {new: (a, b) => b.created_at.localeCompare(a.created_at), old: (a, b) => a.created_at.localeCompare(b.created_at), acc: (a, b) => b.acc - a.acc,
-  acclow: (a, b) => a.acc - b.acc, rp: (a, b) => b.raw - a.raw, stars: (a, b) => b.stars - a.stars,
-  room: (a, b) => (nearShare(near(a)) ?? 2) - (nearShare(near(b)) ?? 2), best: (a, b) => (nearShare(near(b)) ?? -1) - (nearShare(near(a)) ?? -1)};
-const NEAR_SORTS = [['room', 'Most room to improve'], ['best', 'Best against players near you']];
+// The orders a list can be shown in, each with its words for both ways: choosing the order in use again turns it
+// round (S.sortRev). '' keeps Rhythia's (the top by weighted RP, recent plays newest first); 'near' needs the
+// players near the rank. SORT_BY holds each order's comparison one way and the other.
+const SORTS = [['', 'Default order', ['Default order', 'Default order, reversed']], ['date', 'Date', ['Newest first', 'Oldest first']],
+  ['acc', 'Accuracy', ['Accuracy: high to low', 'Accuracy: low to high']], ['rp', 'RP', ['Most RP first', 'Least RP first']], ['stars', 'Star rating', ['Hardest first', 'Easiest first']]];
+const NEAR_SORT = ['near', 'Room to improve', ['Most room to improve', 'Best against players nearby']];
+const both = cmp => [cmp, (a, b) => cmp(b, a)];
+const SORT_BY = {date: both((a, b) => b.created_at.localeCompare(a.created_at)), acc: both((a, b) => b.acc - a.acc), rp: both((a, b) => b.raw - a.raw), stars: both((a, b) => b.stars - a.stars),
+  // Plays without a place stay last either way.
+  near: [(a, b) => (nearShare(near(a)) ?? 2) - (nearShare(near(b)) ?? 2), (a, b) => (nearShare(near(b)) ?? -1) - (nearShare(near(a)) ?? -1)]};
 // Map types from the history service, as Playstyle has them (ExodusData.mapStyles, kept for a year). A list's
 // maps are asked for only once a type is chosen; without online history the filter offers it instead.
 const KINDS = Object.entries(RhythiaX.GameTerms.TYPES).map(([k, [name]]) => [k, name]);
@@ -113,7 +117,7 @@ const NEAR_HINTS = {
   above: own => `${own ? 'Your' : 'This player’s'} RP matches or beats the middle player ranked above.`,
   none: () => 'Fewer than 5 players on each side played the map.',
 };
-// The filter menus (core/kit.js menuSelect); they fire 'change' on their button, as the selects did.
+// The order menu (core/kit.js menuSelect); it fires 'change' on its button, also when the order in use is chosen again.
 const MN = RhythiaX.ExodusKit.menuSelect(R, {signal: ac.signal});
 // Map type counts only once every play's map type is known (online history on and read), so none reads 0 by mistake.
 const kindsKnown = lists => (!S.offline || S.basic) && searched(lists).every(s => STY.map.has(s.songId) || triedLately(s.songId));
@@ -160,7 +164,7 @@ function reasons(s) {
   return out.slice(0, 2);
 }
 const whyLine = s => {
-  if (S.sort !== 'room' || !nearReady()) return '';
+  if (S.sort !== 'near' || S.sortRev || !nearReady()) return '';
   const w = reasons(s);
   return w.length ? `<div class="why">${w.map(([l, tip]) => `<span data-tip="${tip}">${l}</span>`).join('')}</div>` : '';
 };
@@ -245,14 +249,15 @@ function countsFor(key, lists) {
 function filtered() {
   const m = MODES[S.mode], lists = listsOf(m);
   let list = applyFilters(searched(lists), null, true);
-  if (SORT_BY[S.sort] && (nearReady() || !NEAR_SORTS.some(([k]) => k === S.sort))) list = list.slice().sort(SORT_BY[S.sort]);
+  const by = SORT_BY[S.sort];
+  if (!S.sort) { if (S.sortRev) list = list.slice().reverse(); }
+  else if (by && (S.sort !== 'near' || nearReady())) list = list.slice().sort(by[S.sortRev ? 1 : 0]);
   return {m, lists, list, total: lists[S.list].length};
 }
 function scoreBody(anim) {
   const {m, lists, list, total} = filtered();
   const full = S.section === 'scores', per = S.view === 'grid' ? (full ? 18 : 9) : (full ? 25 : 10), pages = Math.max(1, Math.ceil(list.length / per)); S.page = Math.min(S.page, pages);
   const shown = list.slice((S.page - 1) * per, S.page * per);
-  const nums = Array.from({length: pages}, (_, i) => i + 1).filter(p => p === 1 || p === pages || Math.abs(p - S.page) <= 1);
   const busy = Boolean(S.kind && STY.busy);
   const reading = S.kind && S.offline && !S.basic ? onlineOffer('Map types come from online history: Reimagined’s history service reads each map.')
     : busy ? `<p class="cap kinds-load" role="status">${S.basic ? 'Reading map files for their types' : 'Asking for map types'}: <b class="num">${fmt(STY.done)} of ${fmt(STY.total)}</b></p>`
@@ -261,45 +266,86 @@ function scoreBody(anim) {
     : S.view === 'grid' ? `${reading}<div class="tiles ${anim ? 'anim' : ''}">${shown.map((s, i) => tile(s, S.list, i)).join('')}</div>`
     : `${reading}<div class="list-panel panel ${nearPlays() ? 'near' : ''}"><div class="cols" aria-hidden="true"><span>#</span><span></span><span>Map</span><span>Grade</span><span>Accuracy</span><span>Misses</span><span>RP</span><span>${S.list === 'top' ? 'Weighted' : ''}</span>${nearPlays() ? `<span data-tip="<b>Nearby</b><small>The middle player of those ranked near ${S.viewer === 'owner' ? 'you' : 'this player'} who have the map in their top 100</small>">Nearby</span>` : ''}<span></span></div>
        <div class="rows ${anim ? 'anim' : ''}">${shown.map((s, i) => row(s, S.list, i)).join('')}</div></div>`;
-  return body + (list.length > per ? `<div class="pager"><span class="num">${fmt((S.page - 1) * per + 1)}–${fmt(Math.min(S.page * per, list.length))} of ${fmt(list.length)}</span><div class="pages">
-      <button type="button" data-page="${S.page - 1}" ${S.page === 1 ? 'disabled' : ''} aria-label="Previous page">‹</button>
-      ${nums.map((p, i) => `${i && p - nums[i - 1] > 1 ? '<span>…</span>' : ''}<button type="button" data-page="${p}" ${p === S.page ? 'aria-current="page"' : ''}>${p}</button>`).join('')}
-      <button type="button" data-page="${S.page + 1}" ${S.page === pages ? 'disabled' : ''} aria-label="Next page">›</button></div></div>` : '');
+  return body + RhythiaX.ExodusKit.pager(S.page, pages, '', {perPage: per, total: list.length});
 }
-function scores(anim) {
-  const {m, lists} = filtered();
-  // A filter in use always has its option, so the selects never hide it (a restored view, fresh data).
+// The filters: one Filters button opening a panel where each choice says how many plays it leaves (a choice is
+// cleared by choosing it again), and what is in use as chips under the bar, each with its own ×. Speed is one of
+// the mods there, beside the others.
+let filtersOpen = false;
+function filterGroups(lists) {
+  const own = S.viewer === 'owner', whose = own ? 'your' : 'this player’s';
+  // A filter in use always has its choice, so the panel never hides it (a restored view, fresh data).
   const speeds = [...new Set([...lists[S.list].map(s => s.speedKey), ...(S.speed ? [S.speed] : [])])].sort((a, b) => b - a);
   const mods = [...new Set([...lists[S.list].flatMap(s => (s.mods || []).map(modKey)), ...(S.mod && S.mod !== 'none' ? [S.mod] : [])])].sort();
-  const pins = pinnedScores();
-  const own = S.viewer === 'owner', whose = own ? 'your' : 'this player’s';
-  // A filter menu: 'All …' first, then each choice with how many plays it leaves (counted only when known).
-  const menu = (key, label, none, options, count = true, id = key) => {
-    const n = count ? countsFor(key, lists) : null;
-    return MN.html({id, label, none, value: S[key] || '', on: Boolean(S[key]), options: [{value: '', label: none, count: n ? n('') : null}, ...options.map(o => ({...o, count: n ? n(o.value) : null}))]});
-  };
-  return `<div class="sec-head">
-      <div><h2>${S.section === 'scores' ? 'All scores' : 'Scores'}</h2>${S.section === 'scores' ? ''
+  return [
+    {key: 'grade', label: 'Grade', opts: GRADES.map(g => ({v: g, l: g}))},
+    {key: 'speed', label: 'Mods', opts: speeds.map(k => ({v: k, l: `${k}×`}))},
+    {key: 'mod', label: '', opts: [{v: 'none', l: 'No mods'}, ...mods.map(k => ({v: k, l: MOD_LABEL[k] || k}))]},
+    {key: 'kind', label: 'Map type', opts: KINDS.filter(([v]) => !(S.basic && v === 'tech')).map(([v, l]) => ({v, l})), counted: kindsKnown(lists)},
+    ...(nearReady() ? [{key: 'nearSet', label: `Near ${whose} rank`, opts: Object.entries(NEAR_SETS).map(([v, l]) => ({v, l, tip: NEAR_HINTS[v](own)}))}] : []),
+  ];
+}
+// What a filter in use is called on its chip.
+const chipLabel = (g, v) => (g.key === 'grade' ? `Grade ${v}` : g.opts.find(o => o.v === v)?.l || v);
+function filtersPanel(lists, groups) {
+  const rows = groups.filter(g => g.opts.length).map(g => {
+    const n = g.counted === false ? null : countsFor(g.key, lists);
+    return `<div class="fl-g"><span class="fl-l">${esc(g.label)}</span><div class="fl-c">${g.opts.map(o => {
+      const k = n ? n(o.v) : null, on = S[g.key] === o.v;
+      return `<button type="button" data-f="${g.key}" data-v="${esc(o.v)}" aria-pressed="${on}" ${k === 0 && !on ? 'disabled' : ''} ${o.tip ? `data-tip="<b>${esc(o.l)}</b><small>${esc(o.tip)}</small>"` : ''}>${esc(o.l)}${k != null ? `<small class="num">${fmt(k)}</small>` : ''}</button>`;
+    }).join('')}</div></div>`;
+  }).join('');
+  return `<div class="fl-pop" id="fl-pop" role="dialog" aria-label="Filters">${rows}</div>`;
+}
+function scores(anim) {
+  const {m, lists, list} = filtered();
+  const pins = lists.pinned; // pins are Lock scores, so Spin and VR have no Pinned tab
+  const whose = S.viewer === 'owner' ? 'your' : 'this player’s';
+  const groups = filterGroups(lists), used = groups.filter(g => S[g.key] && inUse(g.key));
+  const sorts = [...SORTS, ...(nearReady() ? [NEAR_SORT] : [])], picked = sorts.find(([k]) => k === (S.sort || '')), cur = picked || SORTS[0], rev = Boolean(picked && S.sortRev);
+  const nearSec = value => (value === 'near' ? `Against players near ${whose} rank` : '');
+  const tabs = [...(pins.length ? [['pinned', 'Pinned', pins.length]] : []), ['top', 'Top', m.top.length], ['reign', 'Reigning', m.reign.length], ['recent', 'Recent', m.recent.length]];
+  return `<div class="sc-box"><div class="sec-head sc-head">
+      <div><h2>Scores</h2>${S.section === 'scores' ? ''
         : `<p class="lede">The top 100 count toward RP, each 3% less than the one above. <a class="lede-link" href="/player/${esc(U.id)}/scores">All scores</a></p>`}</div>
-      <div class="tabs seg" role="tablist" data-ink="scores">${[...(pins.length ? [['pinned', 'Pinned', pins.length]] : []), ['top','Top', m.top.length], ['reign','Reigning', m.reign.length], ['recent','Recent', m.recent.length]].map(([k, l, n]) =>
-        `<button role="tab" type="button" aria-selected="${S.list === k}" data-list="${k}">${l}<span class="n num">${n}</span></button>`).join('')}</div>
+      <div class="tabs seg" role="tablist" aria-label="Score lists" data-ink="lists">${tabs.map(([k, l, n]) => `<button role="tab" type="button" aria-selected="${S.list === k}" data-list="${k}">${l} <span class="num cap">${n}</span></button>`).join('')}</div>
     </div>
     <div class="tools">
-      <div class="search-wrap"><label class="field">${ico('search')}<span class="sr">Search scores</span><input id="q" type="search" placeholder="Search map, artist or mapper  ( / )" value="${esc(S.q)}" autocomplete="off" role="combobox" aria-controls="suggest" aria-autocomplete="list"></label>
+      <div class="search-wrap"><label class="field">${ico('search')}<span class="sr">Search scores</span><input id="q" type="search" placeholder="Search map or mapper  ( / )" value="${esc(S.q)}" autocomplete="off" role="combobox" aria-controls="suggest" aria-autocomplete="list"></label>
         <div class="suggest" id="suggest" role="listbox" hidden></div></div>
-      ${MN.html({id: 'sort', label: 'Order', cls: 'sort', value: S.sort || '', options: [...SORTS.map(([value, label]) => ({value, label})), ...(nearReady() ? NEAR_SORTS.map(([value, label], i) => ({value, label, sec: i ? '' : `Against players near ${whose} rank`})) : [])]})}
+      <div class="fl ${filtersOpen ? 'open' : ''}"><button type="button" class="field fl-btn ${used.length ? 'on' : ''}" id="filters" aria-expanded="${filtersOpen}" aria-controls="fl-pop">Filters${used.length ? `<span class="fl-n num">${used.length}</span>` : ''}</button>${filtersOpen ? filtersPanel(lists, groups) : ''}</div>
+      ${MN.html({id: 'sort', label: 'Order', cls: 'sort', again: true, value: cur[0], options: sorts.map(([value, label, w]) => (value === cur[0]
+        ? {value, label: w[rev ? 1 : 0], hint: `Again for ${w[rev ? 0 : 1].toLowerCase()}`, sec: nearSec(value)}
+        : {value, label, sec: nearSec(value)}))})}
       <div class="pills" aria-label="Layout"><button type="button" aria-pressed="${S.view === 'list'}" data-view="list" aria-label="List">${ico('list')}</button><button type="button" aria-pressed="${S.view === 'grid'}" data-view="grid" aria-label="Grid">${ico('grid')}</button></div>
     </div>
-    <div class="fbar" role="group" aria-label="Filters">
-      ${menu('grade', 'Grade', 'All grades', GRADES.map(g => ({value: g, label: g})))}
-      ${menu('mod', 'Mods', 'All mods', [{value: 'none', label: 'No mods'}, ...mods.map((k, i) => ({value: k, label: MOD_LABEL[k] || k, sec: i ? '' : 'With'}))])}
-      ${menu('speed', 'Speed', 'All speeds', speeds.map(k => ({value: k, label: `${k}×`})))}
-      ${menu('kind', 'Map type', 'All map types', KINDS.filter(([value]) => !(S.basic && value === 'tech')).map(([value, label]) => ({value, label})), kindsKnown(lists))}
-      ${nearReady() ? menu('nearSet', `Against players near ${whose} rank`, 'All maps nearby', Object.entries(NEAR_SETS).map(([value, label]) => ({value, label, hint: NEAR_HINTS[value](own)})), true, 'nearset') : ''}
-      ${S.grade || S.mod || S.speed || S.kind || (S.nearSet && nearReady()) ? '<button class="link" type="button" data-clear-filters>Clear filters</button>' : ''}
-    </div>
-    <div id="score-body">${scoreBody(anim)}</div>`;
+    ${used.length ? `<div class="fbar" role="group" aria-label="Filters in use">${used.map(g => `<button type="button" class="fchip" data-f="${g.key}" data-v="${esc(S[g.key])}" aria-label="Remove filter: ${esc(chipLabel(g, S[g.key]))}">${esc(chipLabel(g, S[g.key]))}${ico('x')}</button>`).join('')}<span class="cap num">${fmt(list.length)} ${list.length === 1 ? 'play' : 'plays'}</span><button class="link" type="button" data-clear-filters>Clear filters</button></div>` : ''}
+    <div id="score-body">${scoreBody(anim)}</div></div>`;
 }
+// The panel opens and closes in place; a choice in it or the × on a chip draws the list part again (choosing what
+// is in use clears it), keeping the focus where it was, shown only after a key. A click elsewhere or Escape closes it.
+function toggleFilters(open) {
+  const fl = $('.fl');
+  filtersOpen = open;
+  if (!fl) return;
+  fl.classList.toggle('open', open);
+  fl.querySelector('#filters').setAttribute('aria-expanded', String(open));
+  fl.querySelector('.fl-pop')?.remove();
+  if (open) { const {lists} = filtered(); fl.insertAdjacentHTML('beforeend', filtersPanel(lists, filterGroups(lists))); }
+}
+R.addEventListener('click', e => {
+  const t = e.target.closest?.('#filters,[data-f]');
+  if (!t) { if (filtersOpen && !e.target.closest?.('.fl')) toggleFilters(false); return; }
+  if (t.id === 'filters') return toggleFilters(!filtersOpen);
+  const k = t.dataset.f, v = t.dataset.v, chip = t.classList.contains('fchip');
+  S[k] = S[k] === v ? '' : v; S.page = 1;
+  c.redrawScores();
+  (chip ? $('#filters') : [...R.querySelectorAll(`.fl-pop [data-f="${k}"]`)].find(b => b.dataset.v === v))?.focus({focusVisible: e.detail === 0});
+}, {signal: ac.signal});
+R.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || !filtersOpen || !e.target.closest?.('.fl')) return;
+  toggleFilters(false); $('#filters')?.focus();
+}, {signal: ac.signal});
 
 /* ── Scores page: how the top plays add up to rhythm points ── */
 function rpChart() {
@@ -309,16 +355,13 @@ function rpChart() {
   const x = i => i * W / (n - 1), y = v => Hh - B - v / hi * (Hh - T - B);
   const path = k => top.map((s, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(s[k]).toFixed(1)}`).join('');
   const ticks = [0, Math.round(peak / 2), Math.round(peak)];
-  const sumW = top.reduce((a, s) => a + s.weighted, 0) || 1, top10 = top.slice(0, 10).reduce((a, s) => a + s.weighted, 0), fcs = top.filter(s => s.fc).length, acc = top.reduce((a, s) => a + s.acc, 0) / n;
+  const sumW = top.reduce((a, s) => a + s.weighted, 0) || 1, top10 = top.slice(0, 10).reduce((a, s) => a + s.weighted, 0), fcs = top.filter(s => s.fc).length, low = Math.min(...top.map(s => s.raw));
   const best = top[0], cw = W / n, id = 'rp' + Math.random().toString(36).slice(2, 7);
+  const facts = [['Top 10 share', `${fmt(top10 / sumW * 100, 1)}%`, 'of weighted RP'], ['Best play', `${fmt(best.raw)} RP`, esc(best.beatmapTitle)],
+    ['Lowest counted play', `${fmt(low)} RP`, 'anything above it raises the total'], ['Full combos', fmt(fcs), `of the top ${n}`]];
+  // The chart with its four figures as a ruled list beside it.
   return `<div class="sec-head"><div><h2>Top ${n}</h2><p class="lede">Each play counts 3% less than the one above it.</p></div></div>
-    <div class="kpis rp-kpis">
-      ${kpi('', 'Top 10 share', `${fmt(top10 / sumW * 100, 1)}%`, 'of weighted RP', {selectable: false})}
-      ${kpi('', 'Best play', `${fmt(best.raw)} RP`, esc(best.beatmapTitle), {selectable: false})}
-      ${kpi('', 'Average accuracy', `${fmt(acc, 2)}%`, `across the top ${n}`, {selectable: false})}
-      ${kpi('', 'Full combos', fmt(fcs), `of the top ${n}`, {selectable: false})}
-    </div>
-    <div class="chart-panel panel">
+    <div class="chart-panel panel rp-box"><div class="rp-chart">
       <div class="panel-head"><h3>Awarded and weighted RP <span>· by position</span></h3><div class="rp-key"><span>Awarded</span><span class="w">Weighted</span></div></div>
       <div class="chart-wrap">${ticks.map(t => `<span class="yl num" style="top:${(y(t) / Hh * 100).toFixed(2)}%">${fmt(t)}</span>`).join('')}
         <svg class="chart draw rpc" viewBox="0 0 ${W} ${Hh}" preserveAspectRatio="none" role="img" aria-label="Awarded and weighted RP of the top ${n}">
@@ -328,49 +371,53 @@ function rpChart() {
           ${top.map((s, i) => `<rect class="hit" x="${Math.max(0, x(i) - cw / 2).toFixed(1)}" y="0" width="${cw.toFixed(1)}" height="${Hh}" data-tip="<b>#${s.pos} · ${esc(esc(s.beatmapTitle))}</b><small>${fmt(s.raw)} RP awarded · ${fmt(s.weighted)} weighted (${s.weight}%)</small>"/>`).join('')}
         </svg></div>
       <div class="xl num"><span>#1</span><span>#${n}</span></div>
-    </div>`;
+    </div><div class="rp-facts">${facts.map(([l, v, s]) => `<div><small>${l}</small><b class="num">${v}</b><span>${s}</span></div>`).join('')}</div></div>`;
 }
 
 /* ── Scores page: against players ranked near this one ── */
 const KIND_LABEL = Object.fromEntries(KINDS);
 // The ranks whose top 100 the history server keeps (its daily and weekly reads).
 const NEAR_TOP = 5000;
-const mmss = v => `${Math.floor(v / 60)}:${String(Math.round(v % 60)).padStart(2, '0')}`;
-// better: 1 when more is better, -1 when less is, 0 when neither. src: 'g' the group numbers, 'p' plays a week.
+const mmss = secs => RhythiaX.ExodusKit.mmss(secs * 1000);
+// better: 1 when more is better, -1 when less is, 0 when neither. src: 'g' the group numbers, 'p' plays a week,
+// 'w' the other weeks' figures (server migration 052; a row stays out while the server does not send it).
+// The best play and full combos are in the Top 100 block right above, so they are not repeated here.
+const signed = (v, d) => `${v > 0 ? '+' : ''}${fmt(v, d)}`;
 const METRICS = [
   ['acc', 'Accuracy', v => `${fmt(v, 2)}%`, 1, 'g'],
   ['misses', 'Misses per play', v => fmt(v, 1), -1, 'g'],
   ['rp', 'Average play', v => `${fmt(v)} RP`, 1, 'g'],
-  ['best', 'Best play', v => `${fmt(v)} RP`, 1, 'g'],
-  ['fcs', 'Full combos', v => fmt(v), 1, 'g'],
   ['pw', 'Plays a week', v => fmt(v, 1), 0, 'p'],
+  ['climb', 'Places climbed a week', v => signed(v, 1), 1, 'w'],
+  ['rp', 'RP gained a week', v => `${signed(v, 1)} RP`, 1, 'w'],
+  ['top10', 'New top 10 plays a week', v => fmt(v, 1), 0, 'w'],
   ['stars', 'Map difficulty', v => `★ ${fmt(v, 2)}`, 0, 'g'],
-  ['s145', 'Played at 1.45×', v => `${fmt(v * 100, 0)}%`, 0, 'g'],
-  ['secs', 'Map length', mmss, 0, 'g'],
+  ['sfast', 'Played faster than 1.00×', v => `${fmt(v * 100, 0)}%`, 0, 'g'],
+  ['secs', 'Average map length', mmss, 0, 'g'],
 ];
 const finite = v => v != null && Number.isFinite(Number(v));
 function metricOf(d, [k, label, show, better, src]) {
-  const g = d.players?.groups || {}, pw = d.playsPerWeek || {};
+  const g = src === 'w' ? d.perWeek || {} : d.players?.groups || {}, pw = d.playsPerWeek || {};
   const [b, y, a] = ['below', 'you', 'above'].map(w => (src === 'p' ? pw[w] : g[w]?.[k])).map(v => (finite(v) ? Number(v) : null));
   if (y == null || b == null || a == null) return null;
+  // One scale: better or worse than both groups where more (or less) is better; for the rest only most or least of
+  // the three, never a judgement. Where between them is the line's job.
   let state = 'mid';
   if (better) { const ahead = v => (better > 0 ? y > v : y < v), behind = v => (better > 0 ? y < v : y > v); state = ahead(b) && ahead(a) ? 'hi' : behind(b) && behind(a) ? 'lo' : 'mid'; }
   else state = y > b && y > a ? 'more' : y < b && y < a ? 'less' : 'mid';
-  // Between the two groups: where on the way from below to above, in thirds; the middle third is In between.
-  if (state === 'mid' && a !== b) { const t = (y - b) / (a - b); state = t === 0 ? 'sameB' : t === 1 ? 'sameA' : t < 1 / 3 ? 'nearB' : t > 2 / 3 ? 'nearA' : 'mid'; }
   return {label, show, b, y, a, state};
 }
-// One stat: the player's own value large, the two groups' values beside it, and all three on one line from the
-// lowest to the highest, each its own shape: ▲ the players ranked above (over the line), ● this player (on it),
-// ▼ the players below (under it).
-function metricBlock(m, who) {
+// One stat as a row of the table: its name, the player's value and the two groups', the three on one line from the
+// lowest to the highest, each its own mark (▲ the players ranked above, over the line; the player's avatar on it;
+// ▼ the players below, under it), and the verdict in words.
+const VERDICT = {hi: ['up', 'Better than both'], lo: ['down', 'Worse than both'], more: ['flat', 'Most of the three'], less: ['flat', 'Least of the three'], mid: ['flat', 'Between them']};
+function metricRow(m, who) {
   const lo = Math.min(m.b, m.y, m.a), hi = Math.max(m.b, m.y, m.a);
   const x = v => (hi > lo ? 6 + (v - lo) / (hi - lo) * 88 : 50).toFixed(1);
-  const [t, l] = {hi: ['up', 'Better than both'], lo: ['down', 'Worse than both'], more: ['edge', 'Most of the three'], less: ['edge', 'Least of the three'], nearA: ['near-a', 'Closer to above'], nearB: ['near-b', 'Closer to below'], sameA: ['near-a', 'Same as above'], sameB: ['near-b', 'Same as below'], mid: ['flat', 'In between']}[m.state];
-  const mark = (k, name, v) => `<i class="nm-m ${k}" style="left:${x(v)}%" data-tip="<b>${name}</b><small>${esc(m.show(v))}</small>"></i>`;
-  return `<div class="nm"><header><span>${m.label}</span><span class="dpill ${t}">${l}</span></header>
-    <div class="nm-main"><b class="num">${m.show(m.y)}</b><span class="nm-others"><span class="a">Above <b class="num">${m.show(m.a)}</b></span><span class="b">Below <b class="num">${m.show(m.b)}</b></span></span></div>
-    <div class="nm-axis">${mark('a', 'Players above', m.a)}${mark('b', 'Players below', m.b)}${mark('y', who, m.y)}</div></div>`;
+  const [t, l] = VERDICT[m.state];
+  const mark = (k, name, v, bg = '') => `<i class="nm-m ${k}" style="left:${x(v)}%${bg}" data-tip="<b>${name}</b><small>${esc(m.show(v))}</small>"></i>`;
+  return `<div class="nr-row"><span class="nr-l">${m.label}</span><b class="num">${m.show(m.y)}</b><span class="num a">${m.show(m.a)}</span><span class="num b">${m.show(m.b)}</span>
+    <div class="nm-axis">${mark('a', 'Players above', m.a)}${mark('b', 'Players below', m.b)}${mark('y', who, m.y, `;background-image:${cssUrl(U.avatar_url)}`)}</div><span class="nr-v ${t}">${l}</span></div>`;
 }
 // Each type's share of this top against the players near the rank (both groups, each as many as it has players),
 // as how many times as often; one sentence with the biggest difference each way, at 1.3× or more.
@@ -408,25 +455,22 @@ function nearSection() {
   }
   const b = d.band, m = d.summary, ms = METRICS.map(x => metricOf(d, x)).filter(Boolean);
   const verdict = {ahead: 'Ahead of them', at_level: 'At their level', slightly_behind: 'A little behind', behind: 'Behind them'}[m.verdict];
-  const kpis = `<div class="kpis near-kpis">
-      ${kpi('', 'Overall', verdict || '—', verdict ? `higher than ${fmt(m.share * 100, 0)}% of them on shared maps` : 'fewer than 10 shared maps', {selectable: false})}
-      ${kpi('', 'Players above', `#${fmt(b.above.from)}–${fmt(b.above.to)}`, `${fmt(b.above.players)} players`, {selectable: false})}
-      ${kpi('', 'Players below', `#${fmt(b.below.from)}–${fmt(b.below.to)}`, `${fmt(b.below.players)} players`, {selectable: false})}
-      ${kpi('', 'Shared maps', `${fmt(m.compared)} of ${fmt(m.scores)}`, 'played by both groups', {selectable: false})}
-    </div>`;
-  const key = `<div class="nt-key"><span class="a">Above</span><span class="y">${who}</span><span class="b">Below</span></div>`;
-  const stats = ms.length ? `<div class="panel near-stats"><div class="panel-head"><h3>Top 100 <span>· ${who.toLowerCase() === 'you' ? 'yours' : `${esc(U.username)}’s`} against theirs</span></h3>${key}</div>
-      <div class="nm-grid">${ms.map(x => metricBlock(x, who)).join('')}</div></div>` : '';
-  const total = m.below + m.at + m.above || 1;
+  const key = `<div class="nt-key"><span class="a">Above</span><span class="y"><i class="nm-av" style="background-image:${cssUrl(U.avatar_url)}"></i>${who}</span><span class="b">Below</span></div>`;
   const sets = [['below', m.below, `most players below score higher than ${own ? 'you' : 'this player'}`], ['at', m.at, 'between the two groups'], ['above', m.above, `${own ? 'you score' : 'this player scores'} higher than most players above`]];
-  const same = `<div class="panel ns"><div class="panel-head"><h3>On the same maps <span>· ${fmt(m.compared)} shared maps</span></h3></div>
-      <div class="stack ns-bar">${sets.map(([k, n]) => `<i class="${k}" style="flex-grow:${n || .01}"></i>`).join('')}</div>
-      <div class="ns-sets">${sets.map(([k, n, l]) => `<div class="${k}"><b class="num">${fmt(n)} <small>maps · ${fmt(n / total * 100, 0)}%</small></b><span>${l}</span></div>`).join('')}</div></div>`;
   const t = d.mapTypes || {}, kinds = Object.keys(KIND_LABEL).filter(k => t.you?.[k] || t.above?.[k] || t.below?.[k]);
-  const typeRow = (w, l) => { const v = t[w] || {}, sum = kinds.reduce((x, k) => x + (v[k] || 0), 0) || 1, main = kinds.slice().sort((x, y) => (v[y] || 0) - (v[x] || 0))[0];
-    return `<div class="ps-row"><span class="ps-who ${w}">${l}</span><div class="stack">${kinds.map(k => `<i style="flex-grow:${(v[k] || 0) / sum || .001};background:var(--k-${k})" data-tip="<b>${KIND_LABEL[k]}</b><small>${fmt((v[k] || 0) * 100, 0)}% of the top</small>"></i>`).join('')}</div><span class="ps-main">Mostly <b>${KIND_LABEL[main].toLowerCase()}</b> · ${fmt((v[main] || 0) * 100, 0)}%</span></div>`; };
-  const types = kinds.length ? `<div class="panel nt"><div class="panel-head"><h3>Map types <span>· share of each top 100</span></h3><div class="nt-key">${kinds.map(k => `<span class="kind" style="--c:var(--k-${k})">${KIND_LABEL[k]}</span>`).join('')}</div></div>
-      ${typeSay(t, kinds, b, own)}<div class="ps-rows">${typeRow('above', 'Above')}${typeRow('you', who)}${typeRow('below', 'Below')}</div></div>` : '';
+  const share = (w, k) => { const v = t[w] || {}, sum = kinds.reduce((x, j) => x + (v[j] || 0), 0) || 1; return (v[k] || 0) / sum; };
+  // The verdict and the two groups, and the shared maps split three ways, in one panel.
+  const summary = `<div class="panel nr-sum"><p class="nr-line"><b>${verdict || 'Too few shared maps'}</b> · ${verdict
+      ? `${own ? 'you score' : 'scores'} higher than ${fmt(m.share * 100, 0)}% of them on the ${fmt(m.compared)} of ${fmt(m.scores)} top maps both groups play too`
+      : 'fewer than 10 of the top maps are played by both groups'}</p>
+    <p class="nr-groups"><span>Players above <b class="num">#${fmt(b.above.from)}–${fmt(b.above.to)}</b> · ${fmt(b.above.players)}</span><span>Players below <b class="num">#${fmt(b.below.from)}–${fmt(b.below.to)}</b> · ${fmt(b.below.players)}</span></p>
+    <div class="nr-split">${sets.map(([k, n, l]) => `<div class="${k}"><b class="num">${fmt(n)}</b><span>${l}</span></div>`).join('')}</div></div>`;
+  const stats = ms.length ? `<div class="panel near-stats"><div class="panel-head"><h3>Top 100 <span>· ${who.toLowerCase() === 'you' ? 'yours' : `${esc(U.username)}’s`} against theirs</span></h3>${key}</div>
+      <div class="nr-rows"><div class="nr-row nr-th"><span></span><span>${who}</span><span class="a">Above</span><span class="b">Below</span><span></span><span></span></div>${ms.map(x => metricRow(x, who)).join('')}</div></div>` : '';
+  // Each type's share of each top, a thin line under it.
+  const types = kinds.length ? `<div class="panel nt"><div class="panel-head"><h3>Map types <span>· share of each top 100</span></h3></div>${typeSay(t, kinds, b, own)}
+      <div class="nt-tab" style="--n:${kinds.length}"><span></span>${kinds.map(k => `<span class="nt-h" style="--c:var(--k-${k})">${KIND_LABEL[k]}</span>`).join('')}
+      ${[['above', 'Above'], ['you', who], ['below', 'Below']].map(([w, l]) => `<span class="ps-who ${w}">${l}</span>${kinds.map(k => { const x = share(w, k); return `<span class="nt-c" style="--c:var(--k-${k})"><b class="num">${fmt(x * 100, 0)}%</b><i style="width:${(x * 100).toFixed(1)}%"></i></span>`; }).join('')}`).join('')}</div></div>` : '';
   const band = b.above.players + b.below.players, short = x => esc(KIND_LABEL[x] || 'Map');
   const mapRow = (title, sub, n, tip) => `<div class="nx-row"><div class="nx-t"><b>${esc(title)}</b><small>${sub}</small></div>
       <div class="nx-n" ${tip ? `data-tip="${tip}"` : ''}><span class="nx-bar"><i style="width:${(n / (band || 1) * 100).toFixed(1)}%"></i></span><span class="num">${n >= 5 ? `<b>${fmt(n)}</b> of ${fmt(band)}` : 'fewer than 5'}</span></div></div>`;
@@ -436,9 +480,9 @@ function nearSection() {
     .sort((x, y) => x.n - y.n || x.s.pos - y.s.pos).slice(0, 6)
     .map(({c, s, n}) => mapRow(s.beatmapTitle, `#${s.pos} in ${whose} top · ${short(c.quantum ? 'quantum' : c.kind)}`, n)).join('');
   const lists = theirs || yours ? `<div class="nx-pair">
-      ${theirs ? `<div class="panel nx"><div class="panel-head"><h3>Their maps, missing from ${own ? 'yours' : whose + ' top'}</h3><span class="cap">have it in their top 100${own && S.mode === 'normal' ? '<a class="lede-link" href="/maps?view=near">See all in Maps</a>' : ''}</span></div>${theirs}</div>` : ''}
+      ${theirs ? `<div class="panel nx"><div class="panel-head"><h3>Their maps, missing from ${own ? 'yours' : whose + ' top'}</h3><span class="cap">have it in their top 100${own && S.mode === 'normal' ? '<a class="btn nx-all" href="/maps?view=near">See all in Maps</a>' : ''}</span></div>${theirs}</div>` : ''}
       ${yours ? `<div class="panel nx"><div class="panel-head"><h3>${own ? 'Your' : whose} maps they rarely play</h3><span class="cap">have it in their top 100</span></div>${yours}</div>` : ''}</div>` : '';
-  return head + kpis + stats + same + types + lists;
+  return head + summary + stats + types + lists;
 }
 
 /* ── Score menu ── */

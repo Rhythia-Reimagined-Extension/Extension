@@ -17,6 +17,31 @@ RhythiaX.ExodusDock = (function () {
   const dockMo = new MutationObserver(queueDock);
   const dockRo = new ResizeObserver(queueDock);
   const findPlayer = () => document.querySelector('#root [aria-label="Playback position"]')?.closest('.rounded-xl') || null;
+  // While Rhythia's player loads it shows one line of text in its place, whose words name the step (the map preview
+  // has three, the replay four). Rhythia downloads the file whole, so the steps are all the progress there is: the
+  // slot shows them as a bar, the first step being Rhythia's page itself, and the player is docked only once ready.
+  const STEPS = [[/^Loading map/, 1, 4, 'Downloading the map'], [/^Preparing media/, 2, 4, 'Loading the music and background'], [/^Preparing autoplay/, 3, 4, 'Getting the notes ready'],
+    [/^Loading replay/, 1, 5, 'Downloading the replay'], [/^Loading beatmap/, 2, 5, 'Downloading the map'], [/^Loading audio/, 3, 5, 'Loading the music'], [/^Loading background/, 4, 5, 'Loading the background']];
+  // Rhythia's line: a step, or (alone in the player's box) why it did not load.
+  function loadingLine() {
+    for (const el of document.querySelectorAll('#root .rounded-xl > .aspect-video:first-child')) {
+      const t = el.textContent.trim(), step = STEPS.find(([re]) => re.test(t));
+      if (step) return { step };
+      if (t && !el.nextElementSibling) return { text: t };
+    }
+    return null;
+  }
+  function showLoading(line) {
+    const box = dockSlot.querySelector('.v-load');
+    if (!box) return;
+    const st = line?.step, text = st ? st[3] : line?.text || box.dataset.first, key = st ? String(st[1]) + st[2] : text;
+    if (box.dataset.at === key) return;
+    box.dataset.at = key;
+    box.querySelector('b').textContent = text;
+    box.querySelector('.cap').textContent = st ? `Step ${st[1] + 1} of ${st[2]}` : '';
+    box.classList.toggle('err', Boolean(line?.text));
+    box.style.setProperty('--p', st ? (st[1] / st[2]).toFixed(3) : 0);
+  }
   function setDockEl(el) {
     if (el === dockEl) return;
     if (dockEl) { dockRo.unobserve(dockEl); dockEl.removeAttribute('data-rhythiax-dock'); }
@@ -29,9 +54,11 @@ RhythiaX.ExodusDock = (function () {
   }
   function placeDock() {
     if (!dockSlot?.isConnected) return;
-    setDockEl(findPlayer());
+    const line = loadingLine();
+    setDockEl(line ? null : findPlayer());
+    if (!dockEl) showLoading(line);
     dockSlot.classList.toggle('docked', Boolean(dockEl));
-    if (!dockEl) return;
+    if (!dockEl) { if (dockSlot.style.height) dockSlot.style.height = ''; return; }
     const r = dockSlot.getBoundingClientRect(), at = `${r.left + scrollX}|${r.top + scrollY}|${r.width}`;
     if (at !== dockAt) {
       dockAt = at;

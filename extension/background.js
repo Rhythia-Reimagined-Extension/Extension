@@ -125,6 +125,15 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     releaseNotes().then(sendResponse, error => sendResponse({ local: '', error: String(error?.message || error) }));
     return true;
   }
+  // A font an Exodus own theme uses (shared/exodus-themes.js FONTS), read from the extension's own files and
+  // handed over as base64: a content script cannot read them without making them readable by the page too.
+  if (message?.type === 'rhythiax-font') {
+    if (!isRhythiaContentScript(sender) || !/^[a-z0-9-]{1,40}$/.test(message.id || '')) return false;
+    const read = part => fetch(chrome.runtime.getURL(`exodus/fonts/${message.id}-${part}.woff2`)).then(r => r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status)))
+      .then(b => { let s = ''; const u = new Uint8Array(b); for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s); });
+    Promise.all([read('latin'), read('latin-ext')]).then(([latin, ext]) => sendResponse({ latin, ext }), () => sendResponse(null));
+    return true;
+  }
   // Player history from the history server, sent from here with this installation's key
   // (background/vps-access.js), so the key never reaches the page.
   if (message?.type === 'rhythiax-vps-history') {

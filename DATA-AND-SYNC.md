@@ -4,7 +4,7 @@ For players: how the extension's history settings work, what it keeps on your de
 
 ## Choose a history mode
 
-The popup calls the modes This device, Both and Community (Data tab, **Where history comes from**).
+The popup calls the modes This device, Both and Community (Data, **Where history comes from**; a section of the popup, or a tab with Popup layout: Tabs).
 
 | Mode | History sources |
 | --- | --- |
@@ -24,9 +24,9 @@ The independent service collects public data itself. Changing extension settings
 
 Saved local profile history has a fixed **90-day window and 25 MB budget**. Cleanup happens while profiles are used, and at most once a day when the browser starts or the extension wakes up, even while the look that saved the data is not in use: that daily pass removes profile history not updated for 90 days and Exodus' saved Home page and leaderboard after 7 days. Oldest data can be removed sooner when the budget fills. Temporary caches use separate limits. After the service refuses a key request or answers badly, the extension keeps only the time until which it will not ask for a new key, with no account information, until the browser closes or you choose This device. Exodus saved pages keep up to 6 profiles and 40 pages for 7 days. Own themes keep their background picture (a file up to 8 MB) or video (up to 20 MB) on this device until you delete the theme.
 
-- **Rank and stat history** (Features tab): while it is off, Classic saves no new local history. History already saved is not deleted; Clear history removes it.
-- **Clear history** removes local history, cached community history, derived Playstyle history, Exodus saved pages and the list of recent profile visits after confirmation. It also removes the damaged history copies that Repair sets aside, which are kept until then. With Exodus, the Data tab also has a separate Clear for saved pages only (Exodus' saved pages and its short rank histories), which keeps local history. It preserves preferences, own themes, report cooldowns, official scores and independent server records. Later use can collect/download new data.
-- **Backup** (Data tab): Save to a file writes the settings and own themes of both looks to a file on this device; Load a file reads one back, replacing settings and adding its own themes. History and the online history choice are not in it, and nothing is uploaded.
+- **Rank and stat history** (Profiles): while it is off, Classic saves no new local history. History already saved is not deleted; Clear history removes it.
+- **Clear history** removes local history, cached community history, derived Playstyle history, Exodus saved pages and the list of recent profile visits after confirmation. It also removes the damaged history copies that Repair sets aside, which are kept until then. With Exodus, Data also has a separate Clear for saved pages only (Exodus' saved pages and its short rank histories), which keeps local history. It preserves preferences, own themes, report cooldowns, official scores and independent server records. Later use can collect/download new data.
+- **Backup** (Data): Save to a file writes the settings and own themes of both looks to a file on this device; Load a file reads one back, replacing settings and adding its own themes. History and the online history choice are not in it, and nothing is uploaded.
 - **Reset settings** restores defaults (including the Classic look), turns off the active own theme in both looks (saved own themes are kept, but none is active, so the built-in Reimagined theme is used again), preserves connection/report choices and does not immediately erase history.
 - **Remove the extension** clears extension storage. Clear Rhythia site data separately for site caches; this can sign you out.
 

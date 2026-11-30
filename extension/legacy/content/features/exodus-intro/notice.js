@@ -32,8 +32,11 @@ var RhythiaX = RhythiaX || {};
       if (chrome.runtime.lastError || got.rhythiaxExodusIntro === SEEN) return;
       if (got.rhythiaxExodus === true) { chrome.storage.local.set({ rhythiaxExodusIntro: SEEN }); return; }
       if (card) return;
+      // Only on a page with no other card: after the first-day cards it waits for another page (shared/notices.js).
       card = RhythiaX.Notices.show({
         id: ID,
+        wait: 2,
+        alone: true,
         label: 'Experimental',
         title: 'Try the new Exodus look',
         body: [

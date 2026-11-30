@@ -8,7 +8,7 @@ var RhythiaX = RhythiaX || {};
 (function () {
 'use strict';
 const K = () => RhythiaX.ExodusKit;
-const {SITE, Data, esc, cssUrl, fmt, pct, REDUCED, ago, fullDate, diff, MODES, mods, flag, av, accTxt, shell, pager: pageNumbers, watchDialog, morph} = RhythiaX.ExodusKit;
+const {failure, SITE, Data, esc, cssUrl, fmt, pct, REDUCED, ago, fullDate, diff, MODES, mods, flag, av, accTxt, shell, pager: pageNumbers, morph} = RhythiaX.ExodusKit;
 
 /* ════════════════════ Clans ════════════════════ */
 const CLAN_SORTS = [['trophies', 'Trophies'], ['avg-rp', 'Avg RP'], ['total-rp', 'Total RP']];
@@ -70,7 +70,7 @@ function clans(host, ctx) {
   function table() {
     const d = S.data, mine = myClanId(S.me);
     const cols = `<div class="v-clcols" aria-hidden="true"><span>#</span><span>Clan</span><span data-tip="${TROPHY_TIP}">Trophies</span><span>Members</span><span>Avg RP</span><span>Total RP</span></div>`;
-    if (!d) return `<div class="v-table">${cols}${Array.from({length: 12}, () => '<div class="skeleton" style="height:36px;margin:8px 12px;border-radius:8px"></div>').join('')}</div>`;
+    if (!d) return `<div class="v-table">${cols}${Array.from({length: 12}, () => '<div class="skeleton" style="height:36px;margin:8px 12px;border-radius:3px"></div>').join('')}</div>`;
     if (!d.clans.length) return '<div class="empty" style="padding:72px 0"><b>No clans found.</b></div>';
     return `<div class="v-table ${S.loading ? 'busy' : ''}">${cols}${d.clans.map(c => { const a = avgRp(c); return `<a class="v-clrow ${c.id === mine ? 'me' : ''}" href="/clans/${esc(c.id)}${S.q.mode !== 'normal' ? `?mode=${S.q.mode}` : ''}">
       <span class="pos num ${c.rank <= 3 ? 'p' + c.rank : ''}">${fmt(c.rank)}</span>
@@ -140,7 +140,7 @@ function clans(host, ctx) {
 
   render();
   load();
-  Data().signedIn().then(me => { if (ac.signal.aborted) return; S.me = me || null; refresh(); }).catch(() => { S.me = null; });
+  Data().signedIn().then(me => { if (ac.signal.aborted) return; S.me = me; refresh(); }).catch(() => {});
 
   return {
     state: () => ({}), idle: () => true, relayout() {},
@@ -163,11 +163,11 @@ function clan(host, ctx) {
   function actions() {
     const d = S.d; if (!d || !S.me) return '';
     const full = d.stats.totalMembers >= d.stats.memberLimit, out = [];
-    // Invite and Leave are Exodus' own dialogs; Edit (with its picture upload) and Delete open Rhythia's.
+    // Invite, Leave and Manage are Exodus' own dialogs; Edit (with its picture upload) and Delete open Rhythia's.
     if (canInvite()) out.push(full ? '<button class="btn" type="button" disabled data-tip="<b>Clan is full</b>">Clan full</button>' : '<button class="btn primary" type="button" data-cl-invite>Invite</button>');
     if (isOwner()) out.push('<button class="btn" type="button" data-native-click="Edit clan">Edit clan</button>', '<button class="btn danger" type="button" data-native-click="Delete clan">Delete clan</button>');
-    else if (isMember() && !canInvite()) out.push('<button class="btn danger" type="button" data-cl-leave>Leave clan</button>');
-    if (canInvite()) out.push('<button class="btn" type="button" data-native-x data-tip="<b>Rhythia’s clan page</b><small>Remove members, set friends and rivals</small>">Members and relationships</button>');
+    else if (isMember()) out.push('<button class="btn danger" type="button" data-cl-leave>Leave clan</button>');
+    if (canInvite()) out.push('<button class="btn" type="button" data-cl-manage data-tip="<b>Manage the clan</b><small>Remove members, set friend and rival clans</small>">Manage</button>');
     return out.join('');
   }
   function hero() {
@@ -189,44 +189,46 @@ function clan(host, ctx) {
         <div ${d.stats.lastActivity ? `data-tip="<b>${esc(fullDate(d.stats.lastActivity))}</b>"` : ''}><small>Last score</small><b>${d.stats.lastActivity ? esc(ago(d.stats.lastActivity)) : '—'}</b></div>
       </div></div>`;
   }
+  // Friends and rivals as plain links in one ruled row with the description.
   function relList(list) {
-    return list.length ? list.map(c => `<a class="v-clrel" href="/clans/${esc(c.id)}">${clanChip(c.avatar_url)}<b>${esc(c.name)}</b>${c.acronym ? `<span class="tag">${esc(c.acronym)}</span>` : ''}</a>`).join('') : '<p class="cap">None.</p>';
+    return list.length ? list.map(c => `<a href="/clans/${esc(c.id)}">${clanChip(c.avatar_url)}${esc(c.name)}</a>`).join('') : '<span class="cap">None</span>';
   }
   function aboutSec() {
-    const d = S.d;
+    const d = S.d, n = (k, one, many) => `${fmt(d.stats[k] || 0)} ${d.stats[k] === 1 ? one : many}`;
     return `<section class="container v-sec v-clabout">
-      ${d.description.trim() ? `<div class="v-card"><small>Description</small><div class="v-cldesc md">${richText(d.description)}</div></div>` : ''}
-      <div class="v-card"><small>Friends</small>${relList(d.friends)}<span class="cap">Friended by ${fmt(d.stats.friendedBy || 0)} ${d.stats.friendedBy === 1 ? 'clan' : 'clans'}</span></div>
-      <div class="v-card"><small>Rivals</small>${relList(d.rivals)}<span class="cap">Rivaled by ${fmt(d.stats.rivaledBy || 0)} ${d.stats.rivaledBy === 1 ? 'clan' : 'clans'}</span></div>
+      ${d.description.trim() ? `<div class="panel v-cldesc md">${richText(d.description)}</div>` : ''}
+      <div class="panel v-clrel"><small>Friends</small><div>${relList(d.friends)}</div><span class="cap">Friended by ${n('friendedBy', 'clan', 'clans')}</span></div>
+      <div class="panel v-clrel"><small>Rivals</small><div>${relList(d.rivals)}</div><span class="cap">Rivaled by ${n('rivaledBy', 'clan', 'clans')}</span></div>
     </section>`;
   }
+  // Members in three columns, read down each one: place, the player, RP and their share of the clan's RP, with a
+  // line under each as long as their RP against the clan's best.
+  const cols = (n, k) => `grid-template-rows:repeat(${Math.max(1, Math.ceil(n / k))},auto)`;
   function membersSec() {
     const d = S.d, total = d.members.reduce((s, m) => s + m.rp, 0) || 1, top = Math.max(...d.members.map(m => m.rp), 1);
     const list = [...d.members].sort((a, b) => b.rp - a.rp);
     const countries = Object.entries(list.reduce((o, m) => { if (m.flag) o[m.flag] = (o[m.flag] || 0) + 1; return o; }, {})).sort((a, b) => b[1] - a[1]);
-    const rows = list.map((m, i) => `<a class="v-mrow2 ${S.me && m.id === S.me.id ? 'me' : ''}" href="/player/${esc(m.id)}${S.mode !== 'normal' ? `?mode=${S.mode}` : ''}">
-      <span class="pos num ${i < 3 ? 'p' + (i + 1) : ''}">${fmt(i + 1)}</span>
-      <span class="who">${flag(m.flag)}${av(m.avatar)}<b>${esc(m.username)}</b>${m.id === d.owner ? '<span class="tag lead">Clan leader</span>' : ''}${S.me && m.id === S.me.id ? '<span class="tag you">You</span>' : ''}</span>
-      <span class="rp num">${fmt(m.rp, 2)} <small>RP</small></span>
-      <span class="share" data-tip="<b>${pct(m.rp / total, 1)} of the clan’s RP</b><small>Out of ${fmt(Math.round(total))} RP</small>"><i style="width:${(m.rp / top) * 100}%"></i><em class="num">${pct(m.rp / total, 1)}</em></span>
-      <span class="num plays">${fmt(m.plays)} <small>plays</small></span></a>`).join('');
-    return `<section class="container v-sec" id="v-clmem"><div class="sec-head"><div><h2>Active members</h2><p class="lede">List of members that contribute to this clan.</p></div>
+    const rows = list.map((m, i) => `<a class="v-cm ${S.me && m.id === S.me.id ? 'me' : ''}" href="/player/${esc(m.id)}${S.mode !== 'normal' ? `?mode=${S.mode}` : ''}">
+      <span class="pos num ${i < 3 ? 'p' + (i + 1) : ''}">${fmt(i + 1)}</span>${av(m.avatar)}
+      <span class="v-nm"><b>${esc(m.username)}${m.id === d.owner ? '<em class="lead">Leader</em>' : ''}${S.me && m.id === S.me.id ? '<em class="you">You</em>' : ''}</b><small>${flag(m.flag)}${fmt(m.plays)} plays</small></span>
+      <span class="rp num" data-tip="<b>${pct(m.rp / total, 1)} of the clan’s RP</b><small>Out of ${fmt(Math.round(total))} RP</small>">${fmt(m.rp, 2)}<small>${pct(m.rp / total, 1)}</small></span>
+      <i class="bar" style="width:${(m.rp / top) * 100}%"></i></a>`).join('');
+    return `<section class="container v-sec" id="v-clmem"><div class="sec-head"><div><h2>Active members</h2><p class="lede">RP and each member’s share of the clan’s total.</p></div>
         ${countries.length ? `<div class="v-clcty" aria-label="Countries">${countries.map(([c, n]) => `<span data-tip="<b>${esc(c)}</b><small>${n} ${n === 1 ? 'member' : 'members'}</small>">${flag(c)}<b class="num">${n}</b></span>`).join('')}</div>` : ''}</div>
-      ${list.length ? `<div class="v-table">${rows}</div>` : '<div class="empty"><b>No active members found.</b></div>'}</section>`;
+      ${list.length ? `<div class="panel v-cmcols" style="${cols(list.length, 3)}">${rows}</div>` : '<div class="empty"><b>No active members found.</b></div>'}</section>`;
   }
+  // Top scores in two columns, read down each one.
   function scoreRow(s, i) {
     const [dl, dc] = diff(s.difficulty);
-    return `<a class="v-csrow" href="/score/${esc(s.id)}">
-      <span class="pos num ${i < 3 ? 'p' + (i + 1) : ''}">${fmt(i + 1)}</span>
-      <span class="who">${av(s.avatar)}<span class="two"><b>${esc(s.username)}</b><small><i class="dot" style="--c:${dc}" data-tip="<b>${dl}</b>"></i>${esc(s.title)}</small></span></span>
-      <span class="acc num">${accTxt(s.acc)}</span>${mods(s)}
-      <span class="rp num">${fmt(s.rp)} <small>RP</small></span>
-      <span class="at" data-tip="<b>${esc(fullDate(s.at))}</b>">${esc(ago(s.at))}</span></a>`;
+    return `<a class="v-cs" href="/score/${esc(s.id)}">
+      <span class="pos num ${i < 3 ? 'p' + (i + 1) : ''}">${fmt(i + 1)}</span>${av(s.avatar)}
+      <span class="v-nm"><b><i class="dot" style="--c:${dc}" data-tip="<b>${dl}</b>"></i><span data-link="/maps/${esc(s.mapId)}">${esc(s.title)}</span></b><small><span class="who" data-link="/player/${esc(s.userId)}">${esc(s.username)}</span><span data-tip="<b>${esc(fullDate(s.at))}</b>">${esc(ago(s.at))}</span></small></span>
+      <span class="rp num">${fmt(s.rp)}<small> RP</small><span class="acc">${accTxt(s.acc)}${mods(s)}</span></span></a>`;
   }
   function scoresSec() {
     const d = S.d, left = d.scoreTotal - S.scores.length;
     return `<section class="container v-sec" id="v-clsc"><div class="sec-head"><div><h2>Top scores</h2><p class="lede">${fmt(d.scoreTotal)} ${d.scoreTotal === 1 ? 'score' : 'scores'} in ${esc(MODES[S.mode][0])}.</p></div></div>
-      ${S.scores.length ? `<div class="v-table">${S.scores.map(scoreRow).join('')}</div>` : '<div class="empty"><b>This clan has no recorded top scores.</b></div>'}
+      ${S.scores.length ? `<div class="panel v-cscols" style="${cols(S.scores.length, 2)}">${S.scores.map(scoreRow).join('')}</div>` : '<div class="empty"><b>This clan has no recorded top scores.</b></div>'}
       ${left > 0 ? `<div class="v-moreb"><button class="btn" type="button" data-more-scores ${S.more ? 'disabled' : ''}>${S.more ? 'Loading scores…' : `Show ${fmt(Math.min(left, 10))} more`}</button></div>` : ''}</section>`;
   }
   function render() {
@@ -273,13 +275,73 @@ function clan(host, ctx) {
     morph.outer($('#v-clsc'), scoresSec());
   }
 
-  // After Rhythia's own dialog (invite, edit, leave) closes, read the clan again.
-  const dialog = watchDialog(`/clans/${id}`, () => load(true));
-  // Invite by name and Leave, in the shell's dialog.
-  const dlg = R.getElementById('cmp'), F = {kind: '', name: '', busy: false};
+  // Invite by name, Leave and Manage, in the shell's dialog. Manage: sure is the member a first Remove asked about,
+  // busy what is being sent, add the kind of clan being added ('friend' or 'rival'), res the clans found for it.
+  const dlg = R.getElementById('cmp'), F = {kind: '', name: '', busy: false, sure: 0, add: '', q: '', res: null};
+  // Rhythia allows four friend clans and four rivals.
+  const REL_MAX = 4;
+  let findTimer = 0, findAc = null;
+  function manageHtml() {
+    const d = S.d, off = F.busy ? 'disabled' : '';
+    // As on Rhythia, the leader and the player managing stay.
+    const people = d.members.filter(m => m.id !== d.owner && m.id !== S.me?.id);
+    const kick = m => `<button class="btn mini ${F.sure === m.id ? 'danger' : ''}" type="button" data-cl-kick="${esc(m.id)}" ${off}>${F.busy === `kick:${m.id}` ? 'Removing…' : F.sure === m.id ? 'Remove for good' : 'Remove'}</button>`;
+    const rel = (type, list) => `<div class="cl-rel"><div class="cl-relh"><b>${type === 'friend' ? 'Friend clans' : 'Rival clans'}</b><span class="cap num">${list.length} / ${REL_MAX}</span></div>
+      ${list.map(c => `<div class="cl-mrow">${clanChip(c.avatar_url)}<b>${esc(c.name)}</b>${c.acronym ? `<span class="tag">${esc(c.acronym)}</span>` : ''}<button class="btn mini" type="button" data-cl-unrel="${esc(c.id)}" ${off}>${F.busy === `unrel:${c.id}` ? 'Removing…' : 'Remove'}</button></div>`).join('') || '<p class="cap">None yet.</p>'}
+      ${F.add === type ? findHtml(type) : list.length < REL_MAX ? `<button class="btn mini cl-addb" type="button" data-cl-add="${type}" ${off}>Add a ${type} clan</button>` : ''}</div>`;
+    return `<div class="cmp-head"><h2 id="cmp-title">Manage ${esc(d.name)}</h2>${closeX}</div><div class="cmp-body cd-body cl-manage">
+      <h3 class="cl-h">Members<span class="cap num">${fmt(people.length)}</span></h3>
+      ${people.length ? people.map(m => `<div class="cl-mrow">${flag(m.flag)}${av(m.avatar)}<b>${esc(m.username)}</b>${kick(m)}</div>`).join('') : '<p class="cap">No other members to manage.</p>'}
+      ${F.sure ? '<p class="cap">They leave the clan and lose any admin rights in it.</p>' : ''}
+      <h3 class="cl-h">Friends and rivals</h3>${rel('friend', d.friends)}${rel('rival', d.rivals)}</div>`;
+  }
+  function findHtml(type) {
+    return `<div class="cl-find"><label class="field"><svg class="ico" aria-hidden="true"><use href="#i-search"/></svg><span class="sr">Find a ${type} clan</span><input id="cl-q" placeholder="Find a ${type} clan by name" value="${esc(F.q)}" autocomplete="off"></label>
+      <div id="cl-res" class="cl-res">${resHtml()}</div><button class="btn mini" type="button" data-cl-addcancel>Cancel</button></div>`;
+  }
+  // The clans found, leaving out ones that are already a friend or a rival.
+  function resHtml() {
+    if (F.res === null) return F.q.trim() ? '<p class="cap">Looking…</p>' : '';
+    const have = new Set([...S.d.friends, ...S.d.rivals].map(c => c.id)), list = F.res.filter(c => !have.has(c.id));
+    return list.length ? list.map(c => `<button type="button" class="cl-mrow cl-pick" data-cl-pick="${esc(c.id)}" ${F.busy ? 'disabled' : ''}>${clanChip(c.avatar_url)}<b>${esc(c.name)}</b>${c.acronym ? `<span class="tag">${esc(c.acronym)}</span>` : ''}<span class="cap">${F.busy === `pick:${c.id}` ? 'Adding…' : 'Add'}</span></button>`).join('') : '<p class="cap">No clans found.</p>';
+  }
+  // The clan read again behind the dialog, which then shows what changed.
+  async function managed(text) {
+    ui.toast(text);
+    await load(true);
+    if (F.kind === 'manage' && dlg.open) morph(dlg, clHtml());
+  }
+  async function manageAct(kind, targetId) {
+    if (F.busy) return;
+    const d = S.d, n = Number(targetId);
+    if (kind === 'kick' && F.sure !== n) { F.sure = n; morph(dlg, clHtml()); return; }
+    F.busy = `${kind}:${n}`; F.sure = 0; morph(dlg, clHtml());
+    try {
+      if (kind === 'kick') { const m = d.members.find(x => x.id === n); await Data().removeClanMember(d.id, n); F.busy = false; await managed(`${m?.username || 'The player'} was removed from the clan.`); }
+      else if (kind === 'unrel') { await Data().deleteClanRelationship(d.id, n); F.busy = false; await managed('Removed from the list.'); }
+      else { const c = (F.res || []).find(x => x.id === n), type = F.add; await Data().setClanRelationship(d.id, n, type); F.busy = false; F.add = ''; F.q = ''; F.res = null; await managed(`${c?.name || 'The clan'} was added as a ${type} clan.`); }
+    } catch (err) {
+      F.busy = false; if (dlg.open) morph(dlg, clHtml());
+      ui.toast(`Could not change the clan: ${failure(err)}`);
+    }
+  }
+  function findClans(q) {
+    clearTimeout(findTimer); findAc?.abort();
+    F.q = q; F.res = null;
+    const box = dlg.querySelector('#cl-res');
+    if (box) box.innerHTML = resHtml();
+    if (!q.trim()) return;
+    findTimer = setTimeout(async () => {
+      const mine = findAc = new AbortController();
+      try { F.res = await Data().searchClans(q, S.d.id, mine.signal); } catch (err) { if (mine.signal.aborted) return; F.res = []; ui.toast(`Could not search clans: ${failure(err)}`); }
+      if (mine.signal.aborted || F.q !== q || !dlg.open) return;
+      const res = dlg.querySelector('#cl-res'); if (res) res.innerHTML = resHtml();
+    }, 250);
+  }
   const closeX = '<button class="iconbtn" type="button" data-cl-close aria-label="Close"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button>';
   function clHtml() {
     const d = S.d;
+    if (F.kind === 'manage') return manageHtml();
     if (F.kind === 'leave') return `<div class="cmp-head"><h2 id="cmp-title">Leave ${esc(d.name)}?</h2>${closeX}</div><div class="cmp-body cd-body"><p>You will no longer be a member. To come back, a member who can invite has to invite you again.</p>
       <div class="cd-acts"><button class="btn" type="button" data-cl-close>Cancel</button><button class="btn danger" type="button" data-cl-ok ${F.busy ? 'disabled' : ''}>${F.busy ? 'Leaving…' : 'Leave clan'}</button></div></div>`;
     return `<div class="cmp-head"><h2 id="cmp-title">Invite to ${esc(d.name)}</h2>${closeX}</div><form class="cmp-body cd-body" id="cl-form">
@@ -288,7 +350,7 @@ function clan(host, ctx) {
       <div class="cd-acts"><button class="btn" type="button" data-cl-close>Cancel</button><button class="btn primary" type="submit" ${F.busy ? 'disabled' : ''}>${F.busy ? 'Sending…' : 'Send invite'}</button></div></form>`;
   }
   function openCl(kind) {
-    Object.assign(F, {kind, name: '', busy: false});
+    Object.assign(F, {kind, name: '', busy: false, sure: 0, add: '', q: '', res: null});
     dlg.setAttribute('aria-labelledby', 'cmp-title'); dlg.classList.add('cd-dlg');
     dlg.innerHTML = clHtml(); dlg.showModal(); dlg.querySelector('#cl-name')?.focus();
   }
@@ -298,21 +360,41 @@ function clan(host, ctx) {
     F.busy = true; morph(dlg, clHtml());
     try {
       if (F.kind === 'invite') { await Data().inviteToClan(S.d.id, F.name); dlg.close(); ui.toast(`Invite sent to ${F.name.trim()}.`); }
-      else { await Data().leaveClan(S.d.id); dlg.close(); ui.toast(`You left ${S.d.name}.`); load(true); }
+      else {
+        await Data().leaveClan(S.d.id); dlg.close(); ui.toast(`You left ${S.d.name}.`);
+        // The player read on opening still has the clan: read them again (leaveClan dropped the saved one), or, when
+        // that fails, drop the clan from the copy, so Leave and "You" go away.
+        const me = await Data().signedIn();
+        S.me = me === undefined ? {...S.me, clans: null, clan: null} : me;
+        load(true);
+      }
     } catch (err) {
       F.busy = false; if (dlg.open) morph(dlg, clHtml());
-      ui.toast(`Could not ${F.kind === 'invite' ? 'invite' : 'leave'}: ${String(err.message || '').replace(/^\w+: /, '')}`);
+      ui.toast(`Could not ${F.kind === 'invite' ? 'invite' : 'leave'}: ${failure(err)}`);
     }
   }
-  dlg.addEventListener('close', () => { if (F.kind) { F.kind = ''; dlg.classList.remove('cd-dlg'); } }, sig);
+  dlg.addEventListener('close', () => { clearTimeout(findTimer); findAc?.abort(); if (F.kind) { F.kind = ''; dlg.classList.remove('cd-dlg'); } }, sig);
   dlg.addEventListener('submit', e => { if (e.target.id === 'cl-form') { e.preventDefault(); clSave(); } }, sig);
-  dlg.addEventListener('input', e => { if (e.target.id === 'cl-name') F.name = e.target.value; }, sig);
+  dlg.addEventListener('input', e => { if (e.target.id === 'cl-name') F.name = e.target.value; if (e.target.id === 'cl-q') findClans(e.target.value); }, sig);
 
   R.addEventListener('click', e => {
     if (e.target.closest('[data-native-x]')) { ctx.showNative(); return; }
-    if (e.target.closest('[data-native-click]')) { dialog.start(); return; }
+    // After Rhythia's own dialog (invite, edit, leave) closes, read the clan again.
+    if (e.target.closest('[data-native-click]')) { ctx.afterNativeDialog(() => { if (!ac.signal.aborted && location.pathname === `/clans/${id}`) load(true); }); return; }
     if (e.target.closest('[data-cl-invite]')) { openCl('invite'); return; }
     if (e.target.closest('[data-cl-leave]')) { openCl('leave'); return; }
+    if (e.target.closest('[data-cl-manage]')) { openCl('manage'); return; }
+    const m = e.target.closest('[data-cl-kick],[data-cl-unrel],[data-cl-pick],[data-cl-add],[data-cl-addcancel]');
+    if (m && !m.disabled && F.kind === 'manage') {
+      const md = m.dataset;
+      if (md.clKick) return manageAct('kick', md.clKick);
+      if (md.clUnrel) return manageAct('unrel', md.clUnrel);
+      if (md.clPick) return manageAct('pick', md.clPick);
+      clearTimeout(findTimer); findAc?.abort();
+      Object.assign(F, {add: md.clAdd || '', q: '', res: null, sure: 0});
+      morph(dlg, clHtml()); dlg.querySelector('#cl-q')?.focus();
+      return;
+    }
     if (e.target.closest('[data-cl-close]')) { dlg.close(); return; }
     if (e.target.closest('[data-cl-ok]')) { clSave(); return; }
     const t = e.target.closest('[data-mode],[data-more-scores]');
@@ -326,12 +408,12 @@ function clan(host, ctx) {
   }, sig);
 
   load();
-  Data().signedIn().then(me => { if (ac.signal.aborted) return; S.me = me || null; if (S.d) render(); }).catch(() => { S.me = null; });
+  Data().signedIn().then(me => { if (ac.signal.aborted) return; S.me = me; if (S.d) render(); }).catch(() => {});
 
   return {
     state: () => ({}), idle: () => !S.more, relayout() {},
     page() { const m = parseMode(new URLSearchParams(location.search).get('mode')); if (m === S.mode) return; S.mode = m; S.ranks = null; load(); },
-    destroy() { ac.abort(); ui.hide(); dialog.stop(); if (dlg.open) dlg.close(); },
+    destroy() { clearTimeout(findTimer); findAc?.abort(); ac.abort(); ui.hide(); if (dlg.open) dlg.close(); dlg.classList.remove('cd-dlg'); },
   };
 }
 
@@ -343,21 +425,20 @@ const css = `
 .v-clcols,.v-clrow{display:grid;grid-template-columns:52px minmax(0,1fr) 100px 90px 100px 120px;align-items:center;gap:12px}
 .v-clcols{padding:10px 12px;font-size:12px;font-weight:600;color:var(--muted);border-bottom:1px solid var(--line)}
 .v-clcols span:nth-child(n+3),.v-clrow > span:nth-child(n+3){text-align:right;justify-content:flex-end}
-.v-clrow{padding:9px 12px;border-radius:10px;transition:background-color .15s}
+.v-clrow{padding:13px 12px;border-radius:4px;transition:background-color .15s}
 .v-clrow + .v-clrow{box-shadow:0 -1px 0 var(--line)}
 .v-clrow:hover{background:rgba(var(--ink),.045)}
-.v-clrow.me,.v-mrow2.me{background:var(--accent-soft)}
-.v-clrow .pos,.v-mrow2 .pos,.v-csrow .pos{font-weight:750;color:var(--muted);text-align:center}
-.v-clrow .pos.p1,.v-mrow2 .pos.p1,.v-csrow .pos.p1{color:#e2b43a}.v-clrow .pos.p2,.v-mrow2 .pos.p2,.v-csrow .pos.p2{color:#b6c0cd}.v-clrow .pos.p3,.v-mrow2 .pos.p3,.v-csrow .pos.p3{color:#d08a5c}
-.v-clrow .who,.v-mrow2 .who,.v-csrow .who{display:flex;align-items:center;gap:10px;min-width:0}
-.v-clrow .who b,.v-mrow2 .who b,.v-csrow .who b{font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.v-clrow .tag,.v-mrow2 .tag,.v-clrel .tag{flex:none;padding:1px 6px;border-radius:5px;font-size:11px;font-weight:700;color:var(--muted);box-shadow:inset 0 0 0 1px var(--line-2)}
+.v-clrow.me,.v-cm.me{background:var(--accent-soft)}
+.v-clrow .pos,.v-cm .pos,.v-cs .pos{font-weight:750;color:var(--muted);text-align:center}
+.v-clrow .pos.p1,.v-cm .pos.p1,.v-cs .pos.p1{color:#e2b43a}.v-clrow .pos.p2,.v-cm .pos.p2,.v-cs .pos.p2{color:#b6c0cd}.v-clrow .pos.p3,.v-cm .pos.p3,.v-cs .pos.p3{color:#d08a5c}
+.v-clrow .who{display:flex;align-items:center;gap:10px;min-width:0}
+.v-clrow .who b{font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.v-clrow .tag{flex:none;padding:1px 6px;border-radius:2px;font-size:11px;font-weight:700;color:var(--muted);box-shadow:inset 0 0 0 1px var(--line-2)}
 .tag.you{color:var(--accent-2);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 45%,transparent)}
-.tag.lead{color:#eab308;box-shadow:inset 0 0 0 1px rgba(234,179,8,.4)}
 .v-clrow .tr{display:inline-flex;align-items:center;gap:6px;font-weight:700;color:#facc15}
 [data-theme="white"] .v-clrow .tr{color:#a16207}
 .v-clrow .rp{font-weight:750}
-.v-clav{display:block;width:44px;height:22px;flex:none;border-radius:4px;background:var(--panel-3) center/cover}
+.v-clav{display:block;width:44px;height:22px;flex:none;border-radius:2px;background:var(--panel-3) center/cover}
 .v-acr{font-size:.55em;font-weight:650;color:var(--muted);letter-spacing:0}
 .v-act .v-modes{height:40px;align-items:stretch}
 .v-act .v-modes button{height:auto}
@@ -365,37 +446,70 @@ const css = `
 .v-trk{display:inline-flex!important;align-items:center;gap:8px;color:#facc15}
 .v-trk .v-trico{width:20px;height:20px}
 [data-theme="white"] .v-trk{color:#a16207}
-.v-clabout{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
-.v-clabout .v-card{gap:10px}
-.v-cldesc{line-height:1.65;color:var(--text-2);overflow-wrap:anywhere}
+/* Manage (a clan manager's dialog): members to remove, friend and rival clans. */
+.cl-manage{gap:6px}
+.cl-h{display:flex;align-items:baseline;gap:8px;margin:10px 0 2px;font-size:15px;font-weight:750}
+.cl-h:first-child{margin-top:0}
+.cl-mrow{display:flex;align-items:center;gap:10px;min-width:0;padding:6px 8px;border-radius:4px}
+.cl-mrow > b{flex:1;min-width:0;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cl-mrow .tag{flex:none;padding:1px 6px;border-radius:2px;font-size:11px;font-weight:700;color:var(--muted);box-shadow:inset 0 0 0 1px var(--line-2)}
+.cl-rel{display:flex;flex-direction:column;gap:2px;padding:10px 0;border-top:1px solid var(--line)}
+.cl-relh{display:flex;align-items:baseline;gap:8px;padding:0 8px}
+.cl-addb{align-self:flex-start;margin:4px 8px 0}
+.cl-find{display:flex;flex-direction:column;gap:6px;margin:4px 8px 0}
+.cl-find .field{height:38px}
+.cl-find input{flex:1;min-width:0;border:0;background:none;color:var(--text);font:inherit;outline:none}
+.cl-res{display:flex;flex-direction:column;max-height:240px;overflow:auto}
+.cl-pick{width:100%;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.cl-pick:hover,.cl-pick:focus-visible{background:var(--panel-2)}
+.cl-find > .btn{align-self:flex-start}
+@media (max-width:640px){.v-clcols,.v-clrow{grid-template-columns:32px minmax(0,1fr) 64px 80px;gap:8px}.v-clcols span:nth-child(4),.v-clcols span:nth-child(5),.v-clrow > span:nth-child(4),.v-clrow > span:nth-child(5),.v-clrow .tag{display:none}
+  .v-mbar .v-modes{width:100%}.v-mbar .v-modes button{flex:1}}
+/* The clan's description, friends and rivals: one ruled row (Lines), three panels (Floating). */
+.v-clabout{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr);gap:0 32px}
+.v-clabout > .panel{padding:16px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+[data-variant="float"] .v-clabout > .panel{padding:16px 20px;border:0}
+.v-cldesc{line-height:1.55;color:var(--text-2);overflow-wrap:anywhere}
 .v-cldesc a{color:var(--accent-2);font-weight:600}
 .v-cldesc a:hover{text-decoration:underline;text-underline-offset:3px}
-.v-cldesc > :last-child{margin-bottom:0}
-.v-clrel{display:flex;align-items:center;gap:10px;min-width:0;padding:8px 10px;border-radius:10px;background:var(--panel-2)}
-.v-clrel b{font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.v-clrel:hover b{color:var(--accent-2)}
-[data-variant="lines"] .v-clabout{gap:0}
-.v-clcty{display:flex;flex-wrap:wrap;gap:6px}
-.v-clcty span{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 9px;border-radius:8px;background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line);font-size:12.5px}
-.v-mrow2{display:grid;grid-template-columns:44px minmax(0,1fr) 130px minmax(120px,200px) 100px;align-items:center;gap:12px;padding:9px 12px;border-radius:10px;transition:background-color .15s}
-.v-mrow2 + .v-mrow2,.v-csrow + .v-csrow{box-shadow:0 -1px 0 var(--line)}
-.v-mrow2:hover,.v-csrow:hover{background:rgba(var(--ink),.045)}
-.v-mrow2 .rp,.v-csrow .rp{font-weight:750;text-align:right}
-.v-mrow2 small,.v-csrow small{font-size:11px;color:var(--muted);font-weight:600}
-.v-mrow2 .plays{text-align:right;color:var(--text-2)}
-.share{display:flex;align-items:center;gap:10px}
-.share i{display:block;height:6px;border-radius:3px;background:var(--accent);min-width:2px}
-.share em{font-style:normal;font-size:12.5px;font-weight:650;color:var(--text-2)}
-.v-csrow{display:grid;grid-template-columns:44px minmax(0,1fr) 84px 150px 90px 110px;align-items:center;gap:12px;padding:9px 12px;border-radius:10px;transition:background-color .15s}
-.v-csrow .two{display:flex;flex-direction:column;min-width:0}
-.v-csrow .two small{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:500;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.v-csrow .dot{width:4px;height:12px;flex:none;border-radius:1px;background:var(--c)}
-.v-csrow .acc{text-align:right;font-weight:650}
-.v-csrow .mods{justify-self:start}
-.v-csrow .at{font-size:12.5px;color:var(--muted);text-align:right}
-@media (max-width:1000px){.v-csrow{grid-template-columns:40px minmax(0,1fr) 76px 90px}.v-csrow .mods,.v-csrow .at{display:none}.v-mrow2{grid-template-columns:40px minmax(0,1fr) 110px 120px}.v-mrow2 .plays{display:none}}
-@media (max-width:640px){.v-clcols,.v-clrow{grid-template-columns:32px minmax(0,1fr) 64px 80px;gap:8px}.v-clcols span:nth-child(4),.v-clcols span:nth-child(5),.v-clrow > span:nth-child(4),.v-clrow > span:nth-child(5),.v-clrow .tag{display:none}
-  .v-mrow2{grid-template-columns:32px minmax(0,1fr) 92px;gap:8px}.v-mrow2 .share,.v-mrow2 .tag,.v-mrow2 .v-flag{display:none}.v-csrow{grid-template-columns:32px minmax(0,1fr) 70px;gap:8px}.v-csrow .acc{display:none}.v-mbar .v-modes{width:100%}.v-mbar .v-modes button{flex:1}}
+.v-cldesc > :first-child{margin-top:0}.v-cldesc > :last-child{margin-bottom:0}
+.v-clrel > small{display:block;margin-bottom:6px;font-size:12.5px;font-weight:600;color:var(--muted)}
+.v-clrel > div{display:flex;flex-wrap:wrap;gap:6px 16px}
+.v-clrel a{display:inline-flex;align-items:center;gap:8px;min-width:0;font-weight:650}
+.v-clrel a:hover{color:var(--accent-2)}
+.v-clrel .v-clav{width:32px;height:16px}
+.v-clrel > .cap{display:block;margin-top:6px;font-size:12.5px}
+.v-clcty{display:flex;flex-wrap:wrap;gap:4px 14px}
+.v-clcty span{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--text-2)}
+/* Members (three columns) and top scores (two), each column read downwards. */
+.v-cmcols,.v-cscols{display:grid;grid-auto-flow:column;column-gap:32px;border-top:1px solid var(--line)}
+.v-cmcols{grid-template-columns:repeat(3,minmax(0,1fr))}
+.v-cscols{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:40px}
+[data-variant="float"] :is(.v-cmcols,.v-cscols){padding:4px 20px;border-top:0}
+.v-cm,.v-cs{position:relative;display:grid;grid-template-columns:24px 32px minmax(0,1fr) auto;align-items:center;gap:10px;min-width:0;padding:10px 0 12px;border-bottom:1px solid var(--line)}
+.v-cs{padding:10px 0}
+.v-cm .v-av,.v-cs .v-av{width:32px;height:32px}
+.v-cm .pos,.v-cs .pos{font-size:12.5px;text-align:right}
+.v-cm .v-nm,.v-cs .v-nm{display:flex;flex-direction:column;min-width:0;line-height:1.3}
+.v-cm .v-nm b,.v-cs .v-nm b{display:flex;align-items:center;gap:6px;min-width:0;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.v-cs .v-nm b > span{overflow:hidden;text-overflow:ellipsis}
+.v-cm .v-nm em{flex:none;font-style:normal;font-size:12px;font-weight:600}
+.v-cm .v-nm em.lead{color:#d6a21e}.v-cm .v-nm em.you{color:var(--accent-2)}
+[data-theme="white"] .v-cm .v-nm em.lead{color:#a16207}
+.v-cm .v-nm small,.v-cs .v-nm small{display:flex;align-items:center;gap:6px;min-width:0;font-size:12px;color:var(--muted);white-space:nowrap}
+.v-cs .v-nm small .who{font-weight:600;color:var(--text-2)}
+.v-cm .v-flag{width:16px;height:11px;border-radius:1px}
+.v-cm .rp,.v-cs .rp{display:flex;flex-direction:column;align-items:flex-end;font-weight:750;line-height:1.3;text-align:right}
+.v-cm .rp small{font-size:12px;font-weight:600;color:var(--muted)}
+.v-cs .rp{display:block}
+.v-cs .rp > small{font-size:11px;font-weight:600;color:var(--muted)}
+.v-cs .acc{display:flex;align-items:center;justify-content:flex-end;gap:6px;font-size:12.5px;font-weight:500;color:var(--text-2)}
+.v-cs .acc .mods{transform:scale(.85);transform-origin:right center}
+.v-cs .dot{width:4px;height:12px;flex:none;border-radius:1px;background:var(--c)}
+.v-cm .bar{position:absolute;left:0;bottom:-1px;height:2px;background:var(--accent-fill,var(--accent));opacity:.85}
+.v-cm:hover .v-nm b,.v-cs:hover .v-nm b{color:var(--accent-2)}
+@media (max-width:1000px){.v-cmcols{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-flow:row;grid-template-rows:none!important}.v-cscols{grid-template-columns:1fr;grid-auto-flow:row;grid-template-rows:none!important}.v-clabout{grid-template-columns:1fr}}
+@media (max-width:640px){.v-cmcols{grid-template-columns:1fr}}
 `;
 
 K().page('clans', clans, css);

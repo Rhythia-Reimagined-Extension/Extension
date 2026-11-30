@@ -98,17 +98,31 @@ let last7 = DAYS.slice(-7).reduce((a, d) => a + d.plays, 0);
 
 // Popup switches shared with the Classic look (shared/settings/schema.js), read once per mount.
 const PREFS = RhythiaX.ExodusPrefs || {}, ON = k => PREFS.modules?.[k] !== false;
-const STAT_TABS = [['progress','Progress'],['rankings','Rankings'],['playstyle','Playstyle']].filter(([k]) => k === 'playstyle' ? ON('advancedStats') : ON('statHistory'));
+const STAT_TABS = [['progress','Progress'],['rankings','Rankings'],['playstyle','Playstyle'],['month','Month in review']].filter(([k]) => k === 'playstyle' ? ON('advancedStats') : ON('statHistory'));
 const S = {section:'profile', mode:'normal', stat: STAT_TABS[0]?.[0] || 'progress', range:30, metric:'skillPoints', rankMetric:'globalRank',
   act:'plays', gran:'day', selDate: lastActive?.date || H.at(-1).date, cur: (lastActive?.date || H.at(-1).date).slice(0, 7), allScores:false, mod:'', tier:null, viewer: ctx.owner ? 'owner' : 'visitor', pins: (D.pinned || []).map(s => String(s.id)), friend: U.friend_state || (ctx.signedIn === null ? 'none' : ''), busy: false, items: D.showcase?.items || [], itemsRev: D.showcase?.revision || 0, pinAt:0, editing:false, list:'top', q:'', grade:'', speed:'', page:1, view: PREFS.exodus?.scoresView === 'grid' ? 'grid' : 'list'};
 // Copy speaks to the owner as "you"; on anyone else's profile it names the player.
 const OWN = S.viewer === 'owner', WHO = OWN ? 'You' : esc(U.username), WHOSE = OWN ? 'Your' : `${WHO}’s`, whose = OWN ? 'your' : WHOSE;
-// A quiet refresh (fresh data replacing a saved snapshot) keeps where the viewer was.
-const VIEW_KEYS = ['section', 'mode', 'stat', 'range', 'metric', 'rankMetric', 'act', 'gran', 'list', 'view', 'rev', 'q', 'grade', 'mod', 'speed', 'page'];
+// A quiet refresh (fresh data replacing a saved snapshot) keeps where the viewer was (the tab and mode are in the address).
+const VIEW_KEYS = ['stat', 'range', 'metric', 'rankMetric', 'act', 'gran', 'list', 'view', 'rev', 'q', 'grade', 'mod', 'speed', 'sort', 'sortRev', 'kind', 'nearSet', 'page'];
 for (const k of VIEW_KEYS) if (ctx.state?.[k] !== undefined) S[k] = ctx.state[k];
 if (S.list === 'pinned' && !S.pins.length) S.list = 'top';
-// /player/:id/scores is the same view on its own section, so the URL decides it.
-if (ctx.page === 'scores') S.section = 'scores'; else if (S.section === 'scores') S.section = 'profile';
+// The tab and the mode live in the address as on Rhythia (?tab=inventory&mode=spin), so its own links (the menu's
+// Inventory, Spin leaderboards), Back and a reload open the same view. The Profile tab and Lock are the plain address;
+// /player/:id/scores is the same view on its own section.
+const TAB_KEYS = ['profile', 'maps', 'skins', 'inventory', 'achievements'];
+function urlView() {
+  const p = new URLSearchParams(location.search), tab = p.get('tab'), mode = p.get('mode');
+  return {tab: TAB_KEYS.includes(tab) ? tab : 'profile', mode: Object.hasOwn(MODES, mode || '') ? mode : 'normal'};
+}
+function writeView() {
+  const p = new URLSearchParams(location.search);
+  if (S.section === 'scores' || S.section === 'profile') p.delete('tab'); else p.set('tab', S.section);
+  if (S.mode === 'normal') p.delete('mode'); else p.set('mode', S.mode);
+  const q = p.toString(), url = location.pathname + (q ? `?${q}` : '') + location.hash;
+  if (url !== location.pathname + location.search + location.hash) history.replaceState(history.state, '', url);
+}
+{ const v = urlView(); S.section = ctx.page === 'scores' ? 'scores' : v.tab; S.mode = v.mode; }
 const rangeDays = () => S.range === 0 ? H.length - 1 : Math.min(S.range, H.length - 1);
 const win = () => H.slice(-rangeDays() - 1);
 
@@ -174,10 +188,10 @@ const counter = (v, d = 0, pre = '', suf = '') => `<span data-count="${v}" data-
 function pinnedScores() { const all = SCORES_ALL(); return S.pins.map(id => all.find(s => String(s.id) === String(id))).filter(Boolean); }
 // Rhythia renders about_me as Markdown, pictures from any address included. It is drawn by core/markdown.js
 // as a player's text: raw HTML stays text and single line breaks are kept.
-// Social links are trailing comments: <!--rhythia-social:URL--> and <!--rhythia-social-2:URL-->.
+// Social links are trailing comments (kit.aboutLinks).
 // Only web links are shown: about_me can be written straight through the API, so javascript: or data: may be in it.
 const webLink = u => { try { const x = new URL(String(u).trim()); return /^https?:$/.test(x.protocol) ? x.href : ''; } catch (_) { return ''; } };
-const socialLinks = raw => [...String(raw || '').matchAll(/<!--rhythia-social(?:-\d+)?:(.*?)-->/g)].map(m => { try { return decodeURIComponent(m[1]); } catch (_) { return m[1]; } }).map(webLink).filter(Boolean);
+const socialLinks = raw => RhythiaX.ExodusKit.aboutLinks(raw).map(webLink).filter(Boolean);
 const bioText = raw => String(raw || '').replace(/<!--[\s\S]*?-->/g, '').split('\n').map(l => l.replace(/\s+$/, '')).join('\n').replace(/\n{3,}/g, '\n\n').trim();
 const md = text => RhythiaX.ExodusMarkdown.md(String(text || '').replace(/&nbsp;/gi, ' '), {images: 'all'});
 
@@ -234,7 +248,6 @@ function momentum() {
   else if (gain < 0) r.notes.push(`Total RP is down: ${rpText}.`);
   else if (r.delta < 0) r.notes.push(`RP is growing, but rank is falling: ${rpText}. Players nearby are gaining faster.`);
   else r.notes.push(`RP is growing: ${rpText}.`);
-  // New top plays, map types and speed in these 14 days: the Playstyle pane adds them (pages/profile-playstyle.js progress).
   // Breaks and pace, from the daily history.
   const gap = BREAKS.at(-1);
   if (gap?.open) r.notes.unshift(`No plays for <b>${gap.days} days</b>, since ${dm(gap.from)}.`);
@@ -279,9 +292,9 @@ function setHistory(list) {
 
 // The Statistics section: its tabs and the pane of the open one (pages/profile-stats.js and profile-playstyle.js).
 function statistics(anim) {
-  const pane = S.mode !== 'normal' && S.stat === 'progress'
+  const pane = S.mode !== 'normal' && (S.stat === 'progress' || S.stat === 'month')
     ? `<div class="empty"><b>Daily history covers Lock only</b>See Rankings or Playstyle for ${MODES[S.mode].label}.</div>`
-    : {progress, rankings, playstyle}[S.stat](anim);
+    : S.stat === 'progress' ? progress(anim) + lately() : S.stat === 'month' ? month() : {rankings, playstyle}[S.stat](anim);
   return `<div class="sec-head">
       <div><h2>Statistics</h2></div>
       <div class="tabs seg" role="tablist" data-ink="stats">${STAT_TABS.map(([k, l]) =>
@@ -289,10 +302,27 @@ function statistics(anim) {
     </div><div class="pane ${anim === 'pane' ? 'swap' : ''}">${pane}</div>`;
 }
 
+// Rhythia's groups of achievements, by the start or end of each one's slug, in its order; the champions go by
+// difficulty, the rest by their number (3 Star before 10 Star). Anything else is Other Achievements.
+const ACH_GROUPS = [['Champions', s => s.endsWith('_champion')], ['Session Playtime', s => s.startsWith('session_')], ['Total Playtime', s => s.startsWith('total_')],
+  ['Star Clears', s => s.startsWith('star_')], ['Long Maps', s => s.startsWith('map_')]];
+const CHAMPIONS = ['easy_champion', 'medium_champion', 'hard_champion', 'logic_champion', 'tasukete_champion'];
+const slugOf = a => String(a.slug || '').toLowerCase();
+const champ = a => { const i = CHAMPIONS.indexOf(slugOf(a)); return i < 0 ? Infinity : i; };
+const achOrder = (a, b) => (champ(a) - champ(b)) || slugOf(a).localeCompare(slugOf(b), undefined, {numeric: true, sensitivity: 'base'});
 function achievements() {
   const got = new Set(U.achievements || []);
+  // The list is the same for everyone; empty means Rhythia did not send it (and nothing was saved), not that there is none.
+  if (!D.achievements.length) return `<div class="container section reveal" style="margin-top:48px"><div class="sec-head"><div class="left"><h2>Achievements</h2></div></div><div class="empty"><b>The achievements did not load</b>Rhythia did not answer.<div style="margin-top:14px"><button class="btn" type="button" data-ach-retry>Try again</button></div></div></div>`;
   return `<div class="container section reveal" style="margin-top:48px"><div class="sec-head"><div class="left"><h2>Achievements</h2></div><div class="right"><span class="cap num">${got.size} of ${D.achievements.length} unlocked</span></div></div>
-    <div class="ach-grid">${D.achievements.map(a => `<div class="ach ${got.has(a.slug) ? '' : 'locked'}"><img src="${esc(a.image_url)}" alt="" loading="lazy"><div><strong>${esc(a.name)}</strong><small>${esc(a.description)}</small></div></div>`).join('')}</div></div>`;
+    ${achGroups().map(([title, list]) => `<div class="ach-group"><h3>${esc(title)}<span class="cap num">${list.filter(a => got.has(a.slug)).length} / ${list.length}</span></h3>
+      <div class="ach-grid">${list.map(a => `<div class="ach ${got.has(a.slug) ? '' : 'locked'}"><img src="${esc(a.image_url)}" alt="" loading="lazy"><div><strong>${esc(a.name)}</strong><small>${esc(a.description)}</small></div></div>`).join('')}</div></div>`).join('')}</div>`;
+}
+function achGroups() {
+  const all = [...D.achievements].sort(achOrder), of = a => ACH_GROUPS.findIndex(([, m]) => m(slugOf(a)));
+  const groups = ACH_GROUPS.map(([title], i) => [title, all.filter(a => of(a) === i)]);
+  groups.push(['Other Achievements', all.filter(a => of(a) < 0)]);
+  return groups.filter(([, list]) => list.length);
 }
 
 /* ── Rendering: each part redraws on its own, so a click only moves what it changed ── */
@@ -328,21 +358,22 @@ function alignName() {
 }
 document.fonts?.ready?.then(() => { if (!ac.signal.aborted) alignName(); });
 addEventListener('resize', alignName, sig);
-// Another game mode: the rank box keeps its size (pages/profile-hero.js sizes it for every mode), the mark
-// slides to the mode and the numbers rise into place.
+// Another game mode: the rank box keeps its size (pages/profile-hero.js sizes it for every mode) and the numbers
+// rise into place.
 function switchMode(mode) {
-  const box = $('#hero .ranks'), was = Object.keys(MODES).indexOf(S.mode);
+  const box = $('#hero .ranks');
   S.mode = mode; S.page = 1; S.speed = ''; S.mod = ''; wantMeta(S.mode);
+  if (S.list === 'pinned' && mode !== 'normal') S.list = 'top';
+  writeView();
   renderHero();
   const now = $('#hero .ranks');
   if (REDUCED || !box || !now) return;
   const ease = 'cubic-bezier(.2,.7,.2,1)';
-  now.querySelector('.mk')?.animate([{transform: `translateY(${was * 26}px)`}, {transform: `translateY(${Object.keys(MODES).indexOf(mode) * 26}px)`}], {duration: 280, easing: ease});
   now.querySelectorAll(':scope > div:not(.ranks-modes)').forEach((el, i) => el.animate([{opacity: 0, transform: 'translateY(6px)'}, {opacity: 1, transform: 'none'}], {duration: 260, delay: i * 40, easing: ease, fill: 'backwards'}));
 }
 const renderAct = anim => { $('#activity').innerHTML = activity(anim); };
 // Map types start loading before the pane is drawn, so it opens on their progress, not on "could not be read".
-function renderStats(anim) { const el = $('#stats'); if (!el) return; if (S.stat === 'playstyle') loadStyles(); put(el, statistics(anim), anim); inks(el); }
+function renderStats(anim) { const el = $('#stats'); if (!el) return; if (S.stat !== 'rankings') loadStyles(); put(el, statistics(anim), anim); inks(el); }
 function renderScores(anim, keepFocus) {
   const el = $('#scores'); if (!el) return;
   if (keepFocus) { $('#score-body').innerHTML = scoreBody(false); return; }
@@ -352,10 +383,14 @@ function renderScores(anim, keepFocus) {
 function refilter() { renderScores(false); const b = $('#score-body'); if (b) b.innerHTML = scoreBody(true); }
 function refreshIntro() { const el = $('#intro'); if (!el) return; el.classList.add('in'); morph.outer(el, intro()); c.title?.mount(); foldBio(); }
 // A bio taller than the fold shows Show more; pictures in it can change that once they load.
+// The showcase (Top play and the items) then goes under the shorter of About and the title, so neither column
+// leaves an empty space beside the other.
 function foldBio() {
   const w = $('.bio-wrap'); if (!w) return;
   const bio = w.querySelector('.bio'), long = S.bioOpen || bio.scrollHeight > bio.clientHeight + 4;
   w.classList.toggle('long', long); w.querySelector('.bio-more').hidden = !long;
+  const intro = $('.intro.has-more'), about = intro?.querySelector(':scope > section:first-child'), title = $('#title-sec');
+  if (about && title) intro.classList.toggle('more-right', about.offsetHeight > title.offsetHeight);
 }
 const SCORES_ALL = () => [...Object.values(MODES).flatMap(m => [...m.top, ...m.recent, ...m.reign]), ...PIN_EXTRA.values()];
 function renderBody() {
@@ -363,8 +398,7 @@ function renderBody() {
   if (S.section === 'profile') html = intro() + `${STAT_TABS.length ? '<section class="container section reveal" id="stats" aria-label="Statistics"></section>' : ''}<section class="container section reveal" id="scores" aria-label="Scores"></section>`;
   else if (S.section === 'scores') html = `<section class="container section reveal" id="rp" aria-label="Top plays"></section><section class="container section reveal" id="near" aria-label="Near this rank"></section><section class="container section reveal" id="scores" aria-label="Scores"></section>`;
   else if (S.section === 'achievements') html = achievements();
-  else if (tabs.has(S.section)) html = tabs.html(S.section);
-  else html = `<div class="container reveal"><div class="empty" style="padding:96px 0"><b>${S.section[0].toUpperCase() + S.section.slice(1)}</b>This tab is not part of Exodus yet.<div style="margin-top:14px"><button class="btn" type="button" data-native>Open it in Rhythia’s view</button></div></div></div>`;
+  else html = tabs.html(S.section);
   put($('#body'), html + '<div style="height:96px"></div>', !soft);
   renderStats(); renderRp(); renderScores();
   if (tabs.has(S.section)) { inks(); tabs.open(S.section); }
@@ -375,8 +409,13 @@ function renderRp() { const el = $('#rp'); if (el) put(el, rpChart()); const n =
 function setSection(sec, push) {
   S.section = sec; S.page = 1; hideTip();
   renderHero(); renderBody();
-  const path = `/player/${U.id}${sec === 'scores' ? '/scores' : ''}`;
-  if (push && location.pathname.replace(/\/$/, '') !== path) ctx.go?.(path);
+  // The new address carries the tab too: the shell reads it back (page() → urlView), so without it a tab picked on
+  // /scores would turn back into Profile.
+  const path = `/player/${U.id}${sec === 'scores' ? '/scores' : ''}`, q = new URLSearchParams();
+  if (sec !== 'scores' && sec !== 'profile') q.set('tab', sec);
+  if (S.mode !== 'normal') q.set('mode', S.mode);
+  if (push && location.pathname.replace(/\/$/, '') !== path) ctx.go?.(path + (q.toString() ? `?${q}` : ''));
+  else writeView();
 }
 
 /* ── Actions on Rhythia (signed-in player) ── */
@@ -479,7 +518,7 @@ async function sendReport() {
     await ctx.actions.report(U.id, report.reason, report.note.trim());
     report.sent = true;
   } catch (err) {
-    toast(`Could not send the report: ${String(err.message || '').replace(/^reportProfile: /, '')}`);
+    toast(`Could not send the report: ${RhythiaX.ExodusKit.failure(err)}`);
   }
   report.busy = false;
   if (!ac.signal.aborted) redrawReport();
@@ -547,9 +586,9 @@ const c = {R, D, ctx, ac, U, ICONS, SITE, esc, fmt, REDUCED, TITLES, COUNTRY, $,
 const parts = RhythiaX.ExodusProfileParts;
 // The Title panel first: the hero's intro draws it (pages/profile-title.js).
 c.title = parts.title(c);
-const {hero, intro, refreshEdPins, SHOWCASE_MAX, saveShowcase, openFriends, picker, openPicker, runPicker} = parts.hero(c);
-const {progress, rankings, activity, detail, period} = parts.stats(c);
-const {playstyle, loadStyles, review, faq, KIND, BAR_KINDS, monthsOf} = parts.playstyle(c);
+const {hero, intro, formatBio, refreshEdPins, SHOWCASE_MAX, saveShowcase, openFriends, removeFromFriends, picker, openPicker, runPicker} = parts.hero(c);
+const {progress, rankings, activity, detail, period, setFolded} = parts.stats(c);
+const {playstyle, lately, month, loadStyles, review, faq, KIND, BAR_KINDS, monthsOf} = parts.playstyle(c);
 const {scores, scoreBody, rpChart, nearSection, suggest, pickSuggestion, sug, closeMenu, openMenu} = parts.scores(c);
 const tabs = parts.tabs(c);
 let MONTHS = monthsOf();
@@ -567,7 +606,7 @@ function toggleFaq(force) {
 R.addEventListener('click', e => {
   if (!e.target.closest('.menu,[data-menu]')) closeMenu();
   if ($('#faq') && !e.target.closest('#faq,[data-faq]')) toggleFaq(false);
-  const t = e.target.closest('[data-section],[data-mode],[data-stat],[data-rev],[data-range],[data-metric],[data-rank-metric],[data-act],[data-gran],[data-step],[data-sel],[data-all-scores],[data-suggest],[data-tier],[data-pin],[data-pin-step],[data-pin-drop],[data-faq],[data-edit-bio],[data-bio],[data-list],[data-view],[data-page],[data-menu],[data-compare],[data-friend],[data-unfriend],[data-report],[data-report-close],[data-copy-profile],[data-friends],[data-native],[data-item-add],[data-item-drop],[data-pick-close],[data-pick-kind],[data-pick-mine],[data-pick-item],[data-pick-page],[data-bio-more],[data-online]');
+  const t = e.target.closest('[data-section],[data-mode],[data-stat],[data-rev],[data-range],[data-metric],[data-rank-metric],[data-act],[data-gran],[data-step],[data-sel],[data-all-scores],[data-suggest],[data-tier],[data-pin],[data-pin-step],[data-pin-drop],[data-faq],[data-edit-bio],[data-bio],[data-list],[data-view],[data-page],[data-menu],[data-compare],[data-friend],[data-unfriend],[data-report],[data-report-close],[data-copy-profile],[data-friends],[data-item-add],[data-item-drop],[data-pick-close],[data-pick-kind],[data-pick-mine],[data-pick-item],[data-pick-page],[data-bio-more],[data-online],[data-clear-filters],[data-chart-fold],[data-ach-retry],[data-fmt],[data-fr-remove]');
   if (!t || t.disabled) return;
   const d = t.dataset;
   if (t.hasAttribute('data-compare')) { closeMenu(); return compare.open(); }
@@ -581,6 +620,8 @@ R.addEventListener('click', e => {
   if (d.section) { if (S.section === d.section) return; return setSection(d.section, true); }
   if (d.mode) { if (S.mode === d.mode) return; switchMode(d.mode); renderStats('pane'); renderRp(); return renderScores(true); }
   if (d.stat) { if (S.stat === d.stat) return; S.stat = d.stat; return renderStats('pane'); }
+  // The chart's switch (the popup's Chart set to Show or hide): it folds away in place, kept for the next profile.
+  if (t.hasAttribute('data-chart-fold')) { setFolded(!t.checked); t.closest('.chart-panel')?.classList.toggle('folded', !t.checked); return; }
   if (d.rev) {
     const i = MONTHS.indexOf(S.rev) + Number(d.rev); if (!MONTHS[i]) return;
     S.rev = MONTHS[i]; morph.outer($('#mrev'), review());
@@ -603,10 +644,10 @@ R.addEventListener('click', e => {
   if (t.hasAttribute('data-all-scores')) { S.allScores = !S.allScores; $('#day').innerHTML = detail(); return; }
   if (d.suggest !== undefined) return pickSuggestion(d.suggest);
   if (d.tier !== undefined) { hideTip(); c.title.select(Number(d.tier)); return; }
-  if (t.hasAttribute('data-native')) return ctx.showNative();
   if (t.hasAttribute('data-friend')) return addFriend();
   if (t.hasAttribute('data-unfriend')) return removeFriend();
   if (t.hasAttribute('data-friends')) return openFriends();
+  if (t.hasAttribute('data-fr-remove')) return removeFromFriends(t).then(done => { if (done && !ac.signal.aborted) renderHero(); });
   if (t.hasAttribute('data-item-add')) { picker.q = ''; picker.page = 1; return openPicker(); }
   if (d.itemDrop !== undefined) { const next = S.items.filter((_, i) => i !== Number(d.itemDrop)); return saveShowcase(next, () => toast('Removed from your showcase.')); }
   if (t.hasAttribute('data-pick-close')) return $('#pick').close();
@@ -620,7 +661,8 @@ R.addEventListener('click', e => {
   if (d.pin) { closeMenu(); return togglePin(String(d.pin)); }
   if (d.pinStep) { const n = pinnedScores().length; S.pinAt = (S.pinAt + Number(d.pinStep) + n) % n; return refreshIntro(); }
   if (t.hasAttribute('data-faq')) { toggleFaq(); return; }
-  if (t.hasAttribute('data-bio-more')) { S.bioOpen = !S.bioOpen; const w = $('.bio-wrap'); w.classList.toggle('open', S.bioOpen); t.textContent = S.bioOpen ? 'Show less' : 'Show more'; if (!S.bioOpen) w.scrollIntoView({block: 'nearest', behavior: REDUCED ? 'auto' : 'smooth'}); return; }
+  if (t.hasAttribute('data-bio-more')) { S.bioOpen = !S.bioOpen; const w = $('.bio-wrap'); w.classList.toggle('open', S.bioOpen); t.textContent = S.bioOpen ? 'Show less' : 'Show more'; foldBio(); if (!S.bioOpen) w.scrollIntoView({block: 'nearest', behavior: REDUCED ? 'auto' : 'smooth'}); return; }
+  if (t.hasAttribute('data-fmt')) { formatBio(t.dataset.fmt); return; }
   if (t.hasAttribute('data-edit-bio')) {
     if (!S.editing) {
       const raw = String(U.about_me || ''), text = bioText(raw);
@@ -638,6 +680,14 @@ R.addEventListener('click', e => {
   if (d.list) { if (S.list === d.list) return; S.list = d.list; S.page = 1; S.speed = ''; S.mod = ''; return renderScores(true); }
   if (d.view) { S.view = d.view; S.page = 1; return renderScores(true); }
   if (t.hasAttribute('data-clear-filters')) { S.grade = S.mod = S.speed = S.kind = S.nearSet = ''; S.page = 1; return refilter(); }
+  if (t.hasAttribute('data-ach-retry')) {
+    t.disabled = true;
+    return RhythiaX.ExodusData.allAchievements(ac.signal).then(list => {
+      if (ac.signal.aborted) return;
+      if (list?.length) { D.achievements = list; return renderBody(); }
+      t.disabled = false; toast('Rhythia did not answer. Try again in a moment.');
+    });
+  }
   if (d.page) { S.page = Number(d.page); $('#score-body').innerHTML = scoreBody(true); const el = $('#scores'); scrollTo({top: el.getBoundingClientRect().top + scrollY - 72, behavior: REDUCED ? 'auto' : 'smooth'}); }
 }, sig);
 R.addEventListener('submit', e => { if (e.target.id === 'rp-form') { e.preventDefault(); sendReport(); } }, sig);
@@ -651,9 +701,8 @@ R.addEventListener('input', e => {
 }, sig);
 R.addEventListener('change', e => {
   if (e.target.name === 'rp-reason') { report.reason = e.target.value; redrawReport(); }
-  // A filter or the order: the list part is drawn again, so the filter bar shows what is in use.
-  if (e.target.id === 'nearset') { S.nearSet = e.target.value; S.page = 1; refilter(); $('#nearset')?.focus(); }
-  if (['speed', 'mod', 'grade', 'kind', 'sort'].includes(e.target.id)) { const id = e.target.id; S[id] = e.target.value; S.page = 1; refilter(); $('#' + id)?.focus(); }
+  // The order: a new one starts its usual way round, the one in use chosen again turns round.
+  if (e.target.id === 'sort') { const v = e.target.value; if (v === (S.sort || '')) S.sortRev = !S.sortRev; else { S.sort = v; S.sortRev = false; } S.page = 1; refilter(); $('#sort')?.focus(); }
   if (e.target.id === 'pick-skin') { picker.skinType = e.target.value; picker.page = 1; runPicker(); }
 }, sig);
 document.addEventListener('keydown', e => {
@@ -699,13 +748,32 @@ function updateMeta(meta) {
 renderHero(!ctx.quiet); renderBody(); soft = false;
 if (!ctx.quiet) $('#hero .hero')?.classList.add('enter');
 wantMeta(S.mode);
+// Report profile visits (the popup's switch, off unless turned on): this player's history starts being kept
+// (shared/visit-report.js checks the choice and sends each player at most once an hour). A quiet refresh is the same visit.
+if (!ctx.quiet) RhythiaX.reportVpsPlayerVisit?.(U.id);
+// ?friends (the account menu's Friends, Rhythia's /friends): the owner's friends window opens, and the word leaves
+// the address so a reload does not open it again.
+function friendsFromUrl() {
+  const p = new URLSearchParams(location.search);
+  if (!p.has('friends')) return;
+  p.delete('friends');
+  history.replaceState(history.state, '', location.pathname + (p.toString() ? `?${p}` : '') + location.hash);
+  if (OWN && ON('friendsList')) openFriends();
+}
+friendsFromUrl();
 return {
   state: () => Object.fromEntries(VIEW_KEYS.map(k => [k, S[k]])),
   // Safe to swap in fresh data only while nothing is open or half-done.
   idle: () => !S.editing && !S.busy && !c.title?.busy() && !R.querySelector('dialog[open], .menu, #faq') && !R.activeElement?.matches?.('input, textarea, select'),
   relayout: () => inks(),
   // The address moved between the profile and its scores page: switch in place, no reload.
-  page(p) { const sec = p === 'scores' ? 'scores' : S.section === 'scores' ? 'profile' : S.section; if (sec !== S.section) setSection(sec, false); },
+  // The tab and mode come from the address too (urlView): a link or Back to ?tab=inventory opens that tab.
+  page(p) {
+    const v = urlView(), sec = p === 'scores' ? 'scores' : v.tab;
+    if (v.mode !== S.mode) { switchMode(v.mode); renderStats('pane'); renderRp(); renderScores(true); }
+    if (sec !== S.section) setSection(sec, false);
+    friendsFromUrl();
+  },
   updateMeta,
   // The community history came after the first paint (core/data.js load): the parts drawn from it are redrawn
   // in place, so an open dialog or a half-typed search stays as it is.

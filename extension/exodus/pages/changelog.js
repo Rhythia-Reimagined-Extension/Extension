@@ -15,6 +15,17 @@ const {SITE, Data, esc, REDUCED, dropBroken, plainText} = RhythiaX.ExodusKit;
 const STREAMS = {public: ['Public', '#60a5fa'], web: ['Web', '#a78bfa'], reimagined: ['Reimagined', '#f472b6']};
 const longDate = d => (/^\d{4}-\d{2}-\d{2}$/.test(d) ? new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', {day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC'}) : d || 'Unreleased');
 const reimaginedEntries = () => RhythiaX.Releases.entries().catch(() => []);
+// Section icons, plain strokes like the rest of Exodus' icons; Changed and Notes are the sprite's compare and info.
+const CAT_ICONS = {
+  featured: '<path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>',
+  added: '<path d="M12 5v14M5 12h14"/>',
+  changed: '<use href="#i-cmp"/>',
+  improved: '<path d="m4 17 6-6 4 4 6-7M15 8h5v5"/>',
+  fixed: '<path d="m5 12.5 4.5 4.5L19 7"/>',
+  removed: '<path d="M5 12h14"/>',
+  notes: '<use href="#i-info"/>',
+};
+const catIcon = cat => (CAT_ICONS[cat] ? `<span class="g-cat-i" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false">${CAT_ICONS[cat]}</svg></span>` : '');
 function changelog(host, ctx) {
   const R = host.shadowRoot, ac = new AbortController(), sig = {signal: ac.signal}, $ = s => R.querySelector(s);
   const ui = K().shell(R, sig);
@@ -68,6 +79,8 @@ function changelog(host, ctx) {
     const list = filtered(), cur = current(list);
     return list.length ? `<span class="w-gt">Versions</span>${list.map(e => `<a class="g-v ${e === cur ? 'on' : ''}" href="${entryUrl(e)}"${e === cur ? ' aria-current="page"' : ''}><b class="num">${esc(e.version)}<span class="g-dots">${dots(e)}</span></b><small>${e.title ? `${esc(e.title)} · ` : ''}${esc(shortDate(e.date))}${e.draft ? ' · Draft' : ''}</small></a>`).join('')}` : '';
   }
+  // Older and Newer under one entry: its neighbours in the same list (a Rhythia stream, or this extension's releases).
+  const step = (t, dir, label) => (t ? `<a href="${entryUrl(t)}" class="g-step ${dir}"><small>${dir === 'older' ? 'Older' : 'Newer'}</small><b class="num">${label}</b></a>` : '<span></span>');
   // Older and Newer step through every release, not only the ones the search leaves.
   function release(e) {
     const looks = REL().looksOf(e), look = looks.length ? S.look : 'all', shown = REL().forLook(REL().sections(e), look);
@@ -77,17 +90,17 @@ function changelog(host, ctx) {
     const text = (i, n) => (i.title ? `<b class="g-it">${inline(i.title, n)}</b><span class="g-ib">${inline(i.body, n)}</span>` : `<span class="g-ib">${inline(i.text, n)}</span>`);
     const item = (i, n) => `<li class="g-row"><div class="g-li">${text(i, n)}</div>${tag(i)}</li>`;
     // Featured: a card per item, before the other sections.
-    const feat = s => `<section class="g-sec g-feat" data-cat="featured"><h3 class="g-cat"><span class="g-cat-i" aria-hidden="true">${REL().ICONS.featured}</span>${esc(s.label)}</h3>
+    const feat = s => `<section class="g-sec g-feat" data-cat="featured"><h3 class="g-cat">${catIcon('featured')}${esc(s.label)}</h3>
       <div class="g-cards">${s.items.map(i => `<div class="g-card md">${i.title ? `<h4>${inline(i.title, n)}</h4><p>${inline(i.body, n++)}</p>` : `<p>${inline(i.text, n++)}</p>`}${tag(i)}</div>`).join('')}</div></section>`;
-    const sec = s => (s.cat === 'featured' ? feat(s) : `<section class="g-sec" data-cat="${esc(s.cat)}"><h3 class="g-cat"><span class="g-cat-i" aria-hidden="true">${REL().ICONS[s.cat] || ''}</span>${esc(s.label)}<small class="num">${s.items.length}</small></h3><ul class="md">${s.items.map(i => item(i, n++)).join('')}</ul></section>`);
+    const sec = s => (s.cat === 'featured' ? feat(s) : `<section class="g-sec" data-cat="${esc(s.cat)}"><h3 class="g-cat">${catIcon(s.cat)}${esc(s.label)}<small class="num">${s.items.length}</small></h3><ul class="md">${s.items.map(i => item(i, n++)).join('')}</ul></section>`);
     const sum = REL().summary(shown), all = entries(), at = all.findIndex(x => x.version === e.version), older = all[at + 1], newer = all[at - 1];
-    const step = (t, dir) => (t ? `<a href="${entryUrl(t)}" class="g-step ${dir}"><small>${dir === 'older' ? 'Older' : 'Newer'}</small><b class="num">${esc(t.version)}${t.title ? ` · ${esc(t.title)}` : ''}</b></a>` : '<span></span>');
+    const rel = t => t && `${esc(t.version)}${t.title ? ` · ${esc(t.title)}` : ''}`;
     let n = 0;
     return `<article class="g-entry g-rel${S.anim ? ' in' : ''}" id="g-${esc(e.key)}"><header class="g-rel-h"><div><h2><span class="num">${esc(e.version)}</span>${e.title ? ` <span class="g-rel-t">${esc(e.title)}</span>` : ''}${e.draft ? ' <span class="g-chip g-draft" style="--c:var(--muted)" data-tip="Shown only when the extension is loaded from a folder">Draft</span>' : ''}</h2><p>${esc(longDate(e.date))}${sum ? ` · ${sum}` : ''}</p></div>
         ${looks.length ? `<div class="pills g-looks" role="group" aria-label="Changes for">${[['exodus', 'Exodus'], ['legacy', 'Classic'], ['all', 'All']].map(([k, l]) => `<button type="button" data-look="${k}" aria-pressed="${look === k}">${l}</button>`).join('')}</div>` : ''}</header>
       ${shown.length ? shown.map(sec).join('')
         : `<div class="empty"><b>Nothing changed in ${esc(REL().LOOKS[look]?.label || look)} in this version.</b><div style="margin-top:14px"><button class="btn" type="button" data-look="all">Show all changes</button></div></div>`}
-      <footer class="g-rel-f">${step(older, 'older')}${step(newer, 'newer')}</footer></article>`;
+      <footer class="g-rel-f">${step(older, 'older', rel(older))}${step(newer, 'newer', rel(newer))}</footer></article>`;
   }
   function body() {
     const {type, date} = S.route, need = type === 'reimagined' ? ['reimagined'] : type ? [type] : ['public', 'web'];
@@ -98,10 +111,18 @@ function changelog(host, ctx) {
     }
     const all = filtered(), list = all.slice(0, S.shown);
     const single = date;
+    // An older entry is still being read (reach()).
+    if (single && !all.length && !S.q && (reaching || S.more[type] && S.reached !== date)) return '<div class="g-entry"><div class="skeleton" style="height:22px;width:30%"></div></div>';
     const more = all.length > S.shown || (!single && !S.q && need.some(t => S.more[t]));
     return `${single ? `<a class="c-back" href="/changelog?stream=${type}">All ${esc(STREAMS[type][0])} entries</a>` : ''}
-      ${list.length ? list.map(entryHtml).join('') : `<div class="empty" style="padding:72px 0"><b>${S.q ? 'Nothing matches this search.' : 'No entries.'}</b></div>`}
+      ${list.length ? list.map(entryHtml).join('') + (single ? around(list[0]) : '') : `<div class="empty" style="padding:72px 0"><b>${S.q ? 'Nothing matches this search.' : 'No entries.'}</b></div>`}
       ${more ? `<div class="v-moreb"><button class="btn" type="button" data-older ${S.busy ? 'disabled' : ''}>${S.busy ? 'Loading…' : 'Show older entries'}</button></div>` : ''}`;
+  }
+  // One Rhythia entry on its own address: the entries before and after it in its stream, as Rhythia's page links them.
+  function around(e) {
+    const L = S.lists[e.type] || [], at = L.findIndex(x => x.id === e.id), older = L[at + 1], newer = L[at - 1];
+    const day = t => t && esc(longDate(t.date));
+    return `<footer class="g-rel-f">${step(older, 'older', day(older))}${step(newer, 'newer', day(newer))}</footer>`;
   }
   function side() {
     if (S.route.type === 'reimagined') return S.lists.reimagined ? versions() : '';
@@ -141,11 +162,24 @@ function changelog(host, ctx) {
     const settled = () => { if (!ac.signal.aborted) refresh(); };
     const notes = S.lists.reimagined == null ? reimaginedEntries().then(list => { S.lists.reimagined = list; settled(); }) : null;
     await Promise.all([notes, ...['public', 'web'].map(t => (S.lists[t] == null ? fetchType(t).catch(err => { if (!ac.signal.aborted && need.includes(t)) ui.toast(`Failed to load changelog. ${err.message}`); S.lists[t] = []; }).then(settled) : null))]);
+    await reach().catch(() => {}); settled();
+  }
+  // An entry's own address (/changelog/web/2026-04-12) can be older than the first 50 of its stream: read on until it
+  // is in, or the stream ends. One read at a time (load, page and Show older can each ask), so no page of entries is
+  // added twice. Once it has ended (S.reached), found or not, failed or not, the entry no longer waits (body).
+  let reaching = null;
+  function reach() {
+    return reaching || (reaching = (async () => {
+      const {type, date} = S.route;
+      if (!date || !type || type === 'reimagined') return;
+      for (let i = 0; i < 20 && S.more[type] && !S.lists[type].some(e => e.date === date); i++) await fetchType(type, S.lists[type].length);
+    })().finally(() => { reaching = null; S.reached = S.route.date; }));
   }
   async function older() {
     if (S.busy) return;
     if (filtered().length > S.shown) { S.shown += 20; refresh(); return; }
     S.busy = true; refresh();
+    await reaching?.catch(() => {});
     const types = S.route.type ? [S.route.type] : ['public', 'web'];
     try { await Promise.all(types.filter(t => S.more[t]).map(t => fetchType(t, S.lists[t].length))); } catch (err) { if (!ac.signal.aborted) ui.toast(`Could not load older entries: ${err.message}`); }
     S.busy = false; S.shown += 20; refresh();
@@ -168,14 +202,14 @@ function changelog(host, ctx) {
 
   return {
     state: () => ({}), idle: () => !S.busy, relayout() {},
-    page() { const r = parse(); if (JSON.stringify(r) === JSON.stringify(S.route)) return; S.route = r; S.shown = 20; S.look = 'exodus'; S.anim = true; refresh(); S.anim = false; scrollTo({top: 0}); },
+    page() { const r = parse(); if (JSON.stringify(r) === JSON.stringify(S.route)) return; S.route = r; S.shown = 20; S.look = 'exodus'; S.anim = true; refresh(); S.anim = false; scrollTo({top: 0}); reach().catch(() => {}).then(() => { if (!ac.signal.aborted) refresh(); }); },
     destroy() { ac.abort(); ui.hide(); clearTimeout(typing); },
   };
 }
 
 const css = `
 .g-streams{display:flex;gap:8px;flex-wrap:wrap}
-.g-stream{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:110px;height:52px;padding:0 14px;border-radius:12px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line);border-top:3px solid color-mix(in srgb,var(--c) 55%,transparent);transition:background-color .15s}
+.g-stream{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:110px;height:52px;padding:0 14px;border-radius:5px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line);border-top:3px solid color-mix(in srgb,var(--c) 55%,transparent);transition:background-color .15s}
 .g-stream b{font-weight:700}
 .g-stream small{font-size:11.5px;color:var(--muted)}
 .g-stream:hover{background:var(--panel-2)}
@@ -184,16 +218,16 @@ const css = `
 .g-q input{flex:1;min-width:0;border:0;background:none;color:var(--text);font:inherit;outline:none}
 .g-layout{display:grid;grid-template-columns:200px minmax(0,1fr);gap:28px;margin-top:28px;align-items:start}
 .g-side a i{width:4px;height:14px;flex:none;border-radius:1px;background:var(--c)}
-.g-entry{padding:24px 26px;margin-bottom:16px;border-radius:18px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line);scroll-margin-top:90px}
+.g-entry{padding:24px 26px;margin-bottom:16px;border-radius:6px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line);scroll-margin-top:90px}
 .g-entry header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding-bottom:14px;margin-bottom:16px;border-bottom:1px solid var(--line)}
 .g-entry header h2{margin:0;font-size:20px;font-weight:750}
 .g-entry header a:hover h2{color:var(--accent-2)}
-.g-chip{display:inline-flex;align-items:center;gap:7px;height:26px;padding:0 10px;border-radius:4px;font-size:12px;font-weight:600;color:var(--text);background:rgba(var(--glass),.55);box-shadow:inset 0 0 0 1px var(--rule-2)}
+.g-chip{display:inline-flex;align-items:center;gap:7px;height:26px;padding:0 10px;border-radius:2px;font-size:12px;font-weight:600;color:var(--text);background:rgba(var(--glass),.55);box-shadow:inset 0 0 0 1px var(--rule-2)}
 .g-chip{padding-left:0;overflow:hidden}
 .g-chip::before{content:"";flex:none;align-self:stretch;width:6px;background:var(--c)}
 .g-reader{grid-template-columns:220px minmax(0,1fr)}
 .g-vers{position:sticky;top:84px;display:flex;flex-direction:column;gap:2px;max-height:calc(100vh - 100px);overflow:auto}
-.g-v{display:block;padding:8px 10px;border-radius:9px;color:var(--text-2)}
+.g-v{display:block;padding:8px 10px;border-radius:4px;color:var(--text-2)}
 .g-v:hover{background:var(--panel-2);color:var(--text)}
 .g-v.on{background:var(--panel-3);color:var(--text)}
 .g-v b{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700}
@@ -228,15 +262,15 @@ const css = `
 .g-ib{display:block;margin-top:3px;font-size:14px;line-height:1.6;color:var(--text-2)}
 .g-li > .g-ib:only-child{margin-top:0;font-size:14.5px;color:var(--text)}
 .g-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin-top:10px}
-.g-card{position:relative;padding:18px 20px;border-radius:14px;background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line);border-top:3px solid var(--cc)}
+.g-card{position:relative;padding:18px 20px;border-radius:5px;background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line);border-top:3px solid var(--cc)}
 .g-card h4{margin:0;font-size:17px;font-weight:750;line-height:1.35;color:var(--text)}
 .g-card p{margin:6px 0 0;font-size:14px;line-height:1.6}
 .g-card .g-tag{margin:12px 0 0}
-.g-tag{display:inline-block;flex:none;margin-top:1px;padding:0 7px;border-radius:6px;font-size:11.5px;font-weight:650;line-height:20px;white-space:nowrap;color:var(--muted);background:var(--panel-3);box-shadow:inset 0 0 0 1px var(--line)}
+.g-tag{display:inline-block;flex:none;margin-top:1px;padding:0 7px;border-radius:3px;font-size:11.5px;font-weight:650;line-height:20px;white-space:nowrap;color:var(--muted);background:var(--panel-3);box-shadow:inset 0 0 0 1px var(--line)}
 .g-tag[data-look="exodus"]{color:var(--accent-2)}
 @media (prefers-reduced-motion:reduce){.g-rel.in{animation:none}}
 .g-rel-f{display:flex;justify-content:space-between;gap:12px;margin-top:24px;padding-top:16px;border-top:1px solid var(--line)}
-.g-step{display:flex;flex-direction:column;min-width:0;padding:6px 10px;border-radius:9px}
+.g-step{display:flex;flex-direction:column;min-width:0;padding:6px 10px;border-radius:4px}
 .g-step:hover{background:var(--panel-2)}
 .g-step.newer{align-items:flex-end;text-align:right}
 .g-step small{font-size:12px;color:var(--muted)}

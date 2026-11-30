@@ -7,7 +7,7 @@
 //   opens, then every 20-40 s, each number on its own timer. The number is wrapped only while it plays and
 //   given back as plain text after, so the pages' own redraws never meet the wrapper.
 // - The logo: every 10 s a 1 in 4 chance that Rhythia's logo turns into Reimagined's for 4 s, at most once a minute
-//   (Normal; How often in the popup changes all three).
+//   (Normal; How often in the popup changes all three); at Christmas it says Merry Christmas, from 27 December Happy New Year.
 // - Supporter hearts beat: the one on a profile's avatar steadily, the ones on the leaderboard each at its own
 //   random 1-10 s, so a page of supporters does not beat in step. Not an Easter egg: always on.
 // Nothing moves with reduced motion, in a hidden tab, or while Exodus does not show the page.
@@ -92,7 +92,14 @@ RhythiaX.ExodusFlair = (function () {
     if (!eggsOn() || !showing() || Date.now() - lastLogo < P.rest || Math.random() >= P.chance) return;
     const brand = root?.querySelector('.site .brand');
     if (!brand || !RhythiaX.APP_ICON) return;
-    if (!brand.querySelector('.fx-alt')) brand.insertAdjacentHTML('beforeend', `<span class="fx-alt" aria-hidden="true"><img src="${RhythiaX.APP_ICON}" alt=""><b>Reimagined</b></span>`);
+    if (!brand.querySelector('.fx-alt')) brand.insertAdjacentHTML('beforeend', `<span class="fx-alt" aria-hidden="true"><img src="${RhythiaX.APP_ICON}" alt=""><b></b></span>`);
+    // While a seasonal event runs (core/season.js) the logo gives its wish: two short lines, letter by letter.
+    const alt = brand.querySelector('.fx-alt'), live = RhythiaX.ExodusSeason?.live;
+    alt.classList.toggle('xm', Boolean(live));
+    let k = 0;
+    alt.querySelector('b').innerHTML = live
+      ? (live.wish === 'newyear' ? ['Happy', 'New Year'] : ['Merry', 'Christmas']).map(w => `<span>${[...w].map(c => `<i style="--k:${k++}">${c}</i>`).join('')}</span>`).join('') + '<em></em>'
+      : 'Reimagined';
     lastLogo = Date.now();
     brand.classList.add('fx-swap');
     setTimeout(() => brand.classList.remove('fx-swap'), P.shown);
@@ -113,8 +120,9 @@ RhythiaX.ExodusFlair = (function () {
     });
   }
 
-  function onRoute() {
-    if (location.pathname === path) return;
+  // A new page (the shell's route sync calls it) starts the numbers' first timers over, as in Classic.
+  function page() {
+    if (!root || location.pathname === path) return;
     path = location.pathname;
     NUMBERS.forEach(n => schedule(n, 'first'));
   }
@@ -122,9 +130,7 @@ RhythiaX.ExodusFlair = (function () {
   function start(shadowRoot) {
     if (root || REDUCED) return;
     root = shadowRoot;
-    onRoute();
-    // The address is checked each second: a new page starts the numbers' first timers over, as in Classic.
-    setInterval(onRoute, 1000);
+    page();
     logoTimer = setInterval(logoTick, LOGO_EVERY);
     heartTimer = setInterval(heartTick, 250);
   }
@@ -150,7 +156,18 @@ RhythiaX.ExodusFlair = (function () {
 .fx-alt b{font-size:16px;font-weight:800;letter-spacing:-.01em;color:var(--text)}
 .fx-swap > img,.fx-swap > .re{opacity:0;transform:translateY(-8px);filter:blur(4px)}
 .fx-swap .fx-alt{opacity:1;transform:translate(-50%,0);filter:none}
+.fx-alt.xm{left:0;transform:translate(0,8px)}
+.fx-swap .fx-alt.xm{transform:none}
+.fx-alt.xm b{position:relative;display:flex;flex-direction:column;font-size:12.5px;line-height:1.08;font-weight:800;letter-spacing:.01em}
+.fx-alt.xm i{display:inline-block;font-style:normal;color:transparent;-webkit-background-clip:text;background-clip:text;
+  background-image:linear-gradient(90deg,#ff6b7a,#ffd27a 33%,#86e3a9 66%,#ff6b7a);background-size:240px 100%;background-position:calc(var(--k) * -11px) 0}
+.fx-swap .fx-alt.xm i{animation:fxLetter .55s cubic-bezier(.3,1.5,.5,1) both,fxShimmer 2.8s linear infinite;animation-delay:calc(var(--k) * 45ms),0s}
+.fx-alt.xm em{position:absolute;right:-9px;top:-3px;width:9px;height:9px;background:#ffe9a8;clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);opacity:0}
+.fx-swap .fx-alt.xm em{animation:fxTwinkle 1.4s ease-in-out .7s infinite}
+@keyframes fxLetter{from{opacity:0;transform:translateY(7px) scale(.7)}}
+@keyframes fxShimmer{from{background-position:calc(var(--k) * -11px) 0}to{background-position:calc(var(--k) * -11px - 240px) 0}}
+@keyframes fxTwinkle{0%,100%{opacity:0;transform:scale(.5) rotate(0)}50%{opacity:1;transform:scale(1) rotate(45deg)}}
 `;
 
-  return { start, css };
+  return { start, page, css };
 })();

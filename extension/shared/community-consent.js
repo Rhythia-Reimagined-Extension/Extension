@@ -44,8 +44,10 @@ var RhythiaX = RhythiaX || {};
 
   function mount() {
     if (!pending || card || !chrome.runtime?.id) return;
+    // The first card in the corner when there are several (shared/notices.js wait).
     card = RhythiaX.Notices.show({
       id: ID,
+      wait: 0,
       label: 'Online history',
       title: 'Turn on online history?',
       body: [
@@ -124,6 +126,7 @@ var RhythiaX = RhythiaX || {};
     const again = (state.later || 0) > 0;
     nudge = RhythiaX.Notices.show({
       id: NUDGE_ID,
+      wait: 0,
       label: 'Online history',
       title: 'See more of each player',
       body: ['History now comes from this browser only. With online history, profiles show the daily rank and RP history of the top 5,000 players, Near your rank, and 7 and 30 day changes on the leaderboard.', "It only sends the public IDs of the players and maps you open, your Reimagined Search filters and a random number for this copy of Reimagined to Reimagined's history service (rhythia.shuriel.com)."],

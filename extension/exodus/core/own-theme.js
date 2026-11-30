@@ -12,23 +12,45 @@ RhythiaX.ExodusOwnTheme = (function () {
   'use strict';
 
   const { rgbs, mix, imageOk, isVideo, mediaUrl, freeUrl, blobHolder } = RhythiaX.Colour;
+
+  // ─── A theme's font ───
+  // Each is added to the page once, from the extension's own files through the background (background.js
+  // rhythiax-font), as two faces that split the characters as the files do. Until it arrives, text shows in the
+  // fallback after it.
+  const LATIN = 'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD';
+  const LATIN_EXT = 'U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF';
+  const fontFamily = id => `"Reimagined ${RhythiaX.ExodusThemes.FONTS[id]}"`;
+  const fontStack = id => fontFamily(id) + (id === 'jetbrains-mono' ? ',ui-monospace,"Cascadia Mono",monospace' : ',"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif');
+  const fonts = new Map();
+  function loadFont(id) {
+    if (!Object.hasOwn(RhythiaX.ExodusThemes.FONTS, id)) return Promise.resolve(false);
+    if (!fonts.has(id)) {
+      const bytes = b => Uint8Array.from(atob(b), c => c.charCodeAt(0));
+      fonts.set(id, chrome.runtime.sendMessage({ type: 'rhythiax-font', id }).then(f => {
+        if (!f) throw new Error('no font');
+        for (const [data, unicodeRange] of [[f.latin, LATIN], [f.ext, LATIN_EXT]]) document.fonts.add(new FontFace(fontFamily(id).slice(1, -1), bytes(data), { weight: '100 900', unicodeRange }));
+        return true;
+      }).catch(() => { fonts.delete(id); return false; }));
+    }
+    return fonts.get(id);
+  }
   // The climb, drop and miss colours of the built-in looks (core/assets.js), lifted on a light or busy picture.
   const TONES = { dark: { good: '#4ade80', bad: '#f87171', miss: '#fb7185' }, white: { good: '#15803d', bad: '#dc2626', miss: '#e11d48' } };
 
   // What draws a background of its own behind its text, on every page: text in it keeps no halo (css(), D.bare).
   // Chips that are only a light tint of their colour (.v-chip, .v-tag) are not in it: their text is on the picture.
   // FLOAT_BG have one only in Floating: Lines draws them as outlines, so their text lies on the picture too.
-  const FLOAT_BG = ['.panel', '.strip', '.kpi', '.tile', '.faq-item', '.faq-btn', '.sig', '.social', '.pages button[aria-current="page"]', '.ed-pins li',
-    '.h-com', '.b-me', '.b-hl', '.v-card', '.v-facts > div', '.v-com', '.v-vote', '.c-card', '.g-entry'];
+  const FLOAT_BG = ['.panel', '.strip', '.ranks', '.kpi', '.tile', '.faq-item', '.faq-btn', '.sig', '.social', '.pages button[aria-current="page"]', '.ed-pins li',
+    '.h-com', '.b-me', '.b-hls-row', '.v-com', '.hero .id-card', '.section:not(.h-sec) > .sec-head', '.hero-bar', '.sc-box', '.h-footer .container', '.v-vote', '.c-card', '.g-entry'];
   const OWN_BG = ['.site', '.tip', '.toast', '.menu', '.mn-pop', 'dialog', '.btn', '.iconbtn', '.pills', '.tabs.seg', '.field', 'input', 'textarea', 'select',
-    '.ranks', '.rtag', '.showcase', '.plate', '.faq', '.bcard', '.suggest', '.mods', '.grade', '.tile .art .pos', '.ach', '.duelist', '.dpill', '.clash', '.spill',
-    '.item', '.online-offer', '.acct-note', '.try-card', '.try-tag', '.k-card', '.b-cp-pop', '.v-chip.plain', '.v-mini', '.v-dock',
+    '.rtag', '.showcase', '.plate', '.faq', '.bcard', '.suggest', '.mods', '.grade', '.tile .art .pos', '.ach', '.duelist', '.clash', '.spill',
+    '.item', '.online-offer', '.acct-note', '.try-card', '.try-tag', '.k-card', '.b-cp-pop', '.v-chip.plain', '.v-dock', '.fl-pop', '.fchip',
     '.v-zr', '.v-trophy', '.v-mine', '.v-form', '.v-notice', '.v-tnote', '.v-owner', '.v-skin', '.v-skbig',
     '.c-chips span', '.c-warn', '.w-res', '.w-entry.on', '.g-stream', '.g-chip', '.g-card', '.g-tag', '.g-v.on', '.s-hero',
     '.s-quote', '.s-cta', '.s-status', '.s-band', '.s-card', '.md code', '.md pre', '.md-box', '.ac-sec', '.ct', '.find-res',
     '.bio code', '.item-x', '.iv-item', '.iv-prev', '.spdc', '.h-stage', '.h-me', '.h-who', '.h-lb-row.me', '.h-rel code', '.h-map', '.h-diff', '.h-star',
-    '.b-row.me', '.b-row.sup', '.b-cp-btn', '.b-fl.code', '.v-row.me', '.v-skmeta span', '.v-clrow.me', '.v-mrow2.me', '.v-clrel',
-    '.v-clcty span', '.w-navd', '.s-tw', '.md th', '.ac-size', '.ac-plate', '.ac-pick', '.ac-confirm', '.ac-chip'];
+    '.b-row.me', '.b-row.sup', '.b-cp-btn', '.b-fl.code', '.v-row.me', '.v-skmeta span', '.v-clrow.me', '.v-cm.me',
+    '.w-navd', '.s-tw', '.md th', '.ac-size', '.ac-plate', '.ac-pick', '.ac-confirm', '.ac-chip'];
 
   // The CSS this theme adds to Exodus' shadow root. Own themes write every token, built-in ones nothing.
   // R: what ExodusThemes.resolve() returned for the theme.
@@ -41,7 +63,7 @@ RhythiaX.ExodusOwnTheme = (function () {
     const pa = 1 - v('panelClear') / 100, panel = pa < 1 ? `rgba(${rgbs(v('panel'))},${+pa.toFixed(2)})` : v('panel');
     t.push(`--page:${v('page')}`, `--page-rgb:${rgbs(v('page'))}`,
       `--panel:${panel}`, `--panel-2:color-mix(in srgb,${panel},${v('text')} 4%)`, `--panel-3:color-mix(in srgb,${panel},${v('text')} 8%)`,
-      `--field:${v('field')}`, `--text:${v('text')}`, `--tip-text:${v('text')}`, `--text-2:${v('text2')}`, `--muted:${v('muted')}`,
+      `--field:${v('field')}`, `--text:${v('text')}`, `--text-2:${v('text2')}`, `--muted:${v('muted')}`,
       `--accent:${v('accent')}`, `--accent-2:color-mix(in srgb,${v('accent')},${D.base === 'white' ? '#000' : '#fff'} 28%)`,
       `--accent-soft:color-mix(in srgb,${v('accent')} 14%,transparent)`, `--on-accent:${onAccent()}`,
       `--glass:${rgbs(v('glass'))}`, `--ink:${lc}`,
@@ -53,29 +75,29 @@ RhythiaX.ExodusOwnTheme = (function () {
     // (core/dock.js), which lies outside it. The page's body is see-through instead (backdrop, exodus/boot.css).
     const img = imageCss();
     if (backdrop(R)) {
-      r.push(`.exo.exo{background:transparent}.exo::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:${pageBg()}}`);
+      r.push(`.exo.exo{background:transparent}.exo::before{content:"";position:fixed;inset:0;z-index:-3;pointer-events:none;background:${pageBg()}}`);
       const b = v('bgBlur'), solid = 100 - v('bgFadeLen');
       const mask = { none: '', bottom: `linear-gradient(to bottom,#000 ${solid}%,transparent)`, top: `linear-gradient(to top,#000 ${solid}%,transparent)`,
         left: `linear-gradient(to left,#000 ${solid}%,transparent)`, right: `linear-gradient(to right,#000 ${solid}%,transparent)`,
         edges: `radial-gradient(ellipse at center,#000 ${Math.max(solid - 10, 0)}%,transparent 72%)` }[v('bgFade')];
       const look = `${v('bgDim') ? `opacity:${+(1 - v('bgDim') / 100).toFixed(2)};` : ''}${b ? `filter:blur(${b}px);` : ''}${mask ? `-webkit-mask-image:${mask};mask-image:${mask};` : ''}`;
-      if (img) r.push(`.exo::after{content:"";${layer(b)};z-index:-1;pointer-events:none;background:${img};${look}}`);
+      if (img) r.push(`.exo::after{content:"";${layer(b)};z-index:-2;pointer-events:none;background:${img};${look}}`);
       if (video) {
         const f = frame();
-        r.push(`.exo > video.ownbg{${layer(b)};object-fit:${({ cover: 'cover', contain: 'contain', stretch: 'fill' })[f.fit]};object-position:${f.x}% ${f.y}%;z-index:-1;pointer-events:none;${look}}`);
+        r.push(`.exo > video.ownbg{${layer(b)};object-fit:${({ cover: 'cover', contain: 'contain', stretch: 'fill' })[f.fit]};object-position:${f.x}% ${f.y}%;z-index:-2;pointer-events:none;${look}}`);
       }
     }
     // Frosting behind panels. Lines draws no panel body, so a frost the size of the panel ends flush with its text
     // and looks cut off: there it is a layer of its own that reaches EDGE px past the panel and fades out.
     const frost = v('panelBlur'), pic = Boolean(img || video), lines = T.style === 'lines';
-    const PANELS = ':is(.panel,.kpi,.tile,.faq-item,.ach,.duelist,.clash)';
+    const PANELS = ':is(.panel,.ranks,.kpi,.tile,.faq-item,.ach,.duelist,.clash)';
     if (frost && lines && pic) {
       const EDGE = 16, fade = `linear-gradient(to right,transparent,#000 ${EDGE}px,#000 calc(100% - ${EDGE}px),transparent),linear-gradient(transparent,#000 ${EDGE}px,#000 calc(100% - ${EDGE}px),transparent)`;
       r.push(`.exo ${PANELS}{position:relative;isolation:isolate}`,
         `.exo ${PANELS}::before{content:"";position:absolute;inset:-${EDGE}px;z-index:-1;pointer-events:none;-webkit-backdrop-filter:blur(${frost}px);backdrop-filter:blur(${frost}px);`
           + `-webkit-mask-image:${fade};-webkit-mask-composite:source-in;mask-image:${fade};mask-composite:intersect}`,
         `.exo .site .search{-webkit-backdrop-filter:blur(${frost}px);backdrop-filter:blur(${frost}px)}`);
-    } else if (frost) r.push(`.exo :is(.panel,.kpi,.tile,.faq-item,.ach,.duelist,.clash,.site .search){-webkit-backdrop-filter:blur(${frost}px);backdrop-filter:blur(${frost}px)}`);
+    } else if (frost) r.push(`.exo :is(.panel,.ranks,.kpi,.tile,.faq-item,.ach,.duelist,.clash,.site .search){-webkit-backdrop-filter:blur(${frost}px);backdrop-filter:blur(${frost}px)}`);
     if (pic) {
       // A frost is drawn only once nothing around it is see-through, so parts that faded in showed theirs late
       // (after .reveal's .7s). Over a picture they only rise into place, and the frost is there with them.
@@ -125,13 +147,15 @@ RhythiaX.ExodusOwnTheme = (function () {
       if (v('bannerMode') === 'mine') r.push(noBanner('.exo:not([data-own])'));
       r.push(`.hero .banner{filter:blur(${v('bannerBlur')}px) opacity(${v('bannerO') / 100})}`);
     }
-    r.push(`.ranks,.rtag{background:rgba(var(--glass),${v('glassA') / 100});-webkit-backdrop-filter:blur(${v('glassBlur')}px) saturate(1.2);backdrop-filter:blur(${v('glassBlur')}px) saturate(1.2)}`);
+    r.push(`.rtag{background:rgba(var(--glass),${v('glassA') / 100});-webkit-backdrop-filter:blur(${v('glassBlur')}px) saturate(1.2);backdrop-filter:blur(${v('glassBlur')}px) saturate(1.2)}`);
     r.push(`.exo .btn:not(.primary){background:rgba(${rgbs(v('btnBg'))},${v('btnA') / 100});color:${v('btnText')};box-shadow:inset 0 0 0 1px rgba(${rgbs(v('btnLine'))},${v('btnLineA') / 100})}`);
     r.push(`.exo .btn{border-radius:${v('btnR')}px}`);
     if (v('btnSize') === 's') r.push('.exo .btn{height:32px;padding:0 12px;font-size:13px}.exo .btn.mini{height:28px;padding:0 10px}');
     if (v('btnSize') === 'l') r.push('.exo .btn{height:44px;padding:0 20px;font-size:15px}.exo .btn.mini{height:38px;padding:0 15px;font-size:14px}');
     if (accentStops().length > 1) {
       const g = accentBg();
+      // --accent-fill: the gradient for bars and lines drawn in the accent (a fill carries no text).
+      t.push(`--accent-fill:${g}`);
       r.push(`.exo .btn.primary{background:${g}}.exo .btn.primary:hover{background:${g};filter:brightness(1.08)}`,
         // Only the underline of plain tabs: a chosen segment carries text, which would not read on the gradient.
         `.exo .tabs:not(.seg) .ink{background:${g}}`, `.exo .rp b{background:${g};-webkit-background-clip:text;background-clip:text;color:transparent}`);
@@ -167,6 +191,9 @@ RhythiaX.ExodusOwnTheme = (function () {
       const shown = previewing || (ownTheme && { theme: ownTheme, image: ownImageFor === ownTheme.id ? ownImage : null });
       const own = shown ? Themes.resolve(shown.theme, shown.image) : null;
       const theme = own ? own.base : look.theme, style = own ? shown.theme.style : look.style;
+      // The popup's Font in any theme, unless an own theme picks one of its own.
+      const font = own && own.val('font') !== 'default' ? own.val('font') : look.font;
+      if (font !== 'default') loadFont(font);
       html.dataset.rhythiaxExodusTheme = theme;
       if (own) html.style.setProperty('--rhythiax-exodus-page', own.val('page')); else html.style.removeProperty('--rhythiax-exodus-page');
       html.classList.toggle('rhythiax-exodus-backdrop', Boolean(own && backdrop(own)));
@@ -175,6 +202,7 @@ RhythiaX.ExodusOwnTheme = (function () {
       const relayout = exo.dataset.theme !== theme || exo.dataset.variant !== style;
       exo.dataset.theme = theme;
       exo.dataset.variant = style;
+      if (font !== 'default') exo.style.setProperty('--font', fontStack(font)); else exo.style.removeProperty('--font');
       exo.dataset.search = RhythiaX.ExodusPrefs?.exodus?.search === false ? 'off' : 'on';
       root.getElementById('variant').media = style === 'lines' ? 'all' : 'not all';
       root.getElementById('owntheme').textContent = own ? css(own) : '';
@@ -323,5 +351,5 @@ RhythiaX.ExodusOwnTheme = (function () {
     return { applyLook, markOwn, readOwnTheme, openEditor, pictureChanged };
   }
 
-  return { css, pictureCss, create };
+  return { css, pictureCss, create, loadFont, fontFamily };
 })();

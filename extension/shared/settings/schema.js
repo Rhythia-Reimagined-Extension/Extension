@@ -5,14 +5,20 @@
 // The popup builds itself from SETTINGS; Exodus and Classic read the same keys.
 //
 // Keys and where they live in chrome.storage.local:
-//   theme, popupSize, look, exodus.style,
+//   theme, popupSize, popupLayout, look, exodus.style,
 //   mapKindsOffline                        own keys, see ROOT
 //   modules.<name>                         rhythiaxModules[name]
 //   options.<module>.<name>                rhythiaxModuleOptions[module][name]
 //   data.<name>                            rhythiaxDataSettings[name], written by the background
 //   exodus.<name>                          rhythiaxExodusOptions[name]
+//   christmas.<name>                       rhythiaxChristmas[name] (seasonal/season.js has the same defaults)
+//   seasonPreview                          rhythiaxSeasonPreview ('christmas' while on)
+//   companion.<name>                       rhythiaxCompanion[name] (read on the page by companions/host.js)
 //
 // A setting with looks ['classic', 'exodus'] works in both; with one look it is shown only there.
+// `when: [key, value]`: shown only while that setting has that value. `dev`: shown only in a development install (and
+// while it is on). `hidden`: saved and read, but drawn by another setting's control (christmas.mix by Decorations).
+// type 'range' has min and max; type 'pets' and 'looks' draw companion tiles (`pet` names the companion).
 // Adding a setting: one entry here, then read it where it is used.
 
 var RhythiaX = RhythiaX || {};
@@ -24,8 +30,12 @@ RhythiaX.SettingsSchema = (function () {
   const CLASSIC = ['classic'];
   const EXODUS = ['exodus'];
 
-  const ROOT = { theme: 'rhythiaxTheme', popupSize: 'rhythiaxPopupSize', look: 'rhythiaxExodus', 'exodus.style': 'rhythiaxExodusStyle', mapKindsOffline: 'rhythiaxMapKindsOffline' };
+  const ROOT = { theme: 'rhythiaxTheme', popupSize: 'rhythiaxPopupSize', popupLayout: 'rhythiaxPopupLayout', look: 'rhythiaxExodus', 'exodus.style': 'rhythiaxExodusStyle', mapKindsOffline: 'rhythiaxMapKindsOffline',
+    seasonPreview: 'rhythiaxSeasonPreview' };
   const EXODUS_KEY = 'rhythiaxExodusOptions';
+  const CHRISTMAS_KEY = 'rhythiaxChristmas';
+  const ON = ['christmas.on', true];
+  const COMPANION_KEY = 'rhythiaxCompanion';
 
   const PAGES = [['home', 'Home'], ['profiles', 'Profiles'], ['leaderboards', 'Leaderboards'], ['maps', 'Maps and scores'], ['skins', 'Skins'],
     ['clans', 'Clans'], ['collections', 'Collections'], ['wiki', 'Wiki'], ['changelog', 'Changelog'], ['support', 'Support']];
@@ -39,6 +49,10 @@ RhythiaX.SettingsSchema = (function () {
       children: [
         { key: 'options.statHistory.layout', type: 'tiles', looks: CLASSIC, default: 'variant_b', title: 'Statistics',
           options: [['variant_a', 'A', 'Tables', 'tables'], ['variant_b', 'B', 'Chart', 'chart']] },
+        // Exodus' charts of the profile's Statistics (pages/profile-stats.js chartPanel): Show or hide puts a switch on
+        // them that folds the chart away, and the choice is kept in that browser.
+        { key: 'exodus.chart', type: 'pills', looks: EXODUS, default: 'toggle', title: 'Chart',
+          options: [['toggle', 'Show or hide'], ['shown', 'Always'], ['hidden', 'Hidden']] },
         { key: 'data.inlineRankingReference', type: 'pills', looks: CLASSIC, default: 'previousDayClose', title: 'Changes since',
           options: [['previousDayClose', 'Yesterday'], ['firstSnapshotToday', 'Today’s start']] },
       ] },
@@ -104,12 +118,50 @@ RhythiaX.SettingsSchema = (function () {
     { key: 'exodus.atlasScores', tab: 'features', group: 'Extras', type: 'pills', looks: EXODUS, default: 'both', inCard: 'atlasBridge',
       title: 'Scores from your game', desc: 'Your best pass of each map, from Atlas. Shown on your profile and map pages; it stays in this browser.',
       options: [['online', 'Off'], ['both', 'With Rhythia'], ['game', 'Game only']] },
+    // Runs the Christmas event outside its dates (seasonal/season.js), to see it before December.
+    { key: 'seasonPreview', tab: 'features', group: 'Extras', type: 'switch', looks: BOTH, default: false, dev: true,
+      title: 'Preview Christmas', desc: 'Development copy only: the Christmas event and its tab now, outside its dates.' },
+
+    // Christmas (seasonal/): the tab shows only while the event runs (seasonal/season.js); each look reads the settings
+    // on the page through seasonal/christmas/christmas.js.
+    { key: 'christmas.on', tab: 'christmas', group: 'Christmas', type: 'switch', looks: BOTH, default: true,
+      title: 'Christmas effects', desc: 'Until 6 January.' },
+    { key: 'christmas.snow', tab: 'christmas', group: 'On the page', type: 'pills', looks: BOTH, default: 'normal', when: ON,
+      title: 'Snow', options: [['off', 'Off'], ['light', 'Light'], ['normal', 'Normal'], ['heavy', 'Heavy']] },
+    { key: 'christmas.settle', tab: 'christmas', group: 'On the page', type: 'switch', looks: EXODUS, default: true, when: ON,
+      title: 'Snow on panels', desc: 'Lies on the panels (Floating) or on the lines (Lines).' },
+    // The scenery beside the page (seasonal/christmas/scene.js); Mixed shows another one on each page.
+    { key: 'christmas.scene', tab: 'christmas', group: 'On the page', type: 'scene', looks: BOTH, default: 'mix', when: ON,
+      title: 'Scenery', desc: 'On both sides of the page, where there is room.',
+      options: [['mix', 'Mixed'], ['forest', 'Forest'], ['tree', 'Christmas tree'], ['presents', 'Presents'], ['canes', 'Candy canes'], ['stars', 'Falling stars'], ['off', 'Off']] },
+    { key: 'christmas.lights', tab: 'christmas', group: 'On the page', type: 'pills', looks: BOTH, default: 'twinkle', when: ON,
+      title: 'Lights', desc: 'Under the top bar and in the scenery.', options: [['off', 'Off'], ['steady', 'Steady'], ['twinkle', 'Twinkling']] },
+    // What avatars wear (seasonal/christmas/decor.js): Mixed shares them out by christmas.mix, one kind for everyone, or Off.
+    { key: 'christmas.decor', tab: 'christmas', group: 'Players', type: 'decor', looks: BOTH, default: 'mix', when: ON,
+      title: 'Decorations', options: [['mix', 'Mixed'], ['hat', 'Santa hat'], ['elf', 'Elf hat'], ['antlers', 'Antlers'], ['wreath', 'Wreath'],
+        ['lights', 'Lights'], ['snow', 'Snow'], ['star', 'Star'], ['cane', 'Candy cane'], ['off', 'Off']] },
+    // How often each decoration comes up in the mix; drawn and changed by the Decorations control.
+    { key: 'christmas.mix', tab: 'christmas', type: 'mix', looks: BOTH, hidden: true,
+      default: { hat: 'normal', elf: 'normal', antlers: 'normal', wreath: 'normal', lights: 'normal', snow: 'normal', star: 'normal', cane: 'normal' } },
+    { key: 'christmas.supporters', tab: 'christmas', group: 'Players', type: 'switch', looks: BOTH, default: true, when: ON,
+      title: 'Supporter banners', desc: 'Christmas banners and icons for Rhythia’s supporters.' },
+    { key: 'christmas.title', tab: 'christmas', group: 'Players', type: 'switch', looks: EXODUS, default: true, when: ON,
+      title: 'Festive title', desc: 'The way to Grandmaster in candy-cane stripes.' },
+    { key: 'christmas.click', tab: 'christmas', group: 'Extras', type: 'pills', looks: BOTH, default: 'snow', when: ON,
+      title: 'When you click', options: [['off', 'Off'], ['snow', 'Snowflakes'], ['sparkle', 'Sparkles']] },
 
     // Appearance
     { key: 'theme', tab: 'look', group: 'Colours', type: 'themes', looks: BOTH, default: 'reimagined',
       title: 'Theme', options: [['reimagined', 'Reimagined'], ['dark', 'Dark'], ['white', 'White']] },
     { key: 'exodus.style', tab: 'look', group: 'Colours', type: 'tiles', looks: EXODUS, default: 'lines',
       title: 'Exodus style', options: [['lines', 'Lines', 'Flat, calm', 'lines'], ['float', 'Floating', 'Raised panels', 'float']] },
+    // Exodus' text in any theme; an own theme with a font of its own uses that one (exodus/core/own-theme.js applyLook).
+    // The fonts come with the extension (exodus/fonts/<id>-latin.woff2 and -latin-ext.woff2, each with its SIL Open
+    // Font License), never from the web; this is their one list (shared/exodus-themes.js FONTS reads it).
+    { key: 'exodus.font', tab: 'look', group: 'Text', type: 'fonts', looks: EXODUS, default: 'default',
+      title: 'Font', desc: 'An own theme with a font of its own keeps it.',
+      options: [['default', 'Default'], ['inter', 'Inter'], ['ibm-plex-sans', 'IBM Plex Sans'], ['space-grotesk', 'Space Grotesk'],
+        ['atkinson-hyperlegible-next', 'Atkinson Hyperlegible'], ['jetbrains-mono', 'JetBrains Mono']] },
     { key: 'exodus.scoresView', tab: 'look', group: 'Layout', type: 'tiles', looks: EXODUS, default: 'list',
       title: 'Scores layout', desc: 'How a profile shows its scores first.', options: [['list', 'List', '', 'exoList'], ['grid', 'Grid', '', 'exoGrid']] },
     { key: 'exodus.homeVideo', tab: 'look', group: 'Motion', type: 'switch', looks: EXODUS, default: true,
@@ -118,6 +170,25 @@ RhythiaX.SettingsSchema = (function () {
       title: 'Date format', options: [['yyyy-mm-dd', 'YYYY-MM-DD'], ['dd-mm-yyyy', 'DD-MM-YYYY'], ['mm-dd-yyyy', 'MM-DD-YYYY']] },
     { key: 'popupSize', tab: 'look', group: 'Formats', type: 'pills', looks: BOTH, default: 'default',
       title: 'Popup size', options: [['default', 'Compact'], ['large', 'Spacious']] },
+    // Sections: the popup's parts as sections, one open at a time, with fewer settings (popup.js SECTIONS). Tabs: the
+    // four tabs the popup had before, with every setting.
+    { key: 'popupLayout', tab: 'look', group: 'Formats', type: 'pills', looks: BOTH, default: 'sections',
+      title: 'Popup layout', options: [['sections', 'Sections'], ['tabs', 'Tabs']] },
+
+    // Companion (companions/): an event's companion, so it is in the event's tab and shows only while the event runs
+    // (exodus/core/shell.js, legacy/content/features/companion/service.js).
+    { key: 'modules.companion', tab: 'christmas', group: 'Companion', when: ON, type: 'switch', looks: BOTH, default: true,
+      title: 'Companion on profiles', desc: 'Stands beside the profile picture. Click it to play, drag it anywhere.' },
+    { key: 'companion.pet', tab: 'christmas', group: 'Companion', type: 'pets', looks: BOTH, default: 'lacuna', title: 'Who',
+      when: ['modules.companion', true],
+      options: [['lacuna', 'Lacuna', 'Plays carols'], ['cat', 'Cat', 'In a Santa hat'], ['cube', 'Rhythia Cube', 'Wrapped as a present']] },
+    { key: 'companion.lacunaLook', tab: 'christmas', group: 'Companion', type: 'looks', looks: BOTH, default: 'xmas', title: 'Outfit', pet: 'lacuna',
+      when: ['companion.pet', 'lacuna'], options: [['xmas', 'Christmas', 'Deck the Halls'], ['santa', 'Santa', 'We Wish You…'], ['reindeer', 'Reindeer', 'Jingle Bells']] },
+    { key: 'companion.catPose', tab: 'christmas', group: 'Companion', type: 'pills', looks: BOTH, default: 'sit', title: 'Pose',
+      when: ['companion.pet', 'cat'], options: [['sit', 'Sitting'], ['loaf', 'Loafing'], ['sway', 'Swaying']] },
+    { key: 'companion.sound', tab: 'christmas', group: 'Companion', type: 'switch', looks: BOTH, default: true, when: ['modules.companion', true],
+      title: 'Sounds', desc: 'Carols, the bell, purrs.',
+      children: [{ key: 'companion.volume', type: 'range', looks: BOTH, default: 60, title: 'Volume', min: 0, max: 100 }] },
 
     // Privacy and data
     { key: 'data.syncMode', tab: 'data', group: 'Community history', type: 'source', looks: BOTH, default: 'hybrid',
@@ -130,7 +201,7 @@ RhythiaX.SettingsSchema = (function () {
     // Read by shared/map-kinds-basic.js in both looks; online history's types always come first.
     { key: 'mapKindsOffline', tab: 'data', group: 'Community history', type: 'switch', looks: BOTH, default: false,
       title: 'Map types without online history', desc: 'Works out map types in this browser from Rhythia’s map files. Approximate and without Techs; online history is more exact.' },
-    { key: 'data.telemetryEnabled', tab: 'data', group: 'Community history', type: 'switch', looks: CLASSIC, default: false,
+    { key: 'data.telemetryEnabled', tab: 'data', group: 'Community history', type: 'switch', looks: BOTH, default: false,
       title: 'Report profile visits', desc: 'Sends only the public ID of each profile you open, so its history starts being kept. Like any website, the service sees your IP address.' },
     // What is saved in this browser, by kind, each with its size and a way to clear it (popup/popup.js storageCard).
     { key: 'storage', tab: 'data', group: 'On this device', type: 'storage', looks: BOTH, title: 'Storage' },
@@ -149,13 +220,23 @@ RhythiaX.SettingsSchema = (function () {
   // Read one value from a chrome.storage.local result, with the old names and shapes earlier versions left behind,
   // so the popup shows what each look uses.
   function read(store, key) {
-    const def = find(key)?.default;
+    const s = find(key), def = s?.default;
     const [head, a, b] = key.split('.');
     if (key === 'theme') return ['reimagined', 'dark', 'white'].includes(store.rhythiaxTheme) ? store.rhythiaxTheme : 'reimagined';
     if (key === 'popupSize') return store.rhythiaxPopupSize === 'large' ? 'large' : 'default';
+    if (key === 'popupLayout') return store.rhythiaxPopupLayout === 'tabs' ? 'tabs' : 'sections';
     if (key === 'look') return store.rhythiaxExodus === true ? 'exodus' : 'classic';
     if (key === 'exodus.style') return store.rhythiaxExodusStyle === 'float' ? 'float' : 'lines';
     if (key === 'mapKindsOffline') return store.rhythiaxMapKindsOffline === true;
+    if (key === 'seasonPreview') return store.rhythiaxSeasonPreview === 'christmas';
+    if (key === 'christmas.mix') {
+      const v = store[CHRISTMAS_KEY]?.mix || {};
+      return Object.fromEntries(Object.entries(def).map(([k, d]) => [k, ['normal', 'rare', 'off'].includes(v[k]) ? v[k] : d]));
+    }
+    if (head === 'christmas') {
+      const v = store[CHRISTMAS_KEY]?.[a];
+      return s?.options ? (s.options.some(o => o[0] === v) ? v : def) : typeof v === 'boolean' ? v : def;
+    }
     if (head === 'modules') {
       const m = store.rhythiaxModules || {};
       if (a === 'statHistory') return m.statHistory !== false || m.rankingHistory !== false;
@@ -182,6 +263,12 @@ RhythiaX.SettingsSchema = (function () {
       return o[b] ?? def;
     }
     if (head === 'data') return store.rhythiaxDataSettings?.[a] ?? def;
+    if (head === 'companion') {
+      const v = store[COMPANION_KEY]?.[a];
+      if (s?.type === 'range') return Number.isFinite(v) ? Math.min(s.max, Math.max(s.min, v)) : def;
+      if (s?.type === 'switch') return typeof v === 'boolean' ? v : def;
+      return s?.options?.some(([k]) => k === v) ? v : def;
+    }
     if (head === 'exodus') {
       const v = store[EXODUS_KEY]?.[a];
       if (a === 'pages') return Array.isArray(v) ? v.filter(p => PAGES.some(([k]) => k === p)) : [...def];
@@ -193,5 +280,12 @@ RhythiaX.SettingsSchema = (function () {
   // Exodus options with defaults filled in.
   const exodusOptions = store => Object.fromEntries(Object.keys(EXODUS_DEFAULTS).map(k => [k, read(store, `exodus.${k}`)]));
 
-  return { ROOT, EXODUS_KEY, SETTINGS, EXODUS_DEFAULTS, walk, find, read, exodusOptions };
+  // The companion settings with defaults filled in (the popup saves them as one object).
+  const companionOptions = store => {
+    const out = {};
+    walk(SETTINGS, s => { if (s.key.startsWith('companion.')) out[s.key.slice(10)] = read(store, s.key); });
+    return out;
+  };
+
+  return { ROOT, EXODUS_KEY, CHRISTMAS_KEY, COMPANION_KEY, SETTINGS, EXODUS_DEFAULTS, walk, find, read, exodusOptions, companionOptions };
 })();

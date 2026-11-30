@@ -662,3 +662,274 @@
   grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
   margin: 12px 0 22px;
 }
+
+/* =============================================
+   The window in Rhythia's plain look (1.7.0): Rhythia's cards in the theme's surfaces, sentence-case muted labels,
+   normal weights, the better value in the accent and gaps as green or red text only (no pills, glow or filled
+   boxes), and the shared maps as one table with lines between rows. Over the rules above.
+   ============================================= */
+body .rhythiax-compare-modal .rhythiax-compare-dialog {
+  border-radius: 8px !important;
+  background: var(--rhythiax-surface) !important;
+  border: 1px solid var(--rhythiax-border-strong) !important;
+  box-shadow: 0 24px 60px rgba(0,0,0,.45) !important;
+}
+
+body .rhythiax-compare-modal .rhythiax-compare-dialog * {
+  letter-spacing: 0 !important;
+}
+
+body .rhythiax-compare-dialog .rhythiax-modal-headline h2 {
+  font-size: 20px !important;
+  font-weight: 650 !important;
+}
+
+body .rhythiax-compare-dialog .rhythiax-modal-headline p {
+  color: var(--rhythiax-text-muted) !important;
+  font-size: 13px !important;
+}
+
+body .rhythiax-compare-dialog .rhythiax-modal-close-btn {
+  border-radius: 8px !important;
+  box-shadow: none !important;
+}
+
+body .rhythiax-compare-dialog .rhythiax-duel-card {
+  border-radius: 8px !important;
+  background: var(--rhythiax-inner-surface) !important;
+  border: 1px solid var(--rhythiax-border) !important;
+  box-shadow: none !important;
+  outline: 0 !important;
+}
+
+body .rhythiax-compare-dialog .rhythiax-duel-card.is-reference {
+  border-color: var(--rhythiax-border-strong) !important;
+  box-shadow: inset 0 -2px 0 var(--rhythiax-accent) !important;
+}
+
+body .rhythiax-compare-dialog .rhythiax-duel-card.is-selectable:hover {
+  border-color: var(--rhythiax-border-strong) !important;
+}
+
+body .rhythiax-compare-dialog .rhythiax-card-avatar,
+body .rhythiax-compare-dialog .rhythiax-card-avatar img {
+  border-radius: 6px !important;
+  box-shadow: none !important;
+}
+
+body .rhythiax-compare-dialog .rhythiax-card-name {
+  font-size: 17px !important;
+  font-weight: 650 !important;
+}
+
+body .rhythiax-compare-dialog .rhythiax-card-perspective-badge,
+body .rhythiax-compare-dialog .rhythiax-card-lead-badge {
+  padding: 0 !important;
+  border: 0 !important;
+  background: none !important;
+  box-shadow: none !important;
+  color: var(--rhythiax-text-muted) !important;
+  font-size: 12.5px !important;
+  font-weight: 500 !important;
+  text-transform: none !important;
+}
+
+body .rhythiax-compare-dialog .rhythiax-card-switch-hint {
+  font-size: 12.5px !important;
+}
+
+body .rhythiax-compare-dialog .rhythiax-card-ranks {
+  color: var(--rhythiax-text-muted) !important;
+  font-size: 13px !important;
+}
+
+body .rhythiax-compare-dialog .rhythiax-card-wins-val {
+  font-size: 20px !important;
+  font-weight: 650 !important;
+}
+
+body .rhythiax-compare-dialog .rhythiax-card-wins-lbl {
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  text-transform: none !important;
+  color: var(--rhythiax-text-muted) !important;
+}
+
+body .rhythiax-compare-dialog .rhythiax-radar-box,
+body .rhythiax-compare-dialog .rhythiax-bento-card {
+  border-radius: 8px !important;
+  background: var(--rhythiax-inner-surface) !important;
+  border: 1px solid var(--rhythiax-border) !important;
+  box-shadow: none !important;
+}
+
+body .rhythiax-compare-dialog .rhythiax-radar-svg text {
+  font-weight: 600 !important;
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+  fill: var(--rhythiax-text-muted) !important;
+}
+
+body .rhythiax-compare-dialog .rhythiax-radar-poly-p1,
+body .rhythiax-compare-dialog .rhythiax-radar-poly-p2,
+body .rhythiax-compare-dialog .rhythiax-radar-dot-p1,
+body .rhythiax-compare-dialog .rhythiax-radar-dot-p2 {
+  filter: none !important;
+}
+
+body .rhythiax-compare-dialog .rhythiax-radar-legend span {
+  font-weight: 600 !important;
+}
+
+body .rhythiax-compare-dialog .rhythiax-bento-title {
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  text-transform: none !important;
+  color: var(--rhythiax-text-muted) !important;
+}
+
+body .rhythiax-compare-dialog .rhythiax-bento-pill {
+  padding: 0 !important;
+  border: 0 !important;
+  background: none !important;
+  box-shadow: none !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+}
+
+body .rhythiax-compare-dialog .rhythiax-bento-pill.is-pos {
+  color: #4ade80 !important;
+}
+
+body .rhythiax-compare-dialog .rhythiax-bento-pill.is-neg {
+  color: #f87171 !important;
+}
+
+body .rhythiax-compare-dialog .rhythiax-player-metric-tag {
+  font-size: 12.5px !important;
+  font-weight: 500 !important;
+  color: var(--rhythiax-text-muted) !important;
+}
+
+body .rhythiax-compare-dialog .rhythiax-player-metric-val {
+  font-size: 20px !important;
+  font-weight: 650 !important;
+  color: var(--rhythiax-text-strong) !important;
+}
+
+body .rhythiax-compare-dialog .rhythiax-player-metric-val.is-leader {
+  color: var(--rhythiax-accent) !important;
+}
+
+body .rhythiax-compare-dialog .rhythiax-player-metric-val small {
+  font-weight: 500 !important;
+}
+
+body .rhythiax-compare-dialog .rhythiax-clashes-heading {
+  font-size: 16px !important;
+  font-weight: 650 !important;
+}
+
+body .rhythiax-compare-dialog .rhythiax-clashes-count {
+  color: var(--rhythiax-text-muted) !important;
+  font-size: 13px !important;
+}
+
+body .rhythiax-compare-dialog .rhythiax-clashes-toolbar {
+  padding: 0 !important;
+  border: 0 !important;
+  background: none !important;
+  box-shadow: none !important;
+}
+
+body .rhythiax-compare-dialog .rhythiax-search-wrap,
+body .rhythiax-compare-dialog .rhythiax-toolbar-select {
+  border-radius: 8px !important;
+  box-shadow: none !important;
+  font-weight: 500 !important;
+}
+
+body .rhythiax-compare-dialog .rhythiax-battle-card {
+  border-radius: 8px !important;
+  background: var(--rhythiax-inner-surface) !important;
+  border: 1px solid var(--rhythiax-border) !important;
+  box-shadow: none !important;
+}
+
+body .rhythiax-compare-dialog .rhythiax-map-title {
+  font-weight: 600 !important;
+}
+
+body .rhythiax-compare-dialog .rhythiax-score-pill {
+  border: 0 !important;
+  background: none !important;
+  box-shadow: none !important;
+  border-left: 1px solid var(--rhythiax-border) !important;
+  border-radius: 0 !important;
+}
+
+body .rhythiax-compare-dialog .rhythiax-score-pill .rhythiax-pill-acc {
+  font-weight: 650 !important;
+  color: var(--rhythiax-text-strong) !important;
+}
+
+body .rhythiax-compare-dialog .rhythiax-score-pill.is-winner .rhythiax-pill-acc {
+  color: var(--rhythiax-accent) !important;
+}
+
+body .rhythiax-compare-dialog .rhythiax-score-pill .rhythiax-pill-right {
+  color: var(--rhythiax-text-muted) !important;
+  font-weight: 500 !important;
+}
+
+body .rhythiax-compare-dialog .rhythiax-score-pill .rhythiax-pill-right b {
+  font-weight: 600 !important;
+}
+
+body .rhythiax-compare-dialog .rhythiax-score-pill.is-winner .rhythiax-pill-right b {
+  color: #4ade80 !important;
+}
+
+body .rhythiax-compare-dialog .rhythiax-score-pill.is-loser .rhythiax-pill-right b {
+  color: #f87171 !important;
+}
+
+body .rhythiax-compare-dialog .rhythiax-pill-badge {
+  border: 1px solid var(--rhythiax-border) !important;
+  background: none !important;
+  color: var(--rhythiax-text-muted) !important;
+  border-radius: 4px !important;
+  font-weight: 500 !important;
+}
+
+body .rhythiax-compare-dialog .rhythiax-clashes-list {
+  gap: 0 !important;
+  border: 1px solid var(--rhythiax-border) !important;
+  border-radius: 8px !important;
+  background: var(--rhythiax-inner-surface) !important;
+  overflow: hidden;
+}
+
+body .rhythiax-compare-dialog .rhythiax-clashes-list .rhythiax-battle-card {
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: none !important;
+  border-bottom: 1px solid var(--rhythiax-border) !important;
+}
+
+body .rhythiax-compare-dialog .rhythiax-clashes-list .rhythiax-battle-card:last-child {
+  border-bottom: 0 !important;
+}
+
+body .rhythiax-compare-dialog .rhythiax-clashes-list .rhythiax-battle-card:hover {
+  background: color-mix(in srgb,var(--rhythiax-text-strong) 3%,transparent) !important;
+}
+
+/* A light theme: the gaps' green and red dark enough to read on white. */
+body[data-rhythiax-theme="white"] .rhythiax-compare-dialog :is(.rhythiax-bento-pill.is-pos, .rhythiax-score-pill.is-winner .rhythiax-pill-right b) {
+  color: #15803d !important;
+}
+body[data-rhythiax-theme="white"] .rhythiax-compare-dialog :is(.rhythiax-bento-pill.is-neg, .rhythiax-score-pill.is-loser .rhythiax-pill-right b) {
+  color: #b91c1c !important;
+}

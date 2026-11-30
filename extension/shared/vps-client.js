@@ -3,7 +3,7 @@
 // =============================================
 // The history service's map and comparison requests as both looks make them: map types in chunks, the map types
 // saved in Rhythia's site storage, how a player's top compares with the players ranked near them, how one map
-// plays, and Reimagined Search. Each look passes its own request function (RhythiaX.Net.fetch, so the request
+// plays, the cards of maps (Exodus' profile), and Reimagined Search. Each look passes its own request function (RhythiaX.Net.fetch, so the request
 // budgets stay the same) and signal, and keeps its own consent check, memo and wording around these; nothing here
 // reads the player's choice.
 
@@ -19,12 +19,18 @@ RhythiaX.VpsClient = RhythiaX.VpsClient || (function () {
   const WAIT = 20000;
   const SEND_JSON = { 'Content-Type': 'application/json', Accept: 'application/json' };
 
-  // Map types (POST /api/maps/kinds): up to 100 keys a request, in a body under 15,000 characters. Gives back
-  // key -> the service's answer for it (null for a map it has not read) for every key it answered. A failed
-  // request stops there, and the rest are asked again next time; when the signal was aborted the error is thrown.
-  // onChunk(answers of that request, how many answered so far) runs after each answer.
+  // Map types (POST /api/maps/kinds) and map cards (POST /api/maps/cards: map page number, mapper, stars, length,
+  // art, thumbnail and file of the maps on Rhythia's Ranked and Qualified lists): up to 100 keys a request, in a
+  // body under 15,000 characters. Gives back key -> the service's answer for it (null for a map it has no answer
+  // for) for every key it answered. A failed request stops there, and the rest are asked again next time; when the
+  // signal was aborted the error is thrown. onChunk(answers of that request, how many answered so far) runs after
+  // each answer.
   const KINDS_BATCH = 100, KINDS_BODY = 15000;
-  async function kinds(request, keys, signal, onChunk) {
+  const kinds = (request, keys, signal, onChunk) => inChunks('maps/kinds', request, keys, signal, onChunk);
+  // Cards only spare Rhythia requests (the profile asks Rhythia for the rest), so a slow answer must not hold the
+  // map pictures back: each chunk gets 4 s instead of WAIT.
+  const cards = (request, keys, signal) => inChunks('maps/cards', request, keys, signal, null, 4000);
+  async function inChunks(route, request, keys, signal, onChunk, wait = WAIT) {
     const out = new Map();
     for (let i = 0; i < keys.length;) {
       const chunk = [];
@@ -33,7 +39,7 @@ RhythiaX.VpsClient = RhythiaX.VpsClient || (function () {
         chunk.push(keys[i]);
       }
       try {
-        const res = await request(API + 'maps/kinds', { method: 'POST', headers: SEND_JSON, body: JSON.stringify({ keys: chunk }), signal, maxWait: WAIT });
+        const res = await request(API + route, { method: 'POST', headers: SEND_JSON, body: JSON.stringify({ keys: chunk }), signal, maxWait: wait });
         if (!res.ok) break;
         const maps = (await res.json())?.maps || {}, got = new Map();
         for (const key of chunk) { got.set(key, maps[key] || null); out.set(key, maps[key] || null); }
@@ -141,5 +147,5 @@ RhythiaX.VpsClient = RhythiaX.VpsClient || (function () {
     return answer(await request(API + 'maps/search', { method: 'POST', headers: SEND_JSON, body: JSON.stringify(query), signal, maxWait: WAIT }));
   }
 
-  return { API, WAIT, KINDS, kinds, readSaved, fresh, styleOf, save, compare, nearMaps, plays, answer, searchTypes, search };
+  return { API, WAIT, KINDS, kinds, cards, readSaved, fresh, styleOf, save, compare, nearMaps, plays, answer, searchTypes, search };
 })();

@@ -15,8 +15,12 @@ const {SITE, Data, ATLAS_MARK, esc, fmt, REDUCED, shell, mapTile, pager: pageNum
 
 /* ════════════════════ Map list ════════════════════ */
 const BUCKETS = [['Any', 'All difficulties', 0, 20], ['Beginner', '★ 0–3', 0, 3], ['Intermediate', '★ 3–5', 3, 5], ['Hard', '★ 5–7', 5, 7], ['Expert', '★ 7–20', 7, 20]];
+// A star range of the player's own (Advanced Filters' Minimum and Maximum stars) rather than one of the buckets.
+const ownStars = q => !BUCKETS.some(b => b[2] === q.minStars && b[3] === q.maxStars);
+// How many of Advanced Filters' fields are in use: mapper, tags and an own star range.
+const advUsed = q => [q.author, q.tags, ownStars(q)].filter(Boolean).length;
 // Rhythia's ranked status choice, with its own names (Qualified maps are waiting to be ranked).
-const STATUSES = [['RANKED', 'Ranked'], ['QUALIFIED', 'Qualified'], ['UNRANKED', 'Unranked'], ['LEGACY', 'Legacy']];
+const STATUSES = [['RANKED', 'Ranked'], ['QUALIFIED', 'Qualified'], ['UNRANKED', 'Unranked'], ['APPROVED', 'Legacy']];
 const SORTS = [['newest', 'Newest'], ['playCount', 'Most played'], ['likeRatio', 'Most liked'], ['starRating', 'Difficulty'], ['length', 'Length']];
 // Reimagined Search: the history service's own order names, and length in seconds (0: no bound).
 const TYPE_SORTS = [['newest', 'Newest'], ['plays', 'Most played'], ['stars', 'Difficulty'], ['length', 'Length']];
@@ -44,15 +48,22 @@ function maps(host, ctx) {
   // Select: several maps of the page at once (core/kit.js selector).
   const sel = RhythiaX.ExodusKit.selector(R, sig, {say: ui.toast, mapsOf: () => S.data?.maps || [], zipName: 'rhythia-maps'});
   let explicit = false; try { explicit = localStorage.getItem('rhythiax_exodus_maps_explicit') === '1'; } catch (_) {}
+  // Grid or Detailed (wider cards, two to a row), as Rhythia's own switch; kept for the next visit.
+  const LAYOUT_KEY = 'rhythiax_exodus_maps_layout';
+  let layout = 'grid'; try { if (localStorage.getItem(LAYOUT_KEY) === 'detailed') layout = 'detailed'; } catch (_) {}
   // types: the search's types, statuses and note (null without online history, undefined until known);
   // mine: the signed-in player's top 100 map ids (null when signed out); kinds: known types of All maps cards.
   // near: the service's Near your rank answer (undefined until read).
   const S = {q: parse(), me: null, data: null, loading: false, seq: 0, enter: true, adv: false, ok: noticeOk(), types: undefined, mine: undefined, kinds: new Map(), near: undefined};
+  // Advanced Filters opens by itself on an address that uses it; after that it opens and closes on its button.
+  S.adv = advUsed(S.q) > 0;
 
   // The same address as Rhythia's map list: filter, status, minStars, maxStars, author, tags, sort, sortDirection, page.
   // Reimagined Search adds view=type, types, quantum, minLength, maxLength and notTop.
   function parse() {
     const p = new URLSearchParams(location.search), asked = p.get('view'), sort = p.get('sort');
+    // Earlier versions wrote Legacy as status=LEGACY, which Rhythia does not know (its name is APPROVED).
+    if (p.get('status') === 'LEGACY') p.set('status', 'APPROVED');
     // A tab its popup switch turned off opens All maps.
     const view = VIEWS().some(([k]) => k === asked) ? asked : 'all';
     const sorts = view === 'type' ? TYPE_SORTS : view === 'near' ? NEAR_SORTS : SORTS, statuses = view === 'type' ? ['RANKED', 'QUALIFIED', 'BOTH'] : STATUSES.map(([k]) => k);
@@ -104,9 +115,11 @@ function maps(host, ctx) {
     return `<section class="container b-head"><div class="b-title"><img src="${SITE}/maps.png" alt="" class="b-mascot"><div><span class="cap">Maps</span><h1>Browse and install community maps</h1><p>Discover, download, and install community maps.</p></div></div>
       <aside class="v-maps-links" id="v-mlinks">${links()}</aside></section>`;
   }
-  // Upload your map only when signed in, as on Rhythia's own page.
-  const links = () => `<button class="btn" type="button" data-native-click="Ranking Criteria">Ranking Criteria</button><button class="btn" type="button" data-native-click="Copyright">Copyright</button>${S.me ? '<a class="btn" href="/maps/upload">Upload your map</a>' : ''}`;
-  const views = () => `<div class="pills v-mview" aria-label="Search">${VIEWS().map(([k, l]) => `<button type="button" aria-pressed="${S.q.view === k}" data-view="${k}">${l}</button>`).join('')}</div>${S.data?.maps?.length || sel.active() ? sel.button() : ''}`;
+  // Upload your map only when signed in, as on Rhythia's own page; beside it Rhythia's Review Beatmaps, where a mapper
+  // marks their maps explicit or not (Rhythia links it nowhere).
+  const links = () => `<a class="btn" href="/maps/criteria">Ranking Criteria</a><button class="btn" type="button" data-native-click="Copyright">Copyright</button>${S.me ? '<a class="btn" href="/maps/upload">Upload your map</a><a class="btn" href="/review-beatmaps">Review your maps</a>' : ''}`;
+  const views = () => `<div class="pills v-mview" aria-label="Search">${VIEWS().map(([k, l]) => `<button type="button" aria-pressed="${S.q.view === k}" data-view="${k}">${l}</button>`).join('')}</div>${layoutPills()}${S.data?.maps?.length || sel.active() ? sel.button() : ''}`;
+  const layoutPills = () => `<div class="pills v-mlay" aria-label="Layout">${[['grid', 'Grid', 'i-grid'], ['detailed', 'Detailed', 'i-list']].map(([k, l, i]) => `<button type="button" aria-pressed="${layout === k}" data-layout="${k}"><svg class="ico" aria-hidden="true"><use href="#${i}"/></svg>${l}</button>`).join('')}</div>`;
   // The order: the chosen one carries the direction arrow, and choosing it again turns the direction round, so
   // the arrow needs no button of its own on the row.
   const ARROW = {desc: 'M12 5v14M6 13l6 6 6-6', asc: 'M12 19V5M6 11l6-6 6 6'};
@@ -122,12 +135,14 @@ function maps(host, ctx) {
     const q = S.q;
     return `<div class="container v-mbar">
       <div class="v-mrow">${views()}</div>
-      <form class="v-mrow" id="v-mfind"><label class="field v-mq"><svg class="ico" aria-hidden="true"><use href="#i-search"/></svg><span class="sr">Search maps</span><input id="v-mq" type="search" placeholder="Search by title" value="${esc(q.filter)}" autocomplete="off"></label>
+      <form class="v-mrow" id="v-mfind"><label class="field v-mq"><svg class="ico" aria-hidden="true"><use href="#i-search"/></svg><span class="sr">Search maps</span><input id="v-mq" type="search" placeholder="Search maps by name, author, or genre..." value="${esc(q.filter)}" autocomplete="off"></label>
         <label class="b-switch"><input type="checkbox" id="v-explicit" ${q.explicit ? 'checked' : ''}><i aria-hidden="true"></i><span>Show explicit</span></label>
-        <button class="btn v-advb" type="button" data-adv aria-expanded="${S.adv || Boolean(q.author || q.tags)}">Advanced Filters</button></form>
-      ${S.adv || q.author || q.tags ? `<form class="v-mrow v-adv" id="v-madv"><label class="field"><span class="sr">Mapper</span><input id="v-author" placeholder="Mapper" value="${esc(q.author)}" autocomplete="off"></label><label class="field"><span class="sr">Tags</span><input id="v-tags" placeholder="Tags" value="${esc(q.tags)}" autocomplete="off"></label><button class="btn" type="submit">Apply</button>${q.author || q.tags ? '<button class="btn" type="button" data-clear-adv>Clear</button>' : ''}</form>` : ''}
-      <div class="v-mrow v-mpills">
-        <div class="pills" aria-label="Ranked status">${STATUSES.map(([k, l]) => `<button type="button" aria-pressed="${q.status === k}" data-status="${k}">${l}</button>`).join('')}</div>
+        <button class="btn v-advb" type="button" data-adv aria-expanded="${S.adv}">Advanced Filters${advUsed(q) ? ` <span class="num v-advn">${advUsed(q)}</span>` : ''}</button></form>
+      ${S.adv ? `<form class="v-mrow v-adv" id="v-madv"><label class="field"><span class="sr">Mapper</span><input id="v-author" placeholder="Mapper" value="${esc(q.author)}" autocomplete="off"></label><label class="field"><span class="sr">Tags</span><input id="v-tags" placeholder="Tags" value="${esc(q.tags)}" autocomplete="off"></label>
+        <label class="field v-stars"><span class="cap">Min ★</span><input id="v-minstars" type="number" min="0" max="20" step="0.1" inputmode="decimal" value="${q.minStars}" aria-label="Minimum stars"></label><label class="field v-stars"><span class="cap">Max ★</span><input id="v-maxstars" type="number" min="0" max="20" step="0.1" inputmode="decimal" value="${q.maxStars}" aria-label="Maximum stars"></label>
+        <button class="btn" type="submit">Apply</button>${advUsed(q) ? '<button class="btn" type="button" data-clear-adv>Clear</button>' : ''}</form>` : ''}
+      <div class="v-mrow v-mpills v-caps">
+        <div class="pills" aria-label="Status">${STATUSES.map(([k, l]) => `<button type="button" aria-pressed="${q.status === k}" data-status="${k}">${l}</button>`).join('')}</div>
         ${buckets(q)}
         ${sortPills(q, SORTS)}
       </div></div>`;
@@ -145,12 +160,12 @@ function maps(host, ctx) {
         <label class="field v-tmapper"><span class="sr">Mapper</span><input id="v-author" placeholder="Mapper" value="${esc(q.author)}" autocomplete="off"></label>
         <label class="b-switch"><input type="checkbox" id="v-explicit" ${q.explicit ? 'checked' : ''}><i aria-hidden="true"></i><span>Show explicit</span></label>
         ${S.mine ? `<label class="b-switch"><input type="checkbox" id="v-nottop" ${q.notTop ? 'checked' : ''}><i aria-hidden="true"></i><span>Not in my top 100</span></label>` : ''}</form>
-      <div class="v-mrow v-mpills">
+      <div class="v-mrow v-mpills v-caps">
         <div class="pills" aria-label="Status">${statuses.map(([k, n]) => `<button type="button" aria-pressed="${q.status === k}" data-status="${esc(k)}">${esc(n)}</button>`).join('')}</div>
         ${t?.types?.length ? `<div class="pills" aria-label="Map type">${t.types.map(x => `<button type="button" aria-pressed="${q.types.includes(x.id)}" data-type="${esc(x.id)}">${esc(x.label)}</button>`).join('')}</div>` : ''}
         <div class="pills" aria-label="Quantum">${QUANTUM.map(([k, n]) => `<button type="button" aria-pressed="${q.quantum === k}" data-quantum="${k}">${n}</button>`).join('')}</div>
       </div>
-      <div class="v-mrow v-mpills">
+      <div class="v-mrow v-mpills v-caps">
         ${buckets(q)}
         <div class="pills v-buckets" aria-label="Length">${LENGTHS.map(([n, s], i) => `<button type="button" aria-pressed="${l === i}" data-length="${i}"><b>${n}</b><small>${s}</small></button>`).join('')}</div>
         ${sortPills(q, TYPE_SORTS)}
@@ -167,7 +182,7 @@ function maps(host, ctx) {
       <div class="v-mrow">${views()}</div>
       <div class="v-tnote"><p><b>Near your rank</b><span>Maps that at least 5 of the <b class="num" data-tip="${tip}">${fmt(n)} players</b> ranked near you have in their top 100, and you don’t.</span></p></div>
       <div class="v-mrow"><label class="b-switch"><input type="checkbox" id="v-explicit" ${q.explicit ? 'checked' : ''}><i aria-hidden="true"></i><span>Show explicit</span></label></div>
-      <div class="v-mrow v-mpills">
+      <div class="v-mrow v-mpills v-caps">
         ${buckets(q)}
         <div class="pills" aria-label="Map type">${NEAR_KINDS.map(k => `<button type="button" aria-pressed="${q.types.includes(k)}" data-type="${k}">${esc(RhythiaX.GameTerms.typeName(k))}</button>`).join('')}</div>
         ${sortPills(q, NEAR_SORTS)}
@@ -219,10 +234,10 @@ function maps(host, ctx) {
       <p>It runs on Reimagined's history service. Turning it on uses online history everywhere; only these filters, the public IDs of the players and maps you open and a random number for this copy of Reimagined go to the service. All maps works without it.</p>
       <button class="btn" type="button" data-online>Turn on online history</button></div>`;
     const list = shown();
-    if (!d) return `<div class="h-maps v-mgrid">${Array.from({length: 10}, () => '<div class="skeleton" style="aspect-ratio:4/3.2;border-radius:16px"></div>').join('')}</div>`;
+    if (!d) return `<div class="h-maps v-mgrid">${Array.from({length: 10}, () => '<div class="skeleton" style="aspect-ratio:4/3.2;border-radius:6px"></div>').join('')}</div>`;
     if (!list.length) return `<div class="empty" style="padding:72px 0"><b>No maps found</b>${d.maps.length ? 'Every map on this page is in your top 100.' : S.q.view === 'near' && S.q.types.length && !S.kinds.size ? 'Map types are not known yet. Try again in a moment.' : 'Try other filters.'}</div>`;
     const hidden = d.maps.length - list.length;
-    return `${hidden ? `<p class="v-thidden">${hidden} ${hidden === 1 ? 'map' : 'maps'} from your top 100 not shown on this page.</p>` : ''}${atlasLine(list)}<div class="h-maps v-mgrid ${S.enter ? 'anim' : ''} ${S.loading ? 'busy' : ''}">${list.map(mapTile).join('')}</div>`;
+    return `${hidden ? `<p class="v-thidden">${hidden} ${hidden === 1 ? 'map' : 'maps'} from your top 100 not shown on this page.</p>` : ''}${atlasLine(list)}<div class="h-maps v-mgrid ${layout === 'detailed' ? 'detailed' : ''} ${S.enter ? 'anim' : ''} ${S.loading ? 'busy' : ''}">${list.map(mapTile).join('')}</div>`;
   }
   // With Install in Atlas on and Atlas paired: how many maps of this page are in the game, and the rest to install
   // (Atlas asks in its own window first).
@@ -322,8 +337,8 @@ function maps(host, ctx) {
     S.loading = true;
     if (q.view === 'near') return loadNear(seq, q);
     if (q.view === 'type') {
-      // The search has at most 40 pages; a later page in the address shows the last one.
-      if (q.page > 40) S.q.page = q.page = 40;
+      // The search has at most 40 pages; a later page in the address shows the last one, and the address says so.
+      if (q.page > 40) { S.q.page = q.page = 40; history.replaceState(history.state, '', urlOf(S.q) + location.hash); }
       // Asked every time (it is kept after the first answer), so online history turned off since then shows the offer.
       let typesError = '';
       S.types = await Data().mapSearchTypes(ac.signal).catch(err => { typesError = err?.message || ''; return undefined; });
@@ -377,11 +392,12 @@ function maps(host, ctx) {
   }
 
   R.addEventListener('click', e => {
-    const t = e.target.closest('[data-view],[data-status],[data-bucket],[data-length],[data-type],[data-quantum],[data-sort],[data-page],[data-adv],[data-clear-adv],[data-notice],[data-online],[data-atlas-missing]');
+    const t = e.target.closest('[data-view],[data-layout],[data-status],[data-bucket],[data-length],[data-type],[data-quantum],[data-sort],[data-page],[data-adv],[data-clear-adv],[data-notice],[data-online],[data-atlas-missing]');
     if (!t || t.disabled) return;
     const d = t.dataset;
     if ('atlasMissing' in d) { installMissing(t); return; }
     if (d.view) { if (d.view !== S.q.view) switchTo(d.view); return; }
+    if (d.layout) { if (d.layout !== layout) { layout = d.layout; try { localStorage.setItem(LAYOUT_KEY, layout); } catch (_) {} refresh(); } return; }
     if (d.status) { if (d.status !== S.q.status) go({status: d.status, page: 1}); return; }
     if (d.bucket) { const [, , lo, hi] = BUCKETS[Number(d.bucket)]; go({minStars: lo, maxStars: hi, page: 1}); return; }
     if (d.length) { const [, , lo, hi] = LENGTHS[Number(d.length)]; go({minLength: lo, maxLength: hi, page: 1}); return; }
@@ -390,7 +406,7 @@ function maps(host, ctx) {
     if (d.sort) { go(d.sort !== S.q.sort ? {sort: d.sort, page: 1} : {dir: S.q.dir === 'desc' ? 'asc' : 'desc', page: 1}); return; }
     if (d.page) { go({page: Number(d.page)}); const el = $('.v-mlist'); if (el && el.getBoundingClientRect().top < 0) scrollTo({top: el.getBoundingClientRect().top + scrollY - 120, behavior: REDUCED ? 'auto' : 'smooth'}); return; }
     if ('adv' in d) { S.adv = !S.adv; morph($('#v-mbar'), bar()); if (S.adv) $('#v-author')?.focus(); return; }
-    if ('clearAdv' in d) { S.adv = false; go({author: '', tags: '', page: 1}); return; }
+    if ('clearAdv' in d) { S.adv = false; go({author: '', tags: '', ...(ownStars(S.q) ? {minStars: 0, maxStars: 20} : {}), page: 1}); return; }
     // Same acknowledgement as Rhythia's own (one week), so either page counts.
     if ('notice' in d) { try { localStorage.setItem(NOTICE, JSON.stringify({version: 1, expiresAt: Date.now() + 7 * 864e5})); } catch (_) {} S.ok = true; refresh(); return; }
     if ('online' in d) RhythiaX.ExodusKit.turnOnline(t, e, ui.toast, () => { S.types = undefined; S.near = undefined; load(); }, ac.signal);
@@ -408,7 +424,13 @@ function maps(host, ctx) {
       const v = $('#v-mq').value.trim(), a = $('#v-author')?.value.trim();
       if (v !== S.q.filter || (e.target.id === 'v-tfind' && a !== S.q.author)) go({filter: v, ...(e.target.id === 'v-tfind' ? {author: a} : {}), page: 1});
     }
-    if (e.target.id === 'v-madv') { e.preventDefault(); go({author: $('#v-author').value.trim(), tags: $('#v-tags').value.trim(), page: 1}); }
+    if (e.target.id === 'v-madv') {
+      e.preventDefault();
+      // Stars between 0 and 20, the smaller one first.
+      const star = (id, dflt) => { const v = parseFloat($(id).value); return Number.isFinite(v) ? Math.min(20, Math.max(0, Math.round(v * 100) / 100)) : dflt; };
+      const lo = star('#v-minstars', 0), hi = star('#v-maxstars', 20);
+      go({author: $('#v-author').value.trim(), tags: $('#v-tags').value.trim(), minStars: Math.min(lo, hi), maxStars: Math.max(lo, hi), page: 1});
+    }
   }, sig);
   R.addEventListener('change', e => {
     if (e.target.id === 'v-explicit') {

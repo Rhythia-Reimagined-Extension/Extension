@@ -166,9 +166,10 @@ body[data-rhythiax-theme="white"] #root .top-\[60px\].left-0.overflow-hidden.h-6
 }
 
 body[data-rhythiax-theme="white"] #root .top-\[60px\].left-0.overflow-hidden.h-64 [class*="bg-gradient-to-b"],
-body[data-rhythiax-theme="white"] #root [class*="from-transparent"][class*="via-[#0a0a0a73]"][class*="to-neutral-950"] {
+body[data-rhythiax-theme="white"] #root [class*="from-transparent"][class*="via-[#0a0a0a"][class*="to-neutral-950"] {
   --tw-gradient-from: transparent !important;
-  --tw-gradient-via: rgba(248, 250, 252, 0.5) !important;
+  /* Rhythia's via-[…] writes its colour into --tw-gradient-stops itself, so the stops are given whole. */
+  --tw-gradient-stops: var(--tw-gradient-from), rgba(248, 250, 252, 0.5) var(--tw-gradient-via-position), var(--tw-gradient-to) !important;
   --tw-gradient-to: var(--rhythiax-page-bg, #f8fafc) !important;
 }
 
@@ -484,6 +485,12 @@ body[data-rhythiax-theme="white"] #root div:has(> .pointer-events-none[class*="b
   color: #ffffff !important;
 }
 
+/* A banner drawn over its own picture (Community Votes: the picture, then a from-black fade under the text) keeps
+   Rhythia's white text, which the white-surface rule above would turn dark on the dark picture. */
+body[data-rhythiax-theme="white"] #root section:has(> img + .pointer-events-none[class*="from-black/"]) [class*="text-white"] {
+  color: #ffffff !important;
+}
+
 /* Control buttons and action triggers. Built-in White only (see the navigation above): an
    own theme gets the bridge's controls, tinted with its accent (bridge/native-surfaces.css,
    native-final.css) and the compare button's own rules (components/compare/base.css). */
@@ -616,39 +623,39 @@ body[data-rhythiax-theme="white"] .rhythiax-stats-panel {
 }
 
 /* Maps difficulty filter buttons */
-body[data-rhythiax-theme="white"] #root .grid-cols-5 > button {
+body[data-rhythiax-theme="white"] #root .grid-cols-5 > button:not([role="tab"]) {
   height: auto !important;
   min-height: 56px !important;
   padding: 12px 16px !important;
   border-radius: 8px !important;
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05) !important;
 }
-body[data-rhythiax-theme="white"] #root .grid-cols-5 > button:not([class*="bg-blue-500"]):not([class*="border-blue-400"]) {
+body[data-rhythiax-theme="white"] #root .grid-cols-5 > button:not([role="tab"]):not([class*="bg-blue-500"]):not([class*="border-blue-400"]) {
   background-color: #ffffff !important;
   border: 1px solid rgba(15, 23, 42, 0.14) !important;
 }
-body[data-rhythiax-theme="white"] #root .grid-cols-5 > button:not([class*="bg-blue-500"]):not([class*="border-blue-400"]):hover {
+body[data-rhythiax-theme="white"] #root .grid-cols-5 > button:not([role="tab"]):not([class*="bg-blue-500"]):not([class*="border-blue-400"]):hover {
   background-color: #f1f4f9 !important;
   border-color: rgba(15, 23, 42, 0.28) !important;
 }
-body[data-rhythiax-theme="white"] #root .grid-cols-5 > button [class*="text-white"],
-body[data-rhythiax-theme="white"] #root .grid-cols-5 > button .text-sm {
+body[data-rhythiax-theme="white"] #root .grid-cols-5 > button:not([role="tab"]) [class*="text-white"],
+body[data-rhythiax-theme="white"] #root .grid-cols-5 > button:not([role="tab"]) .text-sm {
   color: #0f172a !important;
 }
-body[data-rhythiax-theme="white"] #root .grid-cols-5 > button .text-xs,
-body[data-rhythiax-theme="white"] #root .grid-cols-5 > button [class*="text-neutral-500"] {
+body[data-rhythiax-theme="white"] #root .grid-cols-5 > button:not([role="tab"]) .text-xs,
+body[data-rhythiax-theme="white"] #root .grid-cols-5 > button:not([role="tab"]) [class*="text-neutral-500"] {
   color: #475569 !important;
 }
-body[data-rhythiax-theme="white"] #root .grid-cols-5 > button[class*="bg-blue-500"],
-body[data-rhythiax-theme="white"] #root .grid-cols-5 > button[class*="border-blue-400"] {
+body[data-rhythiax-theme="white"] #root .grid-cols-5 > button:not([role="tab"])[class*="bg-blue-500"],
+body[data-rhythiax-theme="white"] #root .grid-cols-5 > button:not([role="tab"])[class*="border-blue-400"] {
   background: color-mix(in srgb, var(--rhythiax-accent, #5b21b6) 12%, #ffffff) !important;
   border-color: var(--rhythiax-accent, #5b21b6) !important;
   box-shadow: 0 0 0 1px var(--rhythiax-accent, #5b21b6) !important;
 }
-body[data-rhythiax-theme="white"] #root .grid-cols-5 > button[class*="bg-blue-500"] [class*="text-white"],
-body[data-rhythiax-theme="white"] #root .grid-cols-5 > button[class*="border-blue-400"] [class*="text-white"],
-body[data-rhythiax-theme="white"] #root .grid-cols-5 > button[class*="bg-blue-500"] .text-sm,
-body[data-rhythiax-theme="white"] #root .grid-cols-5 > button[class*="border-blue-400"] .text-sm {
+body[data-rhythiax-theme="white"] #root .grid-cols-5 > button:not([role="tab"])[class*="bg-blue-500"] [class*="text-white"],
+body[data-rhythiax-theme="white"] #root .grid-cols-5 > button:not([role="tab"])[class*="border-blue-400"] [class*="text-white"],
+body[data-rhythiax-theme="white"] #root .grid-cols-5 > button:not([role="tab"])[class*="bg-blue-500"] .text-sm,
+body[data-rhythiax-theme="white"] #root .grid-cols-5 > button:not([role="tab"])[class*="border-blue-400"] .text-sm {
   color: var(--rhythiax-accent, #5b21b6) !important;
   font-weight: 700 !important;
 }
@@ -935,55 +942,55 @@ body[data-rhythiax-theme="white"] #root :is(
   footer,
   div[class*="border-[#4D65C0]"],
   div:has(> svg [id*="checker-gradient"]),
-  div:has(a[href*="github.com/Capo-Games/dmca"]):not(:has(footer)),
-  div:has(img[src*="payments.png"]):not(:has(footer))
+  div:has(a[href*="github.com/Capo-Games/dmca"]):not(:has(footer), footer div),
+  div:has(img[src*="payments.png"]):not(:has(footer), footer div)
 ) {
   background-color: var(--rhythiax-surface, #ffffff) !important;
   border-top: 1px solid var(--rhythiax-border, rgba(15, 23, 42, 0.12)) !important;
   color: var(--rhythiax-text, #0f172a) !important;
 }
 
-body[data-rhythiax-theme="white"] #root :is(footer, div[class*="border-[#4D65C0]"], div:has(a[href*="github.com/Capo-Games/dmca"]):not(:has(footer))) nav a {
+body[data-rhythiax-theme="white"] #root :is(footer, div[class*="border-[#4D65C0]"], div:has(a[href*="github.com/Capo-Games/dmca"]):not(:has(footer), footer div)) nav a {
   color: #334155 !important;
 }
 
-body[data-rhythiax-theme="white"] #root :is(footer, div[class*="border-[#4D65C0]"], div:has(a[href*="github.com/Capo-Games/dmca"]):not(:has(footer))) nav a:hover {
+body[data-rhythiax-theme="white"] #root :is(footer, div[class*="border-[#4D65C0]"], div:has(a[href*="github.com/Capo-Games/dmca"]):not(:has(footer), footer div)) nav a:hover {
   color: var(--rhythiax-accent, #5b21b6) !important;
 }
 
-body[data-rhythiax-theme="white"] #root :is(footer, div[class*="border-[#4D65C0]"], div:has(a[href*="github.com/Capo-Games/dmca"]):not(:has(footer))) nav a span[class*="bg-[#7C93E8]"] {
+body[data-rhythiax-theme="white"] #root :is(footer, div[class*="border-[#4D65C0]"], div:has(a[href*="github.com/Capo-Games/dmca"]):not(:has(footer), footer div)) nav a span[class*="bg-[#7C93E8]"] {
   background-color: var(--rhythiax-accent, #5b21b6) !important;
 }
 
-body[data-rhythiax-theme="white"] #root :is(footer, div[class*="border-[#4D65C0]"], div:has(a[href*="github.com/Capo-Games/dmca"]):not(:has(footer))) p {
+body[data-rhythiax-theme="white"] #root :is(footer, div[class*="border-[#4D65C0]"], div:has(a[href*="github.com/Capo-Games/dmca"]):not(:has(footer), footer div)) p {
   color: #475569 !important;
 }
 
-body[data-rhythiax-theme="white"] #root :is(footer, div[class*="border-[#4D65C0]"], div:has(a[href*="github.com/Capo-Games/dmca"]):not(:has(footer))) a[href*="discord.com"] {
+body[data-rhythiax-theme="white"] #root :is(footer, div[class*="border-[#4D65C0]"], div:has(a[href*="github.com/Capo-Games/dmca"]):not(:has(footer), footer div)) a[href*="discord.com"] {
   background: var(--rhythiax-inner-surface, #eaedf4) !important;
   border: 1px solid rgba(15, 23, 42, 0.12) !important;
   color: #0f172a !important;
 }
 
-body[data-rhythiax-theme="white"] #root :is(footer, div[class*="border-[#4D65C0]"], div:has(a[href*="github.com/Capo-Games/dmca"]):not(:has(footer))) a[href*="discord.com"]:hover {
+body[data-rhythiax-theme="white"] #root :is(footer, div[class*="border-[#4D65C0]"], div:has(a[href*="github.com/Capo-Games/dmca"]):not(:has(footer), footer div)) a[href*="discord.com"]:hover {
   background: #dfe4ed !important;
   color: var(--rhythiax-accent, #5b21b6) !important;
   border-color: rgba(15, 23, 42, 0.22) !important;
 }
 
-body[data-rhythiax-theme="white"] #root :is(footer, div[class*="border-[#4D65C0]"], div:has(a[href*="github.com/Capo-Games/dmca"]):not(:has(footer))) .border-line {
+body[data-rhythiax-theme="white"] #root :is(footer, div[class*="border-[#4D65C0]"], div:has(a[href*="github.com/Capo-Games/dmca"]):not(:has(footer), footer div)) .border-line {
   border-color: rgba(15, 23, 42, 0.10) !important;
 }
 
-body[data-rhythiax-theme="white"] #root :is(footer, div[class*="border-[#4D65C0]"], div:has(a[href*="github.com/Capo-Games/dmca"]):not(:has(footer))) [class*="text-neutral-400"] {
+body[data-rhythiax-theme="white"] #root :is(footer, div[class*="border-[#4D65C0]"], div:has(a[href*="github.com/Capo-Games/dmca"]):not(:has(footer), footer div)) [class*="text-neutral-400"] {
   color: #64748b !important;
 }
 
-body[data-rhythiax-theme="white"] #root :is(footer, div[class*="border-[#4D65C0]"], div:has(a[href*="github.com/Capo-Games/dmca"]):not(:has(footer))) a[href*="capo.games"] {
+body[data-rhythiax-theme="white"] #root :is(footer, div[class*="border-[#4D65C0]"], div:has(a[href*="github.com/Capo-Games/dmca"]):not(:has(footer), footer div)) a[href*="capo.games"] {
   color: #0f172a !important;
 }
 
-body[data-rhythiax-theme="white"] #root :is(footer, div[class*="border-[#4D65C0]"], div:has(a[href*="github.com/Capo-Games/dmca"]):not(:has(footer))) a[href*="capo.games"]:hover {
+body[data-rhythiax-theme="white"] #root :is(footer, div[class*="border-[#4D65C0]"], div:has(a[href*="github.com/Capo-Games/dmca"]):not(:has(footer), footer div)) a[href*="capo.games"]:hover {
   color: var(--rhythiax-accent, #5b21b6) !important;
 }
 

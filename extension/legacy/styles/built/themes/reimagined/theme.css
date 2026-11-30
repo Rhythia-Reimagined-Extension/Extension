@@ -68,9 +68,10 @@ body[data-rhythiax-theme="rhythia-reimagined"] #root .top-\[60px\].left-0.overfl
 }
 
 /* Use the Reimagined night palette instead of the native black caption veil. */
-body[data-rhythiax-theme="rhythia-reimagined"] #root .from-transparent[class*="via-\[#0a0a0a73\]"][class*="to-neutral-950"] {
+body[data-rhythiax-theme="rhythia-reimagined"] #root .from-transparent[class*="via-[#0a0a0a"][class*="to-neutral-950"] {
   --tw-gradient-from: transparent !important;
-  --tw-gradient-via: color-mix(in srgb, var(--rhythiax-accent) 18%, transparent) !important;
+  /* Rhythia's via-[…] writes its colour into --tw-gradient-stops itself, so the stops are given whole. */
+  --tw-gradient-stops: var(--tw-gradient-from), color-mix(in srgb, var(--rhythiax-accent) 18%, transparent) var(--tw-gradient-via-position), var(--tw-gradient-to) !important;
   --tw-gradient-to: color-mix(in srgb, var(--rhythiax-page-bg) 82%, transparent) !important;
 }
 

@@ -17,6 +17,8 @@ RhythiaX.MODULE_DEFAULTS = {
   // The players ranked near (playstyle/view.js, score-cards/hub-filters.js) and Reimagined Search (map-search/view.js).
   nearRank: true,
   mapSearch: true,
+  // The companion beside a profile's avatar (companions/), shown while a seasonal event runs (seasonal/season.js).
+  companion: true,
 };
 
 RhythiaX.MODULE_SETTING_DEFAULTS = {
@@ -171,6 +173,7 @@ RhythiaX.applyModuleSettings = function (settings) {
       RhythiaX.enhanceTitleProgression?.(player);
     }
   }
+  RhythiaX.ClassicCompanion?.sync();
   if (RhythiaX.EasterEggs) {
     if (RhythiaX.isModuleEnabled('easterEggs')) {
       RhythiaX.EasterEggs.start?.();

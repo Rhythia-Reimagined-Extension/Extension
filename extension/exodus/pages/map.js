@@ -9,7 +9,7 @@ var RhythiaX = RhythiaX || {};
 (function () {
 'use strict';
 const K = () => RhythiaX.ExodusKit;
-const {SITE, Data, esc, cssUrl, fmt, REDUCED, ago, fullDate, mmss, diff, status, MODES, countryName, countryPicker, av, shell, slot, playsHtml, playsNote, playsMissing, PREVIEW_SPEEDS, speedLabel, ask, COMMENT_MAX, COMMENT_LINES, cleanComment, commentLines, commentThread, row, morph} = RhythiaX.ExodusKit;
+const {failure, SITE, Data, esc, cssUrl, fmt, REDUCED, ago, fullDate, mmss, diff, status, MODES, countryName, countryPicker, av, shell, slot, playsHtml, playsNote, playsMissing, PREVIEW_SPEEDS, speedLabel, ask, COMMENT_MAX, COMMENT_LINES, cleanComment, commentLines, commentThread, row, morph} = RhythiaX.ExodusKit;
 
 /* ════════════════════ Map ════════════════════ */
 function map(host, ctx) {
@@ -54,7 +54,7 @@ function map(host, ctx) {
         <h1>${esc(m.title)}</h1>
         <p class="v-by"><span>Mapped by <a href="/player/${esc(m.mapperId)}">${esc(m.mapper)}</a></span>${m.qualifiedBy ? `<span>Qualified by <a href="/player/${esc(m.qualifiedById)}">${esc(m.qualifiedBy)}</a></span>` : ''}
           <span data-tip="<b>${esc(fullDate(m.created))}</b>">Posted ${esc(ago(m.created))}</span>${m.updated ? `<span data-tip="<b>${esc(fullDate(new Date(m.updated).toISOString()))}</b>">Updated ${esc(ago(new Date(m.updated).toISOString()))}</span>` : ''}</p>
-        <div class="v-act"><button class="btn primary" type="button" data-native-click="Download">Download</button>${atlasLink()}${S.me ? '<button class="btn" type="button" data-collect>Add to collection</button>' : ''}<button class="btn" type="button" data-native-click="Copyright Report">Copyright Report</button>${votesHtml()}</div>
+        <div class="v-act"><button class="btn primary" type="button" data-native-click="Download">Download</button>${atlasLink()}${S.me ? '<button class="btn" type="button" data-collect>Add to collection</button>' : ''}${canEdit(m) ? '<button class="btn" type="button" data-edit-map>Edit map</button>' : ''}<button class="btn" type="button" data-native-click="Copyright Report">Copyright Report</button>${votesHtml()}</div>
       </div></div>
       <div class="container"><div class="v-kpis">
         <div><small>Length</small><b class="num">${mmss(m.length)}</b></div>
@@ -123,7 +123,7 @@ function map(host, ctx) {
   // Rhythia checks them again).
   const TAG_MAX = 40, TAGS_MAX = 1000;
   const tagsOf = m => { const seen = new Set(); return String(m.tags || '').split(/[\s,]+/u).filter(t => { const k = t.toLowerCase(); if (!k || seen.has(k)) return false; seen.add(k); return true; }); };
-  const canTag = m => Boolean(S.me && m.mapperId === S.me.id && !['silenced', 'restricted', 'excluded'].includes(S.me.ban || ''));
+  const canEdit = m => Boolean(S.me && m.mapperId === S.me.id && !['silenced', 'restricted', 'excluded'].includes(S.me.ban || ''));
   function tagError(text, tags) {
     const t = text.trim();
     if (!t) return 'Enter a tag.';
@@ -134,14 +134,16 @@ function map(host, ctx) {
     return '';
   }
   function aboutSec(m) {
-    const tags = tagsOf(m), own = canTag(m), T = S.tag, off = T.busy ? 'disabled' : '';
+    const tags = tagsOf(m), own = canEdit(m), T = S.tag, off = T.busy ? 'disabled' : '';
     const chip = t => `<a class="tag" href="/maps?tags=${encodeURIComponent(t)}">${esc(t)}</a>`;
     const add = !own ? '' : T.open
       ? `<form class="v-tagadd" data-tag-form><input id="v-tag-in" type="text" value="${esc(T.value)}" maxlength="${TAG_MAX}" placeholder="Tag…" aria-label="New tag" aria-invalid="${Boolean(T.err)}" autocomplete="off" spellcheck="false" enterkeyhint="done" ${off}><button class="btn primary" type="submit" ${off}>Add</button><button class="btn" type="button" data-tag-cancel ${off}>Cancel</button></form>`
       : `<button class="tag v-tagnew" type="button" data-tag-new ${off}>+ Add tag</button>`;
     const row = tags.length || own ? `<div class="v-tagrow" role="group" aria-label="Beatmap tags" aria-busy="${T.busy}">${tags.map(t => own
       ? `<span class="v-tagw">${chip(t)}<button type="button" data-tag-del="${esc(t)}" aria-label="Remove tag ${esc(t)}" data-tip="Remove tag" ${off}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span>` : chip(t)).join('')}${add}</div>` : '';
-    return `<section class="container v-sec v-about" id="v-about-sec"><p class="${m.description ? '' : 'cap'}">${m.description ? esc(m.description).replace(/\n/g, '<br>') : 'No map description.'}</p>${row}${own && T.err ? `<p class="v-tagerr" role="alert">${esc(T.err)}</p>` : ''}</section>`;
+    // Rhythia renders the description as Markdown, pictures and videos included; it is a player's text here too.
+    const desc = m.description ? `<div class="v-desc md">${RhythiaX.ExodusMarkdown.md(m.description, {images: 'all'})}</div>` : '<p class="cap">No map description.</p>';
+    return `<section class="container v-sec v-about" id="v-about-sec">${desc}${row}${own && T.err ? `<p class="v-tagerr" role="alert">${esc(T.err)}</p>` : ''}</section>`;
   }
   const about = m => `${rankSec(m)}${aboutSec(m)}`;
   const redrawAbout = () => { if (S.d) redraw('#v-about-sec', aboutSec(S.d.map)); };
@@ -157,18 +159,32 @@ function map(host, ctx) {
       if (action === 'add') { T.open = false; T.value = ''; }
     } catch (err) {
       if (ac.signal.aborted) return;
-      T.err = String(err.message || '').replace(/^updateBeatmapTags: /, '') || 'Could not save tags. Please try again.';
+      T.err = failure(err);
     }
     T.busy = false; redrawAbout();
     (T.open ? $('#v-tag-in') : $('[data-tag-new]'))?.focus();
   }
+  // How the map plays sits beside the preview; its parts (zoneLine) run under both, a click on one plays it there.
   function playsSec() {
     // S.plays: undefined while asked, null without online history, else the history service's answer.
     const p = S.plays;
-    const body = S.playsErr ? `<p class="cap">${esc(S.playsErr)}</p>` : p === undefined ? '<div class="skeleton" style="height:150px;border-radius:14px"></div>'
-      : p?.state === 'done' ? playsHtml(p) + (p.plays ? zoneLine(p.plays) : '') : playsMissing(p);
-    return `<section class="container v-sec" id="v-plays-sec"><div class="sec-head"><div><h2>How this map plays</h2><p class="lede">${playsNote}</p></div></div>${body}</section>`;
+    const body = S.playsErr ? `<p class="cap">${esc(S.playsErr)}</p>` : p === undefined ? '<div class="skeleton" style="height:150px;border-radius:5px"></div>'
+      : p?.state === 'done' ? playsHtml(p) : playsMissing(p);
+    if (playsFolded()) return '<div id="v-plays-sec" hidden></div>';
+    return `<div id="v-plays-sec"><div class="sec-head"><div><h2 data-tip="<b>How it plays</b><small>${playsNote}</small>">How it plays</h2></div></div>${body}</div>`;
   }
+  // How it plays can be put away, the preview then taking the whole width; kept in this browser for the next map.
+  const PLAYS_FOLD = 'rhythiax_exodus_plays_folded';
+  const playsFolded = () => { try { return localStorage.getItem(PLAYS_FOLD) === '1'; } catch (_) { return false; } };
+  function foldPlays() {
+    try { if (playsFolded()) localStorage.removeItem(PLAYS_FOLD); else localStorage.setItem(PLAYS_FOLD, '1'); } catch (_) {}
+    redraw('.v-mpg', previewSec());
+  }
+  // The heading row runs over both columns, so the preview and How it plays start level.
+  const previewSec = () => `<section class="container v-sec v-mpg ${playsFolded() ? 'folded' : ''}"><div class="v-mph"><h2>Preview</h2>
+      <button class="link v-mpf" type="button" data-plays-fold aria-expanded="${!playsFolded()}">${playsFolded() ? 'Show how it plays' : 'Hide how it plays'}<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="${playsFolded() ? 'M15 6l-6 6 6 6' : 'M9 6l6 6-6 6'}"/></svg></button></div>
+      <div id="v-preview-sec">${slot()}${speedBar()}</div>${playsSec()}${zoneSec()}</section>`;
+  const zoneSec = () => `<div class="v-mpz" id="v-zone-sec">${S.plays?.state === 'done' && S.plays.plays ? `<small>Map timeline · click a part to play it</small>${zoneLine(S.plays.plays)}` : ''}</div>`;
   // The map's parts in order ([start ms, end ms, type, notes] from the history service); a click plays the
   // preview from there.
   const zoneKind = type => (/jump/i.test(type) ? 'jump' : /tech/i.test(type) ? 'tech' : 'stream');
@@ -215,7 +231,7 @@ function map(host, ctx) {
     const form = me ? formHtml(null)
       : '<div class="v-form out"><span class="cap">Sign in to post a comment.</span><button class="btn" type="button" data-native-click="Sign in">Sign in</button></div>';
     const one = x => `<article class="v-com ${x.reply ? 'reply' : ''}"><a href="/player/${esc(x.userId)}">${av(x.avatar)}</a><div><header><a href="/player/${esc(x.userId)}"><b>${esc(x.username)}</b></a><span class="cap" data-tip="<b>${esc(fullDate(x.at))}</b>">${esc(ago(x.at))}</span>${me && !x.reply ? `<button class="link v-com-act" type="button" data-reply="${esc(x.id)}" aria-expanded="${S.replyTo === x.id}" aria-label="Reply to ${esc(x.username || 'Unknown user')}">Reply</button>` : ''}</header><p>${esc(x.text.trim()).replace(/\n/g, '<br>')}</p>${me && S.replyTo === x.id ? formHtml(x) : ''}</div></article>`;
-    const list = c == null ? '<div class="skeleton" style="height:60px;border-radius:12px"></div>' : c === false ? '<p class="cap">The comments did not load.</p>' : !c.length ? '<p class="cap">No comments yet.</p>'
+    const list = c == null ? '<div class="skeleton" style="height:60px;border-radius:5px"></div>' : c === false ? '<p class="cap">The comments did not load.</p>' : !c.length ? '<p class="cap">No comments yet.</p>'
       : commentThread(c).map(one).join('');
     return `<section class="container v-sec" id="v-com-sec"><div class="sec-head"><div><h2>Comments</h2></div></div>${form}<div class="v-coms">${list}</div></section>`;
   }
@@ -230,8 +246,8 @@ function map(host, ctx) {
   function render() {
     const d = S.d;
     morph($('#hero'), hero(d.map));
-    morph($('#body'), `<div class="v-page ${S.enter ? 'enter' : ''}">${about(d.map)}${playsSec()}
-      <section class="container v-sec" id="v-preview-sec"><div class="sec-head"><div><h2>Map preview</h2></div></div>${slot()}${speedBar()}</section>
+    morph($('#body'), `<div class="v-page ${S.enter ? 'enter' : ''}">${about(d.map)}
+      ${previewSec()}
       ${boardSec()}${commentsSec()}<div style="height:96px"></div></div>`);
     S.dock?.release();
     S.dock = ctx.dock($('#v-dock'));
@@ -250,8 +266,14 @@ function map(host, ctx) {
 
   async function loadBoard(mode, country = S.country, friends = S.friends) {
     S.mode = mode; S.country = country; S.friends = friends; S.busy = true; redraw('#v-board-sec', boardSec());
+    // The country stays in the address as on Rhythia, so a reload or a shared link opens the same board.
+    const p = new URLSearchParams(location.search);
+    if (country) p.set('country', country); else p.delete('country');
+    const url = location.pathname + (p.toString() ? `?${p}` : '') + location.hash;
+    if (url !== location.pathname + location.search + location.hash) history.replaceState(history.state, '', url);
     try {
-      const d = await Data().mapPage(id, mode, S.me?.id || 0, ac.signal, !country, country, friends);
+      // Only the Lock Global board is saved: it is the one a visit paints first (load()).
+      const d = await Data().mapPage(id, mode, S.me?.id || 0, ac.signal, !country && mode === 'normal', country, friends);
       if (ac.signal.aborted || S.mode !== mode || S.country !== country || S.friends !== friends) return;
       S.d = {...S.d, scores: d.scores, mine: d.mine, map: d.map};
     } catch (err) {
@@ -267,7 +289,7 @@ function map(host, ctx) {
     if (ac.signal.aborted) return;
     // A saved page is the Global board: shown faded while a country's board loads.
     if (snap) { S.d = snap; S.busy = Boolean(S.country); render(); }
-    else $('#body').innerHTML = '<div class="container v-sk"><div class="skeleton" style="height:220px;border-radius:22px"></div><div class="skeleton" style="height:160px;border-radius:16px;margin-top:24px"></div></div>';
+    else $('#body').innerHTML = '<div class="container v-sk"><div class="skeleton" style="height:220px;border-radius:6px"></div><div class="skeleton" style="height:160px;border-radius:6px;margin-top:24px"></div></div>';
     let d = null;
     try { d = await Data().mapPage(id, 'normal', S.me?.id || 0, ac.signal, !S.country, S.country); } catch (err) {
       if (ac.signal.aborted) return;
@@ -294,7 +316,7 @@ function map(host, ctx) {
     S.playsErr = '';
     try { S.plays = await Data().mapPlays(S.d.map.hash, S.d.map.id, ac.signal, S.d.map.file); } catch (err) { if (ac.signal.aborted) return; S.playsErr = err.message || 'The history service did not answer.'; }
     if (ac.signal.aborted) return;
-    redraw('#v-plays-sec', playsSec());
+    redraw('#v-plays-sec', playsSec()); redraw('#v-zone-sec', zoneSec());
   }
 
   // Add to collection (core/kit.js pickCollection) and Add to an Atlas collection share the shell's dialog.
@@ -305,7 +327,7 @@ function map(host, ctx) {
   let atlasPick = null;
   function atlasPickHtml() {
     const p = atlasPick, list = p.list;
-    const body = list === false ? '<p class="cap">Atlas did not answer. Is it still running?</p>' : !list ? '<div class="skeleton" style="height:120px;border-radius:12px"></div>'
+    const body = list === false ? '<p class="cap">Atlas did not answer. Is it still running?</p>' : !list ? '<div class="skeleton" style="height:120px;border-radius:5px"></div>'
       : list.length ? `<div class="v-colls">${list.map(x => `<button type="button" class="v-coll" data-atlas-coll="${esc(x.id)}" ${p.busy ? 'disabled' : ''}><b>${esc(x.name)}</b><span class="cap num">${p.busy === String(x.id) ? 'Adding…' : `${fmt(x.maps)} ${x.maps === 1 ? 'map' : 'maps'}`}</span></button>`).join('')}</div>`
       : '<p class="cap">No Atlas collections yet. Name your first one.</p>';
     return `<div class="cmp-head"><h2 id="cmp-title">Add to an Atlas collection</h2>${closeBtn}</div><div class="cmp-body"><p class="cap v-collmap">${esc(S.d.map.title)}</p>${body}
@@ -329,8 +351,67 @@ function map(host, ctx) {
     dlg.close(); ui.toast(r.added ? `Added to ${r.name} in Atlas.` : `Already in ${r.name} in Atlas.`);
   }
   dlg.addEventListener('submit', e => { if (e.target.id === 'atl-new') { e.preventDefault(); const name = dlg.querySelector('#atl-name')?.value.trim(); if (name) atlasAdd({name}); } }, sig);
-  dlg.addEventListener('close', () => { if (atlasPick) { atlasPick = null; dlg.classList.remove('v-colldlg'); } if (team) { team = null; dlg.classList.remove('cd-dlg'); } }, sig);
+  dlg.addEventListener('close', () => { if (atlasPick) { atlasPick = null; dlg.classList.remove('v-colldlg'); } if (team || editing) { team = null; editing = null; dlg.classList.remove('cd-dlg'); } }, sig);
   // Qualify (a confirm) and Veto (a reason) for Team Ranked.
+  // Edit map: the owner's description, content label and online offset, saved together (only what changed), and
+  // deleting the map after a second click. The map file and the background video open Rhythia's own Update window.
+  const DESC_MAX = 2500;
+  let editing = null;
+  function editHtml() {
+    const E = editing, off = E.busy ? 'disabled' : '';
+    return `<div class="cmp-head"><h2 id="cmp-title">Edit map</h2>${closeBtn}</div><form class="cmp-body cd-body" id="em-form">
+      <label class="cd-field"><span>Description</span><textarea id="em-desc" rows="5" maxlength="${DESC_MAX}" ${off}>${esc(E.description)}</textarea><small class="cap num">${E.description.length} / ${fmt(DESC_MAX)}</small></label>
+      <label class="b-switch"><input type="checkbox" id="em-explicit" ${E.explicit ? 'checked' : ''} ${off}><i aria-hidden="true"></i><span>Explicit content<small>Help players know what to expect from this map.</small></span></label>
+      <label class="cd-field"><span>Online offset</span><input id="em-offset" type="text" inputmode="numeric" value="${esc(E.offset)}" placeholder="Offset in milliseconds" ${off}><small class="cap">Shifts the notes of the map, in milliseconds.</small></label>
+      <div class="cd-acts"><button class="btn" type="button" data-close>Cancel</button><button class="btn primary" type="submit" ${off}>${E.busy === 'save' ? 'Saving…' : 'Save changes'}</button></div>
+      <div class="em-more"><b>Map file and background video</b><p class="cap">Updating the file resets the map's plays to 0.</p><button class="btn" type="button" data-native-click="Update" ${off}>Open Rhythia's Update window</button></div>
+      <div class="em-danger"><b>Delete map</b><p class="cap">This deletes the map for good.</p><button class="btn danger" type="button" data-em-delete ${off}>${E.busy === 'delete' ? 'Deleting…' : E.sure ? 'Delete for good' : 'Delete map'}</button></div></form>`;
+  }
+  function openEdit() {
+    const m = S.d.map;
+    editing = {description: m.description || '', explicit: Boolean(m.explicit), offset: String(m.offset || 0), sure: false, busy: ''};
+    dlg.setAttribute('aria-labelledby', 'cmp-title'); dlg.classList.add('cd-dlg');
+    dlg.innerHTML = editHtml(); dlg.showModal(); dlg.querySelector('#em-desc')?.focus();
+  }
+  async function editSave() {
+    const E = editing, m = S.d?.map;
+    if (!E || E.busy || !m) return;
+    const offset = E.offset.trim();
+    if (!/^-?\d+$/.test(offset) || Math.abs(Number(offset)) > 2147483647) { ui.toast('Enter the offset as a whole number of milliseconds.'); return; }
+    const fields = {};
+    if (E.description !== (m.description || '')) fields.description = E.description;
+    if (E.explicit !== Boolean(m.explicit)) fields.explicit = E.explicit;
+    if (Number(offset) !== (m.offset || 0)) fields.offset = Number(offset);
+    if (!Object.keys(fields).length) { dlg.close(); return; }
+    E.busy = 'save'; morph(dlg, editHtml());
+    try {
+      await Data().editMap(id, fields);
+      dlg.close(); ui.toast('Map saved.'); load();
+    } catch (err) {
+      if (editing) { editing.busy = ''; morph(dlg, editHtml()); }
+      ui.toast(`Could not save the map: ${failure(err)}`);
+    }
+  }
+  async function editDelete() {
+    const E = editing;
+    if (!E || E.busy) return;
+    if (!E.sure) { E.sure = true; morph(dlg, editHtml()); return; }
+    E.busy = 'delete'; morph(dlg, editHtml());
+    try {
+      await Data().deleteMap(id);
+      dlg.close(); ui.toast('Map deleted.'); ctx.go('/maps');
+    } catch (err) {
+      if (editing) { editing.busy = ''; editing.sure = false; morph(dlg, editHtml()); }
+      ui.toast(`Could not delete the map: ${failure(err)}`);
+    }
+  }
+  dlg.addEventListener('change', e => { if (editing && e.target.id === 'em-explicit') editing.explicit = e.target.checked; }, sig);
+  dlg.addEventListener('submit', e => { if (e.target.id === 'em-form') { e.preventDefault(); editSave(); } }, sig);
+  dlg.addEventListener('input', e => {
+    if (!editing) return;
+    if (e.target.id === 'em-desc') { editing.description = e.target.value; const c = e.target.parentElement.querySelector('small'); if (c) c.textContent = `${e.target.value.length} / ${fmt(DESC_MAX)}`; }
+    else if (e.target.id === 'em-offset') editing.offset = e.target.value;
+  }, sig);
   let team = null;
   function teamHtml() {
     const q = team.kind === 'qualify';
@@ -357,7 +438,7 @@ function map(host, ctx) {
       load();
     } catch (err) {
       if (team) { team.busy = false; morph(dlg, teamHtml()); }
-      ui.toast(`Could not ${kind}: ${String(err.message || '').replace(/^\w+: /, '')}`);
+      ui.toast(`Could not ${kind}: ${failure(err)}`);
     }
   }
   dlg.addEventListener('submit', e => { if (e.target.id === 'tr-form') { e.preventDefault(); teamSave(); } }, sig);
@@ -367,14 +448,20 @@ function map(host, ctx) {
 
   R.addEventListener('click', e => {
     if (e.target.closest('[data-native-x]')) return ctx.showNative();
+    // Rhythia's own window opens in place of this one (kit.js clicks its button); after its Update window the map is
+    // read again, as a new file or video changes it.
+    if (e.target.closest('#cmp [data-native-click]')) dlg.close();
+    if (e.target.closest('#cmp [data-native-click="Update"]')) ctx.afterNativeDialog(() => { if (!ac.signal.aborted) load(); });
     if (e.target.closest('[data-collect]')) return openPick();
     if (e.target.closest('[data-atlas-collect]')) return openAtlasPick();
     const ac2 = e.target.closest('[data-atlas-coll]');
     if (ac2 && !ac2.disabled) return atlasAdd({collection: Number(ac2.dataset.atlasColl)});
     const on = e.target.closest('[data-online]');
-    if (on) { RhythiaX.ExodusKit.turnOnline(on, e, ui.toast, () => { S.plays = undefined; redraw('#v-plays-sec', playsSec()); loadPlays(); }, ac.signal); return; }
+    if (on) { RhythiaX.ExodusKit.turnOnline(on, e, ui.toast, () => { S.plays = undefined; redraw('#v-plays-sec', playsSec()); redraw('#v-zone-sec', zoneSec()); loadPlays(); }, ac.signal); return; }
     const trb = e.target.closest('[data-tr]');
     if (trb) return openTeam(trb.dataset.tr);
+    if (e.target.closest('[data-edit-map]')) return openEdit();
+    if (e.target.closest('[data-em-delete]')) return editDelete();
     if (e.target.closest('#cmp [data-close]')) { dlg.close(); return; }
     const m = e.target.closest('[data-mode]');
     if (m) { if (m.dataset.mode !== S.mode) loadBoard(m.dataset.mode); return; }
@@ -389,6 +476,7 @@ function map(host, ctx) {
     const rp = e.target.closest('[data-reply]');
     if (rp) return openReply(rp.dataset.reply);
     if (e.target.closest('[data-reply-cancel]')) { S.replyTo = null; S.draft.reply = ''; redraw('#v-com-sec', commentsSec()); return; }
+    if (e.target.closest('[data-plays-fold]')) { foldPlays(); $('[data-plays-fold]')?.focus({focusVisible: e.detail === 0}); return; }
     const sp = e.target.closest('[data-speed]');
     if (sp) { ask('speed', Number(sp.dataset.speed)).then(() => setTimeout(watchNow, 120)); return; }
     const z = e.target.closest('[data-zone]');
@@ -429,7 +517,7 @@ function map(host, ctx) {
     } catch (err) {
       S.posting = '';
       redraw('#v-com-sec', commentsSec());
-      ui.toast(`Could not post (${String(err.message || '').replace(/^postBeatmapComment: /, '')}).`);
+      ui.toast(`Could not post: ${failure(err)}`);
     }
   }, sig);
   load();
@@ -442,6 +530,28 @@ function map(host, ctx) {
 }
 
 const css = `
+/* Preview and how the map plays side by side, the map's parts under both. */
+.v-mpg{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);gap:20px 40px;align-items:start}
+.v-mpg .sec-head{margin-bottom:14px}
+.v-mpg h2{margin:0;font-size:22px}
+.v-mph{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:-6px}
+.v-mpf{display:inline-flex;align-items:center;gap:4px;font-size:13.5px;font-weight:600}
+.v-mpf .ico{width:15px;height:15px}
+.v-mpg.folded{grid-template-columns:minmax(0,1fr)}
+.v-mpg #v-plays-sec .sec-head{margin-bottom:12px}
+.v-mpg .v-plays{gap:12px}
+.v-mpg .v-facts{flex-direction:column;gap:0;margin-top:6px;border-top:1px solid var(--line)}
+.v-mpg .v-facts > div{justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}
+.v-mpg .v-facts small{font-size:13.5px;color:var(--text-2)}
+.v-mpg .v-pbar{margin-top:10px}
+.v-mpg .v-tneed{margin:0;align-items:flex-start;text-align:left}
+.v-mpz{grid-column:1/-1}
+.v-mpz:empty{display:none}
+.v-mpz > small{display:block;font-size:12.5px;font-weight:600;color:var(--muted)}
+.v-mpz .v-zl{margin-top:4px}
+[data-variant="float"] #v-plays-sec{padding:18px 20px;border-radius:var(--r);background:var(--panel);box-shadow:inset 0 0 0 1px var(--lift-edge),var(--lift)}
+[data-variant="float"] .v-mpg .v-facts > div:last-child{border-bottom:0}
+@media (max-width:900px){.v-mpg{grid-template-columns:1fr}}
 .v-ranksec{display:grid;gap:12px;margin-top:28px}
 .v-rank{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:20px 24px}
 .v-rank > div{display:flex;flex-direction:column;gap:4px;min-width:0}

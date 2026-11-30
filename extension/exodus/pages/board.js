@@ -151,7 +151,7 @@ function table() {
         : `<span class="b-mv none" data-tip="<b>No history yet</b><small>Not tracked long enough</small>">·</span>`;
       return `<a class="b-row ${mine ? 'me' : ''} ${u.verified ? 'sup' : ''}" href="/player/${esc(u.id)}" style="--i:${Math.min(i, 30)}">${u.verified ? SUP_BG : ''}
         <span class="pos num ${pos <= 3 ? 'p' + pos : ''}">${fmt(pos)}</span>${mv}
-        <span class="who">${u.flag ? `<img class="b-flag" src="${SITE}/flags/${esc(u.flag)}.svg" alt="${esc(u.flag)}">` : ''}<i class="av" style="background-image:${cssUrl(u.avatar)}"></i><b>${esc(u.username)}</b>${idle}${titleImg(u[rpK], u[posK])}${u.clan ? `<span class="tag">${esc(u.clan.acronym)}</span>` : ''}${u.verified ? HEART : ''}</span>
+        <span class="who">${u.flag ? `<img class="b-flag" src="${SITE}/flags/${esc(u.flag)}.svg" alt="${esc(u.flag)}" ${u.flag !== S.q.flag ? `data-link="${esc(urlOf({...S.q, flag: u.flag, page: 1}))}" data-tip="<b>${esc(country(u.flag))}</b><small>Open its leaderboard</small>"` : ''}>` : ''}<i class="av" style="background-image:${cssUrl(u.avatar)}"></i><b>${esc(u.username)}</b>${idle}${titleImg(u[rpK], u[posK])}${u.clan ? `<span class="tag" data-link="/clans/${esc(u.clan.id)}" data-tip="<b>Open the clan</b>">${esc(u.clan.acronym)}</span>` : ''}${u.verified ? HEART : ''}</span>
         ${showTrend ? spark(u) : ''}
         <span class="rp num">${fmt(u[rpK], 2)}</span><span class="pc num">${fmt(u.plays)}</span></a>`;
     }).join('')}</div>`;
@@ -266,10 +266,10 @@ return {
 };
 
 RhythiaX.ExodusBoard.css = `
-.b-me{display:flex;align-items:center;gap:14px;min-width:240px;padding:14px 18px;border-radius:16px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line)}
+.b-me{display:flex;align-items:center;gap:14px;min-width:240px;padding:14px 18px;border-radius:6px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line)}
 .b-me.out{flex-direction:column;align-items:flex-start;gap:10px;max-width:280px}
 .b-me.out p{margin:0;color:var(--text-2)}
-.b-me-av{width:52px;height:52px;border-radius:16px;flex:none;background:var(--panel-3) center/cover}
+.b-me-av{width:52px;height:52px;border-radius:6px;flex:none;background:var(--panel-3) center/cover}
 .b-me small{display:block;font-size:12.5px;color:var(--muted)}
 .b-me strong{display:block;font-size:26px;font-weight:800;letter-spacing:-.02em;line-height:1.15}
 .b-link{padding:0;border:0;background:none;color:var(--accent-2);font:inherit;font-weight:600;font-size:13px;cursor:pointer}
@@ -285,10 +285,16 @@ RhythiaX.ExodusBoard.css = `
 .b-hls-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
 .b-hls-head h2{margin:0;font-size:17px;font-weight:700}
 .b-hls-head h2 span{color:var(--muted);font-weight:500}
-.b-hls-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
-.b-hl{display:flex;flex-direction:column;gap:6px;min-width:0;padding:16px 18px;border-radius:16px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line)}
+/* What moved on this page: the facts side by side between rules, on one panel in Floating. */
+.b-hls-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+[data-variant="float"] .b-hls-row{border-radius:var(--r);background:var(--panel);box-shadow:inset 0 0 0 1px var(--lift-edge),var(--lift)}
+[data-variant="lines"] .b-hls-row{border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
+.b-hl{display:flex;flex-direction:column;gap:6px;min-width:0;padding:16px 20px;border-left:1px solid var(--line)}
+.b-hl:first-child{border-left:0}
+[data-variant="lines"] .b-hl{border-left-color:var(--rule)}
+[data-variant="lines"] .b-hl:first-child{padding-left:2px}
 .b-hl > small{font-size:12.5px;font-weight:600;color:var(--muted)}
-.b-hl strong{font-size:24px;font-weight:800;letter-spacing:-.02em;line-height:1.1}
+.b-hl strong{font-size:20px;font-weight:800;letter-spacing:-.02em;line-height:1.1}
 .b-hl strong.up{color:var(--good)}.b-hl strong.down{color:var(--bad)}
 .b-hl > span{font-size:12.5px;color:var(--text-2)}
 .b-hl p{margin:6px 0 0}
@@ -299,9 +305,6 @@ RhythiaX.ExodusBoard.css = `
 .b-race{display:flex;align-items:center;gap:8px;min-width:0}
 .b-race > span{font-size:12px;color:var(--muted);flex:none}
 .b-race .b-hl-who{flex:1 1 0}
-[data-variant="lines"] .b-hls-row{gap:0;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
-[data-variant="lines"] .b-hl{background:none;box-shadow:none;border-radius:0;border-left:1px solid var(--rule);padding:16px 20px}
-[data-variant="lines"] .b-hl:first-child{border-left:0;padding-left:2px}
 .b-table{margin-top:28px}
 .b-panel{padding:8px 12px;transition:opacity .2s}
 .b-panel.busy{opacity:.6;transition:opacity .2s .35s}
@@ -309,13 +312,13 @@ RhythiaX.ExodusBoard.css = `
 .b-cols.trend,.b-rows.trend .b-row{grid-template-columns:52px 64px minmax(0,1fr) 96px 120px 110px}
 .b-cols{padding:10px 12px;font-size:12px;font-weight:600;color:var(--muted);border-bottom:1px solid var(--line)}
 .b-cols span:nth-last-child(-n+2){text-align:right}
-.b-row{position:relative;padding:9px 12px;border-radius:10px;transition:background-color .15s}
+.b-row{position:relative;padding:9px 12px;border-radius:4px;transition:background-color .15s}
 .b-row + .b-row{box-shadow:0 -1px 0 var(--line)}
 .b-row:hover{background:rgba(var(--ink),.045)}
 .b-row.me{background:var(--accent-soft)}
 .b-row.sup{margin:3px 0;overflow:hidden;color:#fff;background:#141516}
 .b-row.sup + .b-row,.b-row + .b-row.sup{box-shadow:none}
-.b-row.sup::after{content:"";position:absolute;inset:0;border-radius:10px;box-shadow:inset 0 0 0 2px rgba(192,132,252,.3);pointer-events:none}
+.b-row.sup::after{content:"";position:absolute;inset:0;border-radius:4px;box-shadow:inset 0 0 0 2px rgba(192,132,252,.3);pointer-events:none}
 .b-row.sup > :not(.b-supbg){position:relative}
 .b-row.sup .pc,.b-row.sup .pos:not(.p1):not(.p2):not(.p3){color:rgba(255,255,255,.75)}
 .b-row.sup:hover .b-supbg img{filter:brightness(1.12)}
@@ -323,8 +326,8 @@ RhythiaX.ExodusBoard.css = `
 .b-supbg img{transition:filter .15s}
 .b-heart{height:20px;width:auto;flex:none;margin-left:2px}
 .b-tt{width:20px;height:20px;flex:none;object-fit:contain}
-.b-mvsk{display:inline-block;width:34px;height:12px;border-radius:5px;vertical-align:middle}
-.b-spark.wait{height:12px;width:72px;border-radius:5px}
+.b-mvsk{display:inline-block;width:34px;height:12px;border-radius:2px;vertical-align:middle}
+.b-spark.wait{height:12px;width:72px;border-radius:2px}
 .b-row.sk{display:block;padding:14px 12px}
 .b-row .pos{font-weight:750;font-size:15px;color:var(--muted);text-align:center}
 .b-row .pos.p1{color:#e2b43a}.b-row .pos.p2{color:#b6c0cd}.b-row .pos.p3{color:#d08a5c}
@@ -335,8 +338,8 @@ RhythiaX.ExodusBoard.css = `
 .b-row .who b{font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .b-row .av{width:30px;height:30px;border-radius:50%;flex:none;background:var(--panel-3) center/cover}
 .b-flag{width:20px;border-radius:2px;flex:none}
-.b-row .tag{flex:none;padding:1px 6px;border-radius:5px;font-size:11px;font-weight:700;color:var(--muted);box-shadow:inset 0 0 0 1px var(--line-2)}
-.b-row .b-idle{flex:none;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:650;color:var(--muted);background:rgba(var(--ink),.06);cursor:help}
+.b-row .tag{flex:none;padding:1px 6px;border-radius:2px;font-size:11px;font-weight:700;color:var(--muted);box-shadow:inset 0 0 0 1px var(--line-2)}
+.b-row .b-idle{flex:none;padding:1px 7px;border-radius:4px;font-size:11px;font-weight:650;color:var(--muted);background:rgba(var(--ink),.06);cursor:help}
 .b-row:has(.b-idle) .av{opacity:.7}
 .b-row .rp{text-align:right;font-weight:700}
 .b-row .pc{text-align:right;color:var(--text-2)}

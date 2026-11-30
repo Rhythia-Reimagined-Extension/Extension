@@ -33,48 +33,43 @@ function score(host, ctx) {
           <span data-tip="<b>${esc(fullDate(s.at))}</b>">${esc(ago(s.at))}</span>${m ? `<span>mapped by <a href="/player/${esc(m.mapperId)}">${esc(m.mapper)}</a></span>` : ''}</p>
         <div class="v-chips"><span class="v-chip" style="--c:${dc}">${dl}</span>${m ? `<span class="v-chip" style="--c:${status(m)[1]}">${status(m)[0]}</span><span class="v-chip plain num">★ ${fmt(m.stars, 2)}</span>` : ''}
           <span class="v-chip plain"><img src="${SITE}/${MODES[d.mode][1]}" alt="">${MODES[d.mode][0]}</span>${s.passed === false ? '<span class="v-chip" style="--c:var(--bad)">Failed</span>' : ''}${mods(s)}</div>
+        ${/^https:\/\//.test(s.replay || '') ?`<div class="v-act"><a class="btn" href="${esc(s.replay)}" target="_blank" rel="noopener" download><svg class="ico" aria-hidden="true"><use href="#i-dl"/></svg>Download replay</a></div>` : ''}
       </div></div>
-      <div class="container"><div class="v-kpis">
-        <div><small>Accuracy</small><b class="num">${accTxt(s.acc)}</b></div>
-        <div><small>Rhythm points</small><b class="num">${fmt(s.rp)}</b></div>
-        <div><small>Misses</small><b class="num ${s.misses ? 'bad' : ''}">${fmt(s.misses)}</b></div>
-        <div><small>Notes hit</small><b class="num">${fmt(Math.max(0, (s.notes || 0) - (s.misses || 0)))}<span> / ${fmt(s.notes)}</span></b></div>
-        <div><small>Speed</small><b class="num">${fmt(s.speed, 2)}×</b></div>
-      </div></div></section>`;
+      <div class="container"><div class="v-kpis" id="v-stand">${strip(d)}</div></div></section>`;
   }
 
-  // Where this play stands: its place on the map, the gap to first, and the player's day around it.
-  function stands(d) {
-    const s = d.score, best = d.best, top = d.top[0], cards = [];
-    if (best && best.id === s.id) cards.push(['Place on this map', `<strong class="num">#${fmt(best.place)}</strong><span>of ${fmt(best.total)} players · ${d.mode === 'spin' ? 'Spin' : 'Lock'}</span><p class="cap">This is ${esc(s.username)}’s best on this map.</p>`]);
-    else if (best) cards.push(['Place on this map', `<strong class="num">Not their best</strong><span>Their best here is <a href="/score/${esc(best.id)}">#${fmt(best.place)} of ${fmt(best.total)}</a></span><p class="cap">${accTxt(best.acc)} · ${fmt(best.rp)} RP · ${esc(ago(best.at))}</p>`]);
-    else cards.push(['Place on this map', `<strong class="num">—</strong><p class="cap">${d.map ? 'Rhythia lists no best score for this player here.' : 'Rhythia did not say which map this is.'}</p>`]);
-    if (top) {
-      if (top.id === s.id) cards.push(['Against first place', `<strong class="num good">First place</strong>`]);
-      else {
-        const dRp = (s.rp || 0) - (top.rp || 0), dAcc = (s.acc || 0) - (top.acc || 0);
-        cards.push(['Against first place', `<strong class="num">${dRp < 0 ? '−' : '+'}${fmt(Math.abs(dRp))} RP</strong><span>${dAcc < 0 ? '−' : '+'}${fmt(Math.abs(dAcc), 2)}% accuracy, ${fmt(s.misses)} vs ${fmt(top.misses)} misses</span>
-          <a class="v-mini" href="/score/${esc(top.id)}">${av(top.avatar)}<b>${esc(top.username)}</b><span class="num">${fmt(top.rp)} RP · ${accTxt(top.acc)}</span></a>`]);
-      }
+  // One strip: the play's RP and misses, where it stands on its map, and the player's day around it.
+  function strip(d) {
+    const s = d.score, best = d.best, top = d.top[0], cell = (label, value, sub = '', tip = '') => `<div ${tip ? `data-tip="${tip}"` : ''}><small>${label}</small><b class="num">${value}</b>${sub ? `<span class="ks">${sub}</span>` : ''}</div>`;
+    const hit = Math.max(0, (s.notes || 0) - (s.misses || 0)), cells = [
+      cell('Rhythm points', fmt(s.rp)),
+      cell('Misses', `<span class="${s.misses ? 'bad' : ''}">${fmt(s.misses)}</span>`, `${fmt(hit)} / ${fmt(s.notes)} hit`),
+      best && best.id === s.id ? cell('Place on this map', `#${fmt(best.place)}`, `of ${fmt(best.total)} players`, `<b>${esc(s.username)}’s best on this map</b><small>${d.mode === 'spin' ? 'Spin' : 'Lock'}</small>`)
+        : best ? cell('Place on this map', 'Not their best', `<a href="/score/${esc(best.id)}">Best: #${fmt(best.place)} of ${fmt(best.total)}</a>`, `<b>Their best here</b><small>${accTxt(best.acc)} · ${fmt(best.rp)} RP · ${esc(ago(best.at))}</small>`)
+        : cell('Place on this map', '—', '', `<b>${d.map ? 'Rhythia lists no best score for this player here' : 'Rhythia did not say which map this is'}</b>`),
+    ];
+    // First place already says it all; otherwise the gap to it, and who holds it.
+    if (top && top.id !== s.id) {
+      const dRp = (s.rp || 0) - (top.rp || 0), dAcc = (s.acc || 0) - (top.acc || 0);
+      cells.push(cell('Against first place', `${dRp < 0 ? '−' : '+'}${fmt(Math.abs(dRp))} RP`, `<a href="/score/${esc(top.id)}">${esc(top.username)}</a> · ${dAcc < 0 ? '−' : '+'}${fmt(Math.abs(dAcc), 2)}%`, `<b>${esc(top.username)}: ${fmt(top.rp)} RP · ${accTxt(top.acc)}</b><small>${fmt(s.misses)} vs ${fmt(top.misses)} misses</small>`));
     }
-    cards.push(['The day of this play', dayHtml(d)]);
-    return `<section class="container v-sec" id="v-stand-sec"><div class="sec-head"><div><h2>How it stands</h2></div></div>
-      <div class="v-cards">${cards.map(([h, b]) => `<div class="v-card"><small>${h}</small>${b}</div>`).join('')}</div></section>`;
+    cells.push(dayCell(d, cell));
+    return cells.join('');
   }
   // From the community history (Reimagined's VPS), with the same consent as everywhere else.
-  function dayHtml(d) {
-    if (!S.allowed) return '<strong class="num">—</strong><p class="cap">Turn on community history in the Reimagined popup to see RP and rank around this day.</p>';
-    if (S.hist === undefined) return '<div class="skeleton" style="width:70%;height:26px;margin-top:6px"></div><div class="skeleton" style="width:90%;margin-top:10px"></div>';
-    if (S.hist === null) return '<strong class="num">—</strong><p class="cap">The community history did not answer.</p>';
+  function dayCell(d, cell) {
+    const none = tip => cell('That day', '—', '', `<b>${tip}</b>`);
+    if (!S.allowed) return none('Turn on community history in the Reimagined popup to see RP and rank around this day');
+    if (S.hist === undefined) return cell('That day', '<i class="skeleton" style="display:block;width:90px;height:24px;margin-top:4px"></i>');
+    if (S.hist === null) return none('The community history did not answer');
     const day = when(d.score.at).toISOString().slice(0, 10), list = S.hist.filter(x => x.skillPoints > 0);
-    if (!list.length) return '<strong class="num">—</strong><p class="cap">No history for this player yet.</p>';
-    if (day < list[0].date) return `<strong class="num">—</strong><p class="cap">This play is older than the ${list.length} days of history.</p>`;
+    if (!list.length) return none('No history for this player yet');
+    if (day < list[0].date) return none(`This play is older than the ${list.length} days of history`);
     const before = [...list].reverse().find(x => x.date < day), after = list.find(x => x.date > day) || list.find(x => x.date === day);
-    if (!before || !after) return '<strong class="num">—</strong><p class="cap">Not enough history around this day yet.</p>';
+    if (!before || !after) return none('Not enough history around this day yet');
     const dRp = after.skillPoints - before.skillPoints, dRank = (before.globalRank || 0) - (after.globalRank || 0);
-    return `<strong class="num ${dRp > .05 ? 'good' : ''}">${dRp >= 0 ? '+' : '−'}${fmt(Math.abs(dRp), 1)} RP</strong>
-      <span class="num">#${fmt(before.globalRank)} → #${fmt(after.globalRank)}${dRank ? ` (${dRank > 0 ? '▲' : '▼'} ${fmt(Math.abs(dRank))})` : ''}</span>
-      <p class="cap">${esc(before.date)} to ${esc(after.date)}, counting every play that day.</p>`;
+    return cell('That day', `<span class="${dRp > .05 ? 'good' : ''}">${dRp >= 0 ? '+' : '−'}${fmt(Math.abs(dRp), 1)} RP</span>`, `#${fmt(before.globalRank)} → #${fmt(after.globalRank)}${dRank ? ` (${dRank > 0 ? '▲' : '▼'} ${fmt(Math.abs(dRank))})` : ''}`,
+      `<b>${esc(before.date)} to ${esc(after.date)}</b><small>Counting every play that day</small>`);
   }
   // Watching a replay slower: its own speed change, from the speed the play was set at (a 1.45× play at 0.5× runs
   // at 0.725×). Shown once the replay's controls answer.
@@ -88,7 +83,7 @@ function score(host, ctx) {
   function playsSec(d) {
     // S.plays: undefined while asked, null without online history, else the history service's answer.
     const p = S.plays;
-    const body = S.playsErr ? `<p class="cap">${esc(S.playsErr)}</p>` : p === undefined ? '<div class="skeleton" style="height:120px;border-radius:14px"></div>'
+    const body = S.playsErr ? `<p class="cap">${esc(S.playsErr)}</p>` : p === undefined ? '<div class="skeleton" style="height:120px;border-radius:5px"></div>'
       : p?.state === 'done' ? playsHtml(p, d.score.speed || 1) : playsMissing(p);
     return `<section class="container v-sec" id="v-plays-sec"><div class="sec-head"><div><h2>What the map asks</h2><p class="lede">${playsNote}${d.score.speed !== 1 ? ` Speeds are shown at this play’s ${fmt(d.score.speed, 2)}×.` : ''}</p></div>${d.map ? `<a class="v-more" href="/maps/${esc(d.map.id)}">Map page →</a>` : ''}</div>${body}</section>`;
   }
@@ -103,7 +98,7 @@ function score(host, ctx) {
     const d = S.d;
     if (!d) return;
     morph($('#hero'), hero(d));
-    morph($('#body'), `<div class="v-page ${S.enter ? 'enter' : ''}">${stands(d)}
+    morph($('#body'), `<div class="v-page ${S.enter ? 'enter' : ''}">
       <section class="container v-sec"><div class="sec-head"><div><h2>Replay</h2></div></div>${slot()}${speedBar()}</section>
       ${playsSec(d)}${topSec(d)}<div style="height:96px"></div></div>`);
     S.dock?.release();
@@ -126,7 +121,7 @@ function score(host, ctx) {
     const snap = await Data().pageSnapshot(`score:${id}`).catch(() => null);
     if (ac.signal.aborted) return;
     if (snap) { S.d = snap; render(); }
-    else $('#body').innerHTML = '<div class="container v-sk"><div class="skeleton" style="height:200px;border-radius:22px"></div><div class="skeleton" style="height:140px;border-radius:16px;margin-top:24px"></div></div>';
+    else $('#body').innerHTML = '<div class="container v-sk"><div class="skeleton" style="height:200px;border-radius:6px"></div><div class="skeleton" style="height:140px;border-radius:6px;margin-top:24px"></div></div>';
     let d = null;
     try { d = await Data().scorePage(id, ac.signal); } catch (err) {
       if (ac.signal.aborted) return;
@@ -146,7 +141,7 @@ function score(host, ctx) {
     const plays = loadPlays(d);
     S.allowed = await Data().historyAllowed().catch(() => false);
     if (S.allowed) { S.hist = await Data().historyOf(d.score.userId, ac.signal).catch(() => null); }
-    if (!ac.signal.aborted) redraw('#v-stand-sec', stands(d));
+    if (!ac.signal.aborted) morph($('#v-stand'), strip(d));
     await plays;
   }
   // What the map asks, from the history service: by the map's hash and number, as the map page asks (the service

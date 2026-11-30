@@ -237,43 +237,105 @@ var RhythiaX = RhythiaX || {};
         renderTray();
       });
       tray.appendChild(closeBtn);
-      if (list.length === 1) renderNear(tray, list[0]);
+      if (list.length === 1) renderPicker(tray, list[0]);
     });
   }
 
-  // With one player in the tray, the players ranked just above and below them on Rhythia's leaderboard (two
-  // each side), each added with one click. A popover in Rhythia's own look, over the tray.
+  // With one player in the tray, a popover in Rhythia's own look over the tray to add the second: a search by name
+  // (Rhythia's player search, RhythiaX.searchPlayers) and, before anything is typed, the players ranked just above
+  // and below them on Rhythia's leaderboard (two each side). Arrow keys move through the list, Enter in the field
+  // adds the first player found.
   const rankOf = item => parseInt(String(item?.globalRank || '').replace(/[^\d]/g, ''), 10) || 0;
-  async function renderNear(tray, item) {
-    if (!RhythiaX.fetchLeaderboardPlaces) return;
-    // A player just added has no rank stored yet; the profile gives it, as for the chip.
-    let pos = rankOf(item);
-    if (!pos) pos = rankOf(await loader.hydrateProfileMeta(item).catch(() => null));
-    if (!pos || !tray.isConnected || tray.querySelector('.rhythiax-tray-near') || tray.querySelectorAll('.rhythiax-tray-chip').length !== 1) return;
+  const LOADING_ROWS = '<span class="rhythiax-tray-near-row is-load"><span class="rhythiax-tray-near-av"></span><span class="rhythiax-tray-near-line"></span></span>'.repeat(4);
+  async function renderPicker(tray, item) {
+    if (tray.querySelector('.rhythiax-tray-near') || tray.querySelectorAll('.rhythiax-tray-chip').length !== 1) return;
+    const esc = RhythiaX.escapeHtml;
     const box = document.createElement('div');
     box.className = 'rhythiax-tray-near rounded-lg border border-line bg-raised text-white';
     box.setAttribute('role', 'group');
-    box.setAttribute('aria-label', `Players near #${pos}`);
-    box.innerHTML = `<div class="rhythiax-tray-near-head"><span>Near #${pos.toLocaleString('en-US')}</span><small>Add one to compare</small></div>
-      <div class="rhythiax-tray-near-list">${'<span class="rhythiax-tray-near-row is-load"><span class="rhythiax-tray-near-av"></span><span class="rhythiax-tray-near-line"></span></span>'.repeat(4)}</div>`;
+    box.setAttribute('aria-label', 'Add a player to compare');
+    box.innerHTML = `<label class="rhythiax-tray-find"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+        <input type="search" placeholder="Search a player" autocomplete="off" spellcheck="false" aria-label="Search a player to compare"></label>
+      <div class="rhythiax-tray-near-head"><span></span></div>
+      <div class="rhythiax-tray-near-list">${LOADING_ROWS}</div>`;
     tray.prepend(box);
-    RhythiaX.fetchLeaderboardPlaces([pos - 2, pos - 1, pos + 1, pos + 2]).then(rows => {
-      if (!box.isConnected) return;
-      const players = rows.filter(u => u?.id != null && String(u.id) !== String(item.id));
-      if (!players.length) { box.remove(); return; }
-      const tag = n => (n < pos ? `${n === pos - 1 ? 'Just' : pos - n} above` : `${n === pos + 1 ? 'Just' : n - pos} below`);
-      const listEl = box.querySelector('.rhythiax-tray-near-list');
-      listEl.innerHTML = players.map(u => `<button type="button" class="rhythiax-tray-near-row" data-rx-near-add="${RhythiaX.escapeHtml(String(u.id))}" title="Add ${RhythiaX.escapeHtml(u.username || '')} to compare">
+    const head = box.querySelector('.rhythiax-tray-near-head span'), listEl = box.querySelector('.rhythiax-tray-near-list'), input = box.querySelector('input');
+    let near = null, pos = 0, rows = [], seq = 0, timer = 0, asking = null;
+
+    const add = u => {
+      const entry = { id: String(u.id), username: u.username || 'Unknown player', avatar: u.avatar_url || '', globalRank: u.position ? `#${u.position}` : '', countryRank: '', country: u.flag || '' };
+      store.update(items => [...items.filter(x => x.id !== entry.id), entry].slice(-MAX_PLAYERS)).then(renderTray);
+    };
+    // rows: [{ u, tag }], the line under the name is the rank and RP when known (the near list), else the flag.
+    const draw = (title, list, empty) => {
+      head.textContent = title;
+      rows = list;
+      listEl.innerHTML = list.length ? list.map(({ u, tag }, i) => `<button type="button" class="rhythiax-tray-near-row" data-rx-pick="${i}" title="Add ${esc(u.username || '')} to compare">
           <span class="rhythiax-tray-near-av">${template.getAvatarHtml({ avatar: u.avatar_url || '', username: u.username || '' }, false)}</span>
-          <span class="rhythiax-tray-near-who"><b>${RhythiaX.escapeHtml(u.username || 'Unknown player')}</b><small>#${Number(u.position).toLocaleString('en-US')} · ${Number(u.skill_points || 0).toLocaleString('en-US', { maximumFractionDigits: 0 })} RP</small></span>
-          <span class="rhythiax-tray-near-tag">${tag(u.position)}</span></button>`).join('');
-      listEl.querySelectorAll('[data-rx-near-add]').forEach((btn, i) => btn.addEventListener('click', e => {
-        e.stopPropagation();
-        const u = players[i];
-        const entry = { id: String(u.id), username: u.username || 'Unknown player', avatar: u.avatar_url || '', globalRank: `#${u.position}`, countryRank: '', country: u.flag || '' };
-        store.update(items => [...items.filter(x => x.id !== entry.id), entry].slice(-MAX_PLAYERS)).then(renderTray);
-      }));
-    }, () => box.remove());
+          <span class="rhythiax-tray-near-who"><b>${esc(u.username || 'Unknown player')}</b>${u.position
+            ? `<small>#${Number(u.position).toLocaleString('en-US')} · ${Number(u.skill_points || 0).toLocaleString('en-US', { maximumFractionDigits: 0 })} RP</small>`
+            : u.flag ? `<small><img class="rhythiax-tray-near-flag" src="/flags/${esc(u.flag)}.svg" alt=""> ${esc(u.flag)}</small>` : ''}</span>
+          ${tag ? `<span class="rhythiax-tray-near-tag">${tag}</span>` : ''}</button>`).join('')
+        : `<p class="rhythiax-tray-near-empty">${empty}</p>`;
+    };
+    const showNear = () => {
+      if (near === null) { head.textContent = pos ? `Near #${pos.toLocaleString('en-US')}` : 'Players'; listEl.innerHTML = LOADING_ROWS; rows = []; return; }
+      if (near.length) draw(`Near #${pos.toLocaleString('en-US')}`, near, '');
+      else draw('Players', [], 'Type a name to find a player.');
+    };
+    const search = async q => {
+      const mine = ++seq;
+      asking?.abort();
+      asking = typeof AbortController === 'function' ? new AbortController() : null;
+      head.textContent = 'Players';
+      listEl.innerHTML = LOADING_ROWS;
+      rows = [];
+      try {
+        const found = (await RhythiaX.searchPlayers(q, asking?.signal)).filter(u => u?.id != null && String(u.id) !== String(item.id));
+        if (mine !== seq || !box.isConnected) return;
+        draw('Players', found.map(u => ({ u, tag: '' })), 'No players found.');
+      } catch (err) {
+        if (mine !== seq || !box.isConnected || err?.name === 'AbortError') return;
+        draw('Players', [], 'The search did not answer. Try again in a moment.');
+      }
+    };
+
+    listEl.addEventListener('click', e => {
+      const btn = e.target.closest('[data-rx-pick]');
+      if (!btn) return;
+      e.stopPropagation();
+      add(rows[Number(btn.dataset.rxPick)].u);
+    });
+    input.addEventListener('input', () => {
+      clearTimeout(timer);
+      const q = input.value.trim();
+      if (q.length < 2) { seq++; asking?.abort(); showNear(); return; }
+      timer = setTimeout(() => search(q), 250);
+    });
+    box.addEventListener('keydown', e => {
+      const items = [input, ...listEl.querySelectorAll('[data-rx-pick]')];
+      const at = items.indexOf(document.activeElement);
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        items[Math.max(0, Math.min(items.length - 1, at + (e.key === 'ArrowDown' ? 1 : -1)))]?.focus();
+      } else if (e.key === 'Enter' && document.activeElement === input && rows.length) {
+        e.preventDefault();
+        add(rows[0].u);
+      }
+    });
+
+    // A player just added has no rank stored yet; the profile gives it, as for the chip.
+    pos = rankOf(item);
+    if (!pos) pos = rankOf(await loader.hydrateProfileMeta(item).catch(() => null));
+    if (!box.isConnected) return;
+    const fresh = () => box.isConnected && input.value.trim().length < 2;
+    if (!pos || !RhythiaX.fetchLeaderboardPlaces) { near = []; if (fresh()) showNear(); return; }
+    if (fresh()) showNear();
+    const tag = n => (n < pos ? `${n === pos - 1 ? 'Just' : pos - n} above` : `${n === pos + 1 ? 'Just' : n - pos} below`);
+    RhythiaX.fetchLeaderboardPlaces([pos - 2, pos - 1, pos + 1, pos + 2]).then(list => {
+      near = list.filter(u => u?.id != null && String(u.id) !== String(item.id)).map(u => ({ u, tag: tag(u.position) }));
+      if (fresh()) showNear();
+    }, () => { near = []; if (fresh()) showNear(); });
   }
 
   // --- Main Comparison Modal ---

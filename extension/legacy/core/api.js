@@ -284,6 +284,21 @@ RhythiaX.fetchLeaderboardPlaces = async function (places, signal) {
   return want.map(n => rows.find(u => u?.position === n)).filter(Boolean);
 };
 
+// Players whose name matches (Rhythia's enhancedSearch, the search Rhythia's own top bar uses), for Compare's
+// player search: id, username, avatar_url and flag, without their rank. Throws when Rhythia does not answer.
+RhythiaX.searchPlayers = async function (text, signal) {
+  const resp = await (RhythiaX.Net?.fetch || fetch)('https://production.rhythia.com/api/enhancedSearch', {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+    signal,
+    body: JSON.stringify({ text: String(text || '').trim(), limit: 8 }),
+  });
+  if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+  const json = await resp.json();
+  if (json?.error) throw new Error(String(json.error));
+  return Array.isArray(json?.users) ? json.users : [];
+};
+
 RhythiaX.prefetchPlayerData = function (playerId) {
   if (!validPlayerId(playerId)) return;
   // Exodus loads its own profile data.

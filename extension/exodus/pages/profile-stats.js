@@ -23,7 +23,10 @@ function chart(points, {invert = false, f = v => fmt(v), label = '', anim = ''} 
   const x = i => i * W / (points.length - 1);
   const y = v => invert ? T + (v - a) / (b - a) * (Hh - T - B) : Hh - B - (v - a) / (b - a) * (Hh - T - B);
   const d = points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.v).toFixed(1)}`).join('');
-  const ticks = [lo, (lo + hi) / 2, hi];
+  // The lowest, the highest and the middle, each label once: with an almost flat line the middle (or both ends)
+  // would read the same, as #6 twice.
+  const labels = new Set();
+  const ticks = [lo, hi, (lo + hi) / 2].filter(t => !labels.has(f(t)) && labels.add(f(t))).sort((p, q) => p - q);
   const id = 'g' + Math.random().toString(36).slice(2, 7);
   return `<div class="chart-wrap">${ticks.map(t => `<span class="yl num" style="top:${(y(t) / Hh * 100).toFixed(2)}%">${f(t)}</span>`).join('')}
     <svg class="chart draw ${anim}" viewBox="0 0 ${W} ${Hh}" preserveAspectRatio="none" role="img" aria-label="${esc(label)}">
@@ -35,26 +38,34 @@ function chart(points, {invert = false, f = v => fmt(v), label = '', anim = ''} 
 }
 const rangePills = () => `<div class="pills" aria-label="Period">${[[7,'7 days'],[30,'30 days'],[0,'All']].map(([k, l]) => `<button type="button" aria-pressed="${S.range === k}" data-range="${k}">${l}</button>`).join('')}</div>`;
 
+// A chart panel: its figures as tabs choosing what the chart shows (kpi buttons in a row), the period, and the
+// chart. The popup's Chart (exodus.chart): shown and hidden with a switch here (the default; the choice is kept in
+// this browser, FOLD_KEY, and the chart folds away in place), always shown, or hidden (the figures only).
+const FOLD_KEY = 'rhythiax_exodus_chart_folded';
+const chartMode = () => (['hidden', 'shown'].includes(RhythiaX.ExodusPrefs?.exodus?.chart) ? RhythiaX.ExodusPrefs.exodus.chart : 'toggle');
+const folded = () => { try { return localStorage.getItem(FOLD_KEY) === '1'; } catch (_) { return false; } };
+function setFolded(on) { try { if (on) localStorage.setItem(FOLD_KEY, '1'); else localStorage.removeItem(FOLD_KEY); } catch (_) {} }
+function chartPanel(label, tabs, body) {
+  const mode = chartMode(), open = mode === 'shown' || (mode === 'toggle' && !folded());
+  const fold = mode === 'toggle' ? `<label class="b-switch chart-sw"><input type="checkbox" data-chart-fold ${open ? 'checked' : ''}><i aria-hidden="true"></i><span>Chart</span></label>` : '';
+  return `<div class="chart-panel panel ${open ? '' : 'folded'}"><div class="panel-head"><div class="ctabs" role="group" aria-label="${label}">${tabs}</div><div class="chart-ctl">${fold}${rangePills()}</div></div>${mode === 'hidden' ? '' : `<div class="chart-body"><div>${body}</div></div>`}</div>`;
+}
+
 /* ── Statistics ── */
 const M = {
   skillPoints: ['Rhythm points', v => fmt(v, 2), v => fmt(v), 1, ' RP'],
-  avgAccuracy: ['Avg. accuracy', v => fmt(v, 2) + '%', v => fmt(v, 2) + '%', 2, ' pp'],
+  avgAccuracy: ['Accuracy', v => fmt(v, 2) + '%', v => fmt(v, 2) + '%', 2, ' pp'],
   playCount: ['Play count', v => fmt(v), v => fmt(v), 0, ' plays'],
   squaresHit: ['Squares hit', v => fmt(v), v => fmt(v), 0, ''],
 };
-// The span a chart covers, in its title (less than a day of history: today only).
-const spanOf = days => (days < 1 ? 'today only' : `${S.range === 0 ? 'all' : 'last'} ${days} ${days === 1 ? 'day' : 'days'}`);
 // Progress shows change in the period as the headline; lifetime totals live in the hero.
 function progress(anim) {
-  const w = win(), first = w[0], last = w.at(-1), days = w.length - 1, mt = M[S.metric];
-  return `<div class="kpis" role="group" aria-label="Choose what the chart shows">${Object.entries(M).map(([k, m]) => {
-      const dv = last[k] - first[k];
-      return kpi(k, m[0], `<span class="${tone(dv)}">${sgn(dv, m[3], k === 'avgAccuracy' ? ' pp' : '')}</span>`, `${m[1](last[k])} now`);
-    }).join('')}</div>
-    <div class="chart-panel panel">
-      <div class="panel-head"><h3>${mt[0]} <span>· ${spanOf(days)}</span></h3>${rangePills()}</div>
-      ${chart(w.map(d => ({d: d.date, v: d[S.metric]})), {f: mt[2], label: mt[0] + ' over time', anim: anim === 'chart' ? 'quick' : ''})}
-    </div>
+  const w = win(), first = w[0], last = w.at(-1), mt = M[S.metric];
+  const tabs = Object.entries(M).map(([k, m]) => {
+    const dv = last[k] - first[k];
+    return kpi(k, m[0], `<span class="${tone(dv)}">${sgn(dv, m[3], k === 'avgAccuracy' ? ' pp' : '')}</span>`, `${m[1](last[k])} now`);
+  }).join('');
+  return `${chartPanel('Choose what the chart shows', tabs, chart(w.map(d => ({d: d.date, v: d[S.metric]})), {f: mt[2], label: mt[0] + ' over time', anim: anim === 'chart' ? 'quick' : ''}))}
     <div id="activity">${activity()}</div>`;
 }
 
@@ -128,7 +139,7 @@ function detail() {
       ${cell('Rhythm points', fmt(t.skillPoints, 2), sgn(a.rp, 1), tone(a.rp))}
       ${cell('Global rank', '#' + fmt(t.globalRank), mv(a.rank), tone(a.rank))}
       ${cell(COUNTRY, '#' + fmt(t.countryRank), mv(a.country), tone(a.country))}
-      ${cell('Avg. accuracy', fmt(t.avgAccuracy, 2) + '%', sgn(a.accD, 2, ' pp'), tone(a.accD))}
+      ${cell('Accuracy', fmt(t.avgAccuracy, 2) + '%', sgn(a.accD, 2, ' pp'), tone(a.accD))}
       ${S.gran === 'day' ? cell('Squares hit', fmt(a.sq), a.plays ? 'that day' : 'no plays', 'flat') : cell('Active days', `${a.active} of ${a.days}`, 'days with a play', 'flat')}
     </dl>
     <div class="played"><h5>Scores set <span class="num">${n}</span></h5>
@@ -139,23 +150,23 @@ function detail() {
 
 function rankings(anim) {
   const m = MODES[S.mode];
-  if (S.mode !== 'normal') {
-    const rh = (U.rank_history || []).filter(h => h[m.key]).slice(-(rangeDays() + 1)).map(h => ({d: h.date, v: h[m.key]}));
-    return `<div class="kpis">${kpi('g', 'Global rank', m.rank ? '#' + fmt(m.rank) : '—', `${m.label} mode`, {selectable: false})}${kpi('c', COUNTRY, m.country ? '#' + fmt(m.country) : '—', `${m.label} mode`, {selectable: false})}</div>
-      <div class="chart-panel panel"><div class="panel-head"><h3>${m.label} global rank</h3>${rangePills()}</div>${chart(rh, {invert: true, f: v => '#' + fmt(v), label: m.label + ' rank', anim: anim === 'chart' ? 'quick' : ''})}</div>`;
+  // Spin and VR, and Lock without a community history: the daily global rank Rhythia keeps for the last 90 days.
+  if (S.mode !== 'normal' || win().length < 2) {
+    // The range picked (S.range days, 0 = all), not rangeDays(): that one is capped by the community history's length.
+    const rh = (U.rank_history || []).filter(h => h[m.key]).slice(S.range ? -(S.range + 1) : 0).map(h => ({d: h.date, v: h[m.key]}));
+    const more = S.mode === 'normal' && S.offline && rh.length > 1 ? onlineOffer(`Online history adds the rank in ${esc(COUNTRY)} and the days before Rhythia’s last 90.`) : '';
+    return chartPanel(`${m.label} ranks`, kpi('g', 'Global rank', m.rank ? '#' + fmt(m.rank) : '—', `${m.label} mode`, {selectable: false}) + kpi('c', COUNTRY, m.country ? '#' + fmt(m.country) : '—', `${m.label} mode`, {selectable: false}),
+      chart(rh, {invert: true, f: v => '#' + fmt(v), label: m.label + ' rank', anim: anim === 'chart' ? 'quick' : ''}) + more);
   }
   const w = win(), first = w[0], last = w.at(-1), days = w.length - 1;
   const best = Math.min(...w.map(d => d.globalRank)), worst = Math.max(...w.map(d => d.globalRank));
   const opt = {sel: S.rankMetric, attr: 'data-rank-metric'};
-  return `<div class="kpis" role="group" aria-label="Choose a ranking to chart">
-      ${kpi('globalRank', 'Global rank', '#' + fmt(last.globalRank), `<span class="${tone(first.globalRank - last.globalRank)}">${mv(first.globalRank - last.globalRank)}</span> in ${days} days`, opt)}
+  return chartPanel('Choose a ranking to chart', `${kpi('globalRank', 'Global rank', '#' + fmt(last.globalRank), `<span class="${tone(first.globalRank - last.globalRank)}">${mv(first.globalRank - last.globalRank)}</span> in ${days} days`, opt)}
       ${kpi('countryRank', COUNTRY, '#' + fmt(last.countryRank), `<span class="${tone(first.countryRank - last.countryRank)}">${mv(first.countryRank - last.countryRank)}</span> in ${days} days`, opt)}
       ${kpi('b', 'Best in period', '#' + fmt(best), `lowest #${fmt(worst)}`, {selectable: false})}
-      ${kpi('s', 'Spin global', MODES.spin.rank ? '#' + fmt(MODES.spin.rank) : '—', `${fmt(MODES.spin.rp, 1)} RP`, {selectable: false})}
-    </div>
-    <div class="chart-panel panel"><div class="panel-head"><h3>${S.rankMetric === 'globalRank' ? 'Global rank' : COUNTRY + ' rank'} <span>· ${spanOf(days)}</span></h3>${rangePills()}</div>
-      ${chart(w.map(d => ({d: d.date, v: d[S.rankMetric]})), {invert: true, f: v => '#' + fmt(v), label: 'Rank over time', anim: anim === 'chart' ? 'quick' : ''})}</div>`;
+      ${kpi('s', 'Spin global', MODES.spin.rank ? '#' + fmt(MODES.spin.rank) : '—', `${fmt(MODES.spin.rp, 1)} RP`, {selectable: false})}`,
+    chart(w.map(d => ({d: d.date, v: d[S.rankMetric]})), {invert: true, f: v => '#' + fmt(v), label: 'Rank over time', anim: anim === 'chart' ? 'quick' : ''}));
 }
 
-return {progress, rankings, activity, detail, period};
+return {progress, rankings, activity, detail, period, setFolded};
 };

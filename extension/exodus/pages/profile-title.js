@@ -224,7 +224,7 @@ const keyOf = () => [look(), RP(), RANK(), Math.round(pace()?.rp ?? -1), ACCOUNT
 function html() {
   const lk = look(), rp = RP(), rank = RANK(), st = standing(rp, rank), t = TITLES[st.i], g = goal(rp, rank, st), out = !rank && (ACCOUNT.inactive || ACCOUNT.ban === 'excluded');
   return `<section class="panel tpanel ${out ? 'out' : ''}" aria-labelledby="title-h" id="title-sec" data-keep="${esc(keyOf())}">
-    <h3 id="title-h">Title</h3>
+    <h3 id="title-h">Title<a class="tlink" href="/titles">All titles</a></h3>
     <div class="title-head"><span class="ticon"><img src="${ICONS[t.id] || ''}" alt=""></span>
       <div class="twho"><strong class="tname" style="color:${ink(t)}">${esc(t.name)}</strong><span class="cap num tsub"><span class="trp">${fmt(rp, 2)} RP</span><span class="tgain"></span><span class="trank">&nbsp;· ${rank ? `#${fmt(rank)} global` : 'not ranked'}</span>${out ? `<span class="tchip">${ACCOUNT.ban === 'excluded' ? 'Excluded' : 'Inactive'}</span>` : ''}<span class="tchip new" hidden>New title</span></span></div>
       <div class="goal"><span class="cap tk">${esc(g.k)}</span><b class="num tbig" style="color:${g.c}">${esc(g.big)}</b><span class="cap num tsm">${esc(g.sm)}</span></div></div>

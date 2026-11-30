@@ -1,7 +1,8 @@
 // =============================================
 // Reimagined for Rhythia — Exodus shell
 // =============================================
-// Runs at document_start. On the home page, the leaderboards, the maps, a map, a score, the skins, the clans, a clan, the collections, a collection, the wiki, the changelog, /player/:id and /player/:id/scores, while the experimental switch is on,
+// Runs at document_start. On the home page, the leaderboards, the maps, a map, a score, the skins, the clans, a clan, the collections, a collection, the wiki, the changelog,
+// the support page, the titles, the credits, the ranking criteria, Team Ranked, /player/:id and /player/:id/scores, while the experimental switch is on,
 // Exodus takes the page over: Rhythia's React root is hidden by CSS before it
 // ever paints, and Exodus renders its own page in a shadow root that sits next
 // to #root, outside React's tree, so Rhythia's re-renders cannot touch it.
@@ -22,11 +23,13 @@ RhythiaX.Exodus = (function () {
   const RETURN_ID = 'rhythiax-exodus-return';
   const THEMES = ['reimagined', 'dark', 'white'];
   const NAV = [['/leaderboards', 'Leaderboards'], ['/maps', 'Maps'], ['/skins', 'Skins'], ['/clans', 'Clans'], ['/collections', 'Collections'], ['/wiki', 'Wiki'], ['/changelog', 'Changelog']];
+  const CHEVRON = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+  const BARS = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
   const CACHE_MS = 120000;
   const html = document.documentElement;
 
   let enabled = false;
-  let look = { theme: 'reimagined', style: 'lines' };
+  let look = { theme: 'reimagined', style: 'lines', font: 'default' };
   // Popup settings Exodus follows (shared/settings/schema.js); pages read them from RhythiaX.ExodusPrefs.
   let pages = null;
   let prefsSeen = '';
@@ -41,6 +44,11 @@ RhythiaX.Exodus = (function () {
   let viewAc = null;
   // The profile on screen: the data it was drawn from and whether it was drawn for its owner.
   let drawn = null;
+  // The companion beside the profile's avatar (companions/host.js), while a seasonal event runs. It stays through quiet
+  // redraws of the same profile and goes with the profile.
+  let pet = null;
+  // Home's Christmas card (pages/home.js) comes and goes with the event too.
+  addEventListener('rhythiax-season-change', () => { companion(); if (shownFor === HOME) reshow(); });
   // Pages shown in this tab, capped like the data layer's memory: past 20 the oldest one goes.
   const cache = new Map();
   const remember = (key, value) => { cache.delete(key); cache.set(key, value); if (cache.size > 20) cache.delete(cache.keys().next().value); };
@@ -49,7 +57,7 @@ RhythiaX.Exodus = (function () {
   try {
     enabled = localStorage.getItem(MIRROR_KEY) === '1';
     const [theme, style] = String(localStorage.getItem(LOOK_KEY) || '').split('|');
-    look = { theme: THEMES.includes(theme) ? theme : 'reimagined', style: style === 'float' ? 'float' : 'lines' };
+    look = { theme: THEMES.includes(theme) ? theme : 'reimagined', style: style === 'float' ? 'float' : 'lines', font: 'default' };
     const saved = localStorage.getItem(PAGES_KEY);
     if (saved !== null) pages = saved ? saved.split(',') : [];
   } catch (_) {}
@@ -66,6 +74,23 @@ RhythiaX.Exodus = (function () {
   const allowed = key => !pages || pages.includes(pageGroup(key));
   const active = () => enabled && Boolean(routeKey()) && allowed(routeKey()) && nativeFor !== location.pathname;
 
+  // ─── Footer: the same places as Rhythia's own, on every Exodus page ──────
+  const FOOT = [
+    [['/leaderboards', 'Leaderboards'], ['/clans', 'Clans'], ['/maps', 'Maps'], ['/collections', 'Collections'], ['/skins', 'Skins']],
+    [['/wiki', 'Wiki'], ['/maps/criteria', 'Ranking Criteria'], ['/maps/upload', 'Upload a Map'], ['/titles', 'Titles']],
+    [['/tournaments', 'Tournaments'], ['/maps/teamranked', 'Team Ranked'], ['/hunt/2026', 'Badge Hunt 2026'], ['/changelog', 'Changelog'], ['/credits', 'Credits']],
+    [['/rules', 'Rules & Punishments'], ['https://github.com/Capo-Games/dmca', 'DMCA / Copyright'], ['/privacy', 'Privacy Notice'], ['/terms', 'Terms of Service'], ['/payment-terms', 'Payment Terms'], ['/refund-terms', 'Refund Terms']],
+  ];
+  function footer() {
+    const { SITE, DISCORD, DISCORD_SVG } = RhythiaX.ExodusKit;
+    return `<footer class="h-footer"><div class="container">
+      <div class="h-foot-brand"><img src="${SITE}/navlogo.png" alt="Rhythia" width="93" height="30"><p>Maintained by the Rhythia community.<br>Rhythia Steam is property of <a href="https://www.capo.games/" target="_blank" rel="noopener noreferrer">Capo Games</a>.</p>
+        <div class="h-foot-btns"><a class="btn" href="${DISCORD}" target="_blank" rel="noopener noreferrer">${DISCORD_SVG}Join the Discord</a>
+        <button class="btn" type="button" data-cookies>Cookie Settings</button></div></div>
+      ${FOOT.map(col => `<nav class="h-foot-col">${col.map(([h, l]) => `<a href="${h}" ${h.startsWith('http') ? 'target="_blank" rel="noopener noreferrer"' : ''}>${l}</a>`).join('')}</nav>`).join('')}
+    </div></footer>`;
+  }
+
   // ─── Shell ──────────────────────
   function shellMarkup() {
     const A = RhythiaX.ExodusAssets;
@@ -73,6 +98,32 @@ RhythiaX.Exodus = (function () {
       .exo{min-height:100vh}
       .exo[data-editing],.exo[data-editing] *,.exo[data-editing] *::before,.exo[data-editing] *::after{transition:none!important}
       .site .me{display:flex;align-items:center;gap:8px;flex:none}
+      .site .container{position:relative}
+      .site .navbtn{display:none;flex:none}
+      .navpop,.me-pop{position:absolute;z-index:60;display:flex;flex-direction:column;min-width:190px;padding:6px;border-radius:5px;background:var(--dialog);box-shadow:0 0 0 1px var(--line-2),0 16px 40px rgba(0,0,0,.35)}
+      .navpop[hidden],.me-pop[hidden]{display:none}
+      .navpop{top:calc(100% + 6px);left:12px}
+      .me-menu{position:relative;display:flex}
+      .me-pop{top:calc(100% + 12px);right:0}
+      .navpop a,.me-pop a,.me-pop button{display:flex;align-items:center;gap:10px;padding:9px 12px;border:0;border-radius:3px;background:none;color:var(--text-2);text-align:left;font-size:14px;white-space:nowrap;transition:background-color .15s,color .15s}
+      .navpop a:hover,.me-pop a:hover,.me-pop button:hover{background:var(--panel-3);color:var(--text)}
+      .me-pop .ico{width:16px;height:16px}
+      .me-pop [data-signout]{margin-top:4px;padding-top:10px;border-top:1px solid var(--line);border-radius:0 0 3px 3px}
+      @media (max-width:760px){.site .navbtn{display:grid}}
+      .h-footer{margin-top:104px;padding:52px 0 44px;border-top:1px solid var(--line)}
+      [data-variant="float"] .h-footer{padding-top:0;border-top:0}
+      [data-variant="float"] .h-footer .container{max-width:var(--w);padding:30px 26px;border-radius:var(--r);background:var(--panel);box-shadow:inset 0 0 0 1px var(--lift-edge),var(--lift)}
+      @media (min-width:1001px){[data-variant="float"] .h-footer .container{grid-template-columns:1.8fr repeat(4,minmax(0,1fr))}}
+      .h-footer .container{display:grid;grid-template-columns:1.5fr repeat(4,minmax(0,1fr));gap:28px}
+      .h-foot-brand img{display:block;height:30px;width:auto}
+      .h-foot-brand p{margin:14px 0 18px;font-size:13.5px;line-height:1.6;color:var(--muted)}
+      .h-foot-brand p a{color:var(--text-2)}
+      .h-foot-col{display:flex;flex-direction:column;gap:11px;font-size:13.5px}
+      .h-foot-col a{color:var(--text-2);transition:color .15s}
+      .h-foot-col a:hover{color:var(--text)}
+      .h-foot-btns{display:flex;flex-wrap:wrap;gap:8px}
+      .h-foot-btns .btn{padding:0 12px}
+      @media (max-width:1000px){.h-footer .container{grid-template-columns:repeat(2,minmax(0,1fr))}.h-foot-brand{grid-column:1/-1}}
       .site .me .av{width:30px;height:30px;border-radius:50%;background:center/cover var(--panel-2);box-shadow:0 0 0 1px var(--line-2)}
       .brand .re{margin-top:-5px;background-image:linear-gradient(90deg,rgba(var(--ink),.62) 0 42%,rgba(var(--ink),1) 50%,rgba(var(--ink),.62) 58% 100%)}
       @media (max-width:640px){.site .search .lbl,.site .search kbd{display:none}.site .search{padding:0 10px}}</style>
@@ -84,10 +135,13 @@ RhythiaX.Exodus = (function () {
       <header class="site"><div class="container">
         <a class="brand" href="/" aria-label="Reimagined for Rhythia"><img src="https://www.rhythia.com/navlogo.png" alt="" width="93" height="30"><span class="re" aria-hidden="true">reimagined</span></a>
         <nav aria-label="Rhythia">${NAV.map(([href, label]) => `<a href="${href}">${label}</a>`).join('')}</nav>
+        <button class="iconbtn navbtn" type="button" data-navmenu aria-haspopup="menu" aria-expanded="false" aria-controls="navpop" aria-label="Pages">${BARS}</button>
+        <div class="navpop" id="navpop" role="menu" aria-label="Rhythia pages" hidden>${NAV.map(([href, label]) => `<a role="menuitem" href="${href}">${label}</a>`).join('')}</div>
         <button class="search" type="button" data-find><svg class="ico"><use href="#i-search"/></svg><span class="lbl">Search Rhythia</span><kbd>Ctrl K</kbd></button>
         <span class="me" id="me"></span>
       </div></header>
       <main id="app"><div id="hero"></div><div id="body"></div></main>
+      ${footer()}
       <dialog class="cmp" id="cmp" aria-labelledby="cmp-title"></dialog>
       <div class="toast" id="toast" role="status"></div>
       <div class="tip" id="tip" role="tooltip"></div>
@@ -105,10 +159,15 @@ RhythiaX.Exodus = (function () {
       root = host.attachShadow({ mode: 'open' });
       root.innerHTML = shellMarkup();
       root.addEventListener('click', onShellClick);
+      // A map card's Download is a span with role=button (kit.mapTile): Enter and Space press it, as for a button.
+      root.addEventListener('keydown', e => {
+        if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[data-file][role="button"]')) { e.preventDefault(); e.target.click(); }
+      });
       root.addEventListener('input', onShellInput);
       // The settings (and an own theme) can be read before the shell exists: paint them into it now.
       applyLook();
       RhythiaX.ExodusFlair?.start(root);
+      RhythiaX.ExodusSeason?.start(root);
       RhythiaX.ExodusNotify?.start(root, { toast });
     }
     if (host.parentNode !== document.body) document.body.appendChild(host);
@@ -132,9 +191,19 @@ RhythiaX.Exodus = (function () {
     if (slot.dataset.who !== who) {
       slot.dataset.who = who;
       // Signed in: account settings (core/account.js) and the profile. Signed out: Rhythia's sign-in.
+      // The account menu has Rhythia's own (Friends, Inventory, Settings, Sign out); notifications are the bell.
+      const id = esc(me?.id), friends = RhythiaX.ExodusPrefs?.modules?.friendsList !== false;
       slot.innerHTML = me
-        ? `<span class="nt-slot" id="bell"></span><button class="iconbtn" type="button" data-account aria-label="Account settings" data-tip="Settings">${GEAR}</button>
-         <a class="av" href="/player/${esc(me.id)}" aria-label="Your profile" data-tip="<b>${esc(me.username)}</b>" style="background-image:${cssUrl(me.avatar_url)}"></a>`
+        ? `<span class="nt-slot" id="bell"></span>
+         <a class="av" href="/player/${id}" aria-label="Your profile" data-tip="<b>${esc(me.username)}</b>" style="background-image:${cssUrl(me.avatar_url)}"></a>
+         <span class="me-menu"><button class="iconbtn" type="button" data-me-menu aria-haspopup="menu" aria-expanded="false" aria-controls="me-pop" aria-label="Account menu">${CHEVRON}</button>
+           <span class="me-pop" id="me-pop" role="menu" hidden>
+             <a role="menuitem" href="/player/${id}">Your profile</a>
+             ${friends ? `<a role="menuitem" href="/player/${id}?friends">Friends</a>` : ''}
+             <a role="menuitem" href="/player/${id}?tab=inventory">Inventory</a>
+             <button role="menuitem" type="button" data-account>${GEAR}Settings</button>
+             <button role="menuitem" type="button" data-signout>Sign out</button>
+           </span></span>`
         : me === null ? '<button class="btn" type="button" data-signin>Sign in</button>' : '';
     }
     meId = me?.id || '';
@@ -165,6 +234,7 @@ RhythiaX.Exodus = (function () {
   }
   function navigate(href) {
     root?.querySelectorAll('dialog[open]').forEach(dl => dl.close());
+    closeMenus();
     const path = href.split(/[?#]/)[0];
     // Only Rhythia's own links: ones the Classic features add are plain anchors and would reload the page.
     const native = [...document.querySelectorAll('#root a[href]')].find(a => a.getAttribute('href') === href && !a.closest('[class*="rhythiax"]'));
@@ -185,16 +255,66 @@ RhythiaX.Exodus = (function () {
     sync();
   }
 
+  // A pager's … (kit.pager) turns into a field for a page number: Enter goes there through the pager's own page
+  // buttons (data-page, or data-tpage in a profile tab), Escape or leaving it empty puts the … back.
+  function pageJump(gap) {
+    const max = Number(gap.dataset.pgap), key = gap.parentElement.querySelector('[data-tpage]') ? 'tpage' : 'page';
+    const input = Object.assign(document.createElement('input'), { type: 'number', min: 1, max, className: 'pg-go', placeholder: '…' });
+    input.setAttribute('aria-label', `Page, 1 to ${max}`);
+    let done = false;
+    const back = () => { if (!done && input.isConnected) { done = true; input.replaceWith(gap); } };
+    const go = () => {
+      const n = Math.round(Number(input.value));
+      if (!(n >= 1 && n <= max)) { back(); return; }
+      done = true;
+      const b = Object.assign(document.createElement('button'), { type: 'button', hidden: true });
+      b.dataset[key] = String(n);
+      input.parentElement.append(b); b.click(); b.remove();
+    };
+    input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); go(); } else if (e.key === 'Escape') back(); });
+    input.addEventListener('blur', () => { if (!done) (input.value ? go() : back()); });
+    gap.replaceWith(input);
+    input.focus();
+  }
+
   function onShellClick(e) {
+    const gap = e.target.closest?.('[data-pgap]');
+    if (gap) { pageJump(gap); return; }
+    // A place inside a row that is itself a link (a flag, a clan tag, a player or a map in a list of scores) opens
+    // its own page: in a new tab with Ctrl or Cmd, as a link would.
+    // A map's download inside its card (kit.mapTile): the file itself, as the map page's Download gives it.
+    const file = e.target.closest?.('[data-file]');
+    if (file && e.button === 0) {
+      e.preventDefault();
+      if (/^https:\/\//.test(file.dataset.file)) { const a = Object.assign(document.createElement('a'), { href: file.dataset.file, download: '', rel: 'noopener' }); document.body.append(a); a.click(); a.remove(); }
+      return;
+    }
+    const inner = e.target.closest?.('[data-link]');
+    if (inner && e.button === 0) {
+      e.preventDefault();
+      if (e.ctrlKey || e.metaKey) open(inner.dataset.link, '_blank', 'noopener'); else navigate(inner.dataset.link);
+      return;
+    }
     const a = e.target.closest?.('a[href]');
     if (a?.dataset.rk && a.closest('#find-res')) keepRecent(a.dataset);
     if (a && !a.target && !e.defaultPrevented && e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
       const href = a.getAttribute('href');
       if (href.startsWith('/')) { e.preventDefault(); navigate(href); return; }
     }
+    // The account menu and, on a narrow screen, the pages menu: one open at a time, closed by any other click.
+    const menuBtn = e.target.closest?.('.site [data-me-menu], .site [data-navmenu]');
+    const inMenu = e.target.closest?.('#me-pop, #navpop');
+    if (!inMenu || e.target.closest?.('a, button')) closeMenus(menuBtn);
+    if (menuBtn) toggleMenu(menuBtn);
+    if (e.target.closest?.('.site [data-signout]')) signOut();
     if (e.target.closest?.('.site [data-account]')) accountSettings();
-    if (e.target.closest?.('.site [data-signin]') && !clickNative('Sign in')) toast('Rhythia is still loading. Try again in a moment.');
+    if (e.target.closest?.('.h-footer [data-cookies]') && !clickNative('Cookie Settings')) toast('Rhythia is still loading. Try again in a moment.');
+    if (e.target.closest?.('.site [data-signin]')) {
+      if (clickNative('Sign in')) afterNativeDialog(sessionCheck);
+      else toast('Rhythia is still loading. Try again in a moment.');
+    }
     if (e.target.closest?.('[data-find]')) openFind();
+    if (e.target.closest?.('[data-find-retry]')) runFind(root?.getElementById('find-q')?.value || '');
     if (e.target.closest?.('[data-find-clear]')) { try { localStorage.removeItem(RECENT_KEY); } catch (_) {} runFind(root?.getElementById('find-q')?.value || ''); }
     // A click on the backdrop closes the search.
     if (e.target.id === 'find' && e.target.tagName === 'DIALOG') e.target.close();
@@ -202,15 +322,47 @@ RhythiaX.Exodus = (function () {
     if (e.target.id === 'pick' && e.target.tagName === 'DIALOG') e.target.close();
   }
 
+  const MENUS = { meMenu: 'me-pop', navmenu: 'navpop' };
+  function toggleMenu(btn) {
+    const pop = root?.getElementById(MENUS[Object.keys(btn.dataset).find(k => k in MENUS)]);
+    if (!pop) return;
+    const open = pop.hidden;
+    pop.hidden = !open; btn.setAttribute('aria-expanded', String(open));
+    if (open) pop.querySelector('a, button')?.focus({ preventScroll: true });
+  }
+  // keep: the menu's own button, whose click toggles it instead.
+  function closeMenus(keep) {
+    for (const [key, id] of Object.entries(MENUS)) {
+      const btn = root?.querySelector(`.site [data-${key.replace(/[A-Z]/g, c => '-' + c.toLowerCase())}]`), pop = root?.getElementById(id);
+      if (!pop || pop.hidden || btn === keep) continue;
+      pop.hidden = true; btn?.setAttribute('aria-expanded', 'false');
+    }
+  }
+  // An item of Rhythia's own account menu (on every page): use(item) once the menu shows it, missing(why) when
+  // Rhythia has no menu yet or does not open it. The menu opens on pointerdown, not on a click.
+  function rhythiaMenu(label, use, missing) {
+    catchUp();
+    const btn = RhythiaX.ExodusKit.nativeEl('Open profile menu');
+    if (!btn) { missing('Rhythia is still loading. Try again in a moment.'); return; }
+    btn.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' }));
+    RhythiaX.ExodusKit.whenEl(() => [...document.querySelectorAll('[role="menuitem"]')].find(m => m.textContent.trim() === label), 2000, use,
+      () => missing('Rhythia did not open its menu. Try again in a moment.'));
+  }
+  // Sign out goes through Rhythia's own account menu, so its session ends its way; once its item is gone the
+  // header is drawn again for a guest (sessionCheck).
+  function signOut() {
+    // Rhythia redraws its header once the session is gone; checked then, or after 5 s at the latest.
+    rhythiaMenu('Sign out', item => { item.click(); RhythiaX.ExodusKit.whenEl(() => !RhythiaX.ExodusData.session(), 5000, sessionCheck, sessionCheck); }, toast);
+  }
+
   // Rhythia's own buttons (Sign in, Buy with Card) open its dialogs, which sit above Exodus.
   function clickNative(label) {
-    const find = () => [...document.querySelectorAll('#root button')].find(b => (b.getAttribute('aria-label') || b.textContent || '').trim() === label);
+    const find = () => RhythiaX.ExodusKit.nativeEl(label);
     const late = catchUp(), btn = find();
     if (btn) { btn.click(); return true; }
     if (!late) return false;
     // Rhythia's page was still at an earlier address; it draws the button in a moment.
-    const t0 = Date.now();
-    const poll = setInterval(() => { const b = find(); b?.click(); if (b || Date.now() - t0 > 4000) clearInterval(poll); }, 150);
+    RhythiaX.ExodusKit.whenEl(find, 4000, b => b.click());
     return true;
   }
 
@@ -251,59 +403,126 @@ RhythiaX.Exodus = (function () {
     dlg.showModal();
     root.getElementById('find-q').focus();
   }
+  // The arrow keys mark a result (findAt, -1 for none) and Enter opens it, or the first one; Enter before the results
+  // are there opens the first as soon as they come (findEnter).
+  let findAt = -1, findEnter = false, findBusy = false;
+  const findLinks = () => [...(root?.querySelectorAll('#find-res a') || [])];
+  function findMark(i) {
+    const list = findLinks();
+    findAt = list.length ? (i + list.length) % list.length : -1;
+    list.forEach((a, k) => a.classList.toggle('on', k === findAt));
+    list[findAt]?.scrollIntoView({ block: 'nearest' });
+  }
+  function findOpen() {
+    const a = findLinks()[Math.max(findAt, 0)];
+    if (a) a.click();
+    return Boolean(a);
+  }
   async function runFind(q) {
     const box = root?.getElementById('find-res'), seq = ++findSeq;
     if (!box) return;
-    if (q.trim().length < 2) { box.innerHTML = recentHtml('') || FIND_HINT; return; }
+    findAt = -1;
+    if (q.trim().length < 2) { findEnter = findBusy = false; box.innerHTML = recentHtml('') || FIND_HINT; return; }
     const recent = recentHtml(q);
     box.innerHTML = recent + '<div class="skeleton" style="margin:16px 8px;width:50%"></div><div class="skeleton" style="margin:10px 8px;width:35%"></div>';
+    findBusy = true;
     try {
       const r = await RhythiaX.ExodusData.post('enhancedSearch', { text: q.trim(), limit: 5 });
       if (seq !== findSeq) return;
+      findBusy = false;
       const lq = q.trim().toLowerCase(), hl = v => mark(v, lq);
       const users = (r.users || []).map(u => findRow({ k: 'player', id: u.id, name: u.username, img: u.avatar_url, sub: 'Player', flag: /^[A-Z]{2}$/.test(u.flag || '') ? u.flag : '', tag: 'Profile →' }, hl(u.username), true)).join('');
-      const maps = (r.beatmaps || []).map(b => findRow({ k: 'map', id: b.id, name: b.title, img: b.previewImage?.small || b.image, sub: `by ${b.ownerUsername} · ★ ${fmt(b.starRating)}`, tag: String(b.status || '').toLowerCase() }, hl(b.title))).join('');
+      const maps = (r.beatmaps || []).map(b => findRow({ k: 'map', id: b.id, name: b.title, img: b.previewImage?.small || b.image, sub: `by ${b.ownerUsername} · ★ ${fmt(b.starRating)}`, tag: RhythiaX.ExodusKit.status(b)[0].toLowerCase() }, hl(b.title))).join('');
       const clans = (r.clans || []).map(c => findRow({ k: 'clan', id: c.id, name: c.name, img: c.avatar_url, sub: `Clan · [${c.acronym}]`, tag: 'Clan →' }, hl(c.name))).join('');
       box.innerHTML = recent + ((users ? `<h4>Players</h4>${users}` : '') + (maps ? `<h4>Maps</h4>${maps}` : '') + (clans ? `<h4>Clans</h4>${clans}` : '') || '<p class="cap" style="margin:12px 8px">Nothing found.</p>');
+      if (findEnter) { findEnter = false; findOpen(); }
     } catch (e) {
-      if (seq === findSeq) box.innerHTML = `<p class="cap" style="margin:12px 8px">Search failed (${esc(e.message)}).</p>`;
+      if (seq !== findSeq) return;
+      findBusy = false;
+      findEnter = false;
+      console.warn('Exodus search failed', e);
+      box.innerHTML = '<p class="cap" style="margin:12px 8px">Rhythia’s search did not answer. <button type="button" class="link" data-find-retry>Try again</button></p>';
     }
   }
   function onShellInput(e) {
     if (e.target.id !== 'find-q') return;
     clearTimeout(findTimer);
     const v = e.target.value;
-    findTimer = setTimeout(() => runFind(v), 220);
+    findTimer = setTimeout(() => { findTimer = 0; runFind(v); }, 220);
   }
   addEventListener('keydown', e => {
     if (!html.classList.contains(ON_CLASS)) return;
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && RhythiaX.ExodusPrefs?.exodus?.search !== false) { e.preventDefault(); openFind(); }
     // Escape closes the search at once instead of first clearing the field.
     const dlg = root?.getElementById('find');
+    if (dlg?.open && root.activeElement?.id === 'find-q') {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); findMark(e.key === 'ArrowDown' ? findAt + 1 : findAt < 0 ? -1 : findAt - 1); }
+      if (e.key === 'Enter' && !e.isComposing) {
+        e.preventDefault();
+        const q = root.activeElement.value;
+        // Results still on their way (or not asked yet): the first one opens when they come.
+        if (findTimer || findBusy) { findEnter = true; if (findTimer) { clearTimeout(findTimer); findTimer = 0; runFind(q); } }
+        else findOpen();
+      }
+    }
     if (e.key === 'Escape' && dlg?.open) { e.preventDefault(); dlg.close(); }
+    if (e.key === 'Escape') closeMenus();
   });
 
   function openSettings() {
     catchUp();
-    const btn = [...document.querySelectorAll('#root button')].find(b => (b.getAttribute('aria-label') || b.textContent || '').trim() === 'Settings');
+    const btn = RhythiaX.ExodusKit.nativeEl('Settings');
     if (!btn) return false;
     btn.click();
-    // When the dialog closes, read the profile again: avatar, banner, flag or name may have changed.
-    // The later pass catches a picture Rhythia finishes late, on the same profile only.
+    afterNativeDialog(afterSettings);
+    return true;
+  }
+  // When Rhythia's Settings close, the header and the player's profile are read again: avatar, banner, flag or
+  // name may have changed. The later pass catches a picture Rhythia finishes late, on the same profile only.
+  function afterSettings() {
+    sessionCheck();
+    RhythiaX.ExodusData.forgetSelf();
+    if (meId) { cache.delete(String(meId)); RhythiaX.ExodusData.forget(String(meId)); }
+    RhythiaX.ExodusData.signedIn().then(renderMe).catch(() => {});
+    const id = shownFor;
+    refresh();
+    setTimeout(() => { if (shownFor === id) refresh(); }, 20000);
+  }
+  // Runs fn once the Rhythia dialog (or confirmation) that just opened has closed. A dialog that never shows within
+  // 5 s is not waited for.
+  function afterNativeDialog(fn) {
     let seen = false;
-    const watch = new MutationObserver(() => {
-      const open = [...document.querySelectorAll('body > [role="dialog"], body > div [role="dialog"]')].some(d => !d.closest('#root'));
+    const check = () => {
+      const open = [...document.querySelectorAll('[role="dialog"],[role="alertdialog"]')].some(d => !d.closest('#root'));
       if (open) { seen = true; return; }
       if (!seen) return;
       watch.disconnect();
-      const id = shownFor;
-      refresh();
-      setTimeout(() => { if (shownFor === id) refresh(); }, 20000);
-    });
+      fn();
+    };
+    const watch = new MutationObserver(check);
     watch.observe(document.body, { childList: true, subtree: true });
+    check();
     setTimeout(() => { if (!seen) watch.disconnect(); }, 5000);
-    return true;
   }
+
+  // Signing in or out in Rhythia's dialog, or in another tab: when the player changes, the header and the page are
+  // drawn again for the new player (or for a guest). Checked when Rhythia's dialog closes and when the tab comes
+  // back, so nothing polls. A renewed token of the same player changes nothing, and while another look has the page
+  // nothing is drawn (the next Exodus page draws its own header).
+  let lastSession = RhythiaX.ExodusData.session();
+  function sessionCheck() {
+    const s = RhythiaX.ExodusData.session();
+    if (s === lastSession) return;
+    lastSession = s;
+    RhythiaX.ExodusData.signedIn().then(me => {
+      if (me === undefined || String(me?.id || '') === String(meId) || !active()) return;
+      renderMe(me);
+      if (/^\d+$/.test(shownFor)) refresh(); else reshow();
+    }).catch(() => {});
+  }
+  addEventListener('storage', sessionCheck);
+  addEventListener('focus', sessionCheck);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) sessionCheck(); });
 
   // Exodus's own Settings window (core/account.js): it opens at once and saves like Rhythia's.
   const HANDOFF = {
@@ -330,14 +549,18 @@ RhythiaX.Exodus = (function () {
     });
   }
 
-  // Rhythia's Settings button is on the player's own profile; from anywhere else Exodus goes
-  // there first (Rhythia's page keeps rendering under Exodus) and opens it once it is there.
+  // Rhythia's Settings: its button on the player's own profile, or Profile settings in its account menu on any
+  // other page. Without the menu Exodus goes to the profile first (Rhythia's page keeps rendering under Exodus)
+  // and opens Settings once it is there.
   function rhythiaSettings() {
     if (openSettings()) return;
     if (!meId) return;
+    rhythiaMenu('Profile settings', item => { item.click(); afterNativeDialog(afterSettings); }, settingsOnProfile);
+  }
+  function settingsOnProfile() {
     if (profileId() !== String(meId)) navigate(`/player/${meId}`);
-    const t0 = Date.now();
-    const poll = setInterval(() => { if (openSettings() || Date.now() - t0 > 8000) clearInterval(poll); }, 250);
+    catchUp();
+    RhythiaX.ExodusKit.whenEl(() => RhythiaX.ExodusKit.nativeEl('Settings'), 8000, () => openSettings());
   }
   // The shell's #toast, with one timer for it whoever shows it (core/kit.js).
   function toast(m) { if (root) RhythiaX.ExodusKit.toast(root, m); }
@@ -380,15 +603,19 @@ RhythiaX.Exodus = (function () {
   // ─── Profile loading ──────────────────────
   function skeleton() {
     root.getElementById('hero').innerHTML = `<section class="hero loading" aria-busy="true"><div class="banner wash"></div><div class="container">
-      <div class="hero-main"><div class="avatar skeleton" style="border-radius:28px"></div>
-        <div class="who" style="flex:1"><div class="skeleton" style="width:min(320px,60%);height:34px;border-radius:10px"></div><div class="skeleton" style="width:min(420px,80%);margin-top:16px"></div></div></div>
-      <div class="strip panel"><div class="skeleton" style="width:100%;height:42px;border-radius:10px"></div></div></div></section>`;
+      <div class="hero-main"><div class="avatar skeleton" style="border-radius:6px"></div>
+        <div class="who" style="flex:1"><div class="skeleton" style="width:min(320px,60%);height:34px;border-radius:4px"></div><div class="skeleton" style="width:min(420px,80%);margin-top:16px"></div></div></div>
+      <div class="strip panel"><div class="skeleton" style="width:100%;height:42px;border-radius:4px"></div></div></div></section>`;
     root.getElementById('body').innerHTML = '';
   }
 
+  // What the page that could not be drawn was, in "Exodus could not load …".
+  const FAILED_WHAT = {[HOME]: 'the home page', [BOARD]: 'the leaderboards', maps: 'the maps', skins: 'the skins', clans: 'the clans', wiki: 'the wiki', changelog: 'the changelog',
+    support: 'the support page', titles: 'the titles', credits: 'the credits', criteria: 'the ranking criteria', teamranked: 'Team Ranked'};
+  const failedWhat = id => FAILED_WHAT[id] || (id.startsWith('collections') ? 'the collections' : {k: 'this collection', c: 'this clan', s: 'this score', m: 'this map'}[/^[kcsm]\d/.test(id) ? id[0] : ''] || 'this profile');
   function failed(err, id) {
     root.getElementById('hero').innerHTML = '';
-    root.getElementById('body').innerHTML = `<div class="container"><div class="empty" style="padding:120px 0"><b>Exodus could not load ${id === HOME ? 'the home page' : id === BOARD ? 'the leaderboards' : id === 'maps' ? 'the maps' : id === 'skins' ? 'the skins' : id === 'clans' ? 'the clans' : id.startsWith('collections') ? 'the collections' : id === 'wiki' ? 'the wiki' : id === 'changelog' ? 'the changelog' : id === 'support' ? 'the support page' : id[0] === 'k' ? 'this collection' : id[0] === 'c' ? 'this clan' : id[0] === 's' ? 'this score' : id[0] === 'm' ? 'this map' : 'this profile'}</b>${esc(err?.message || err)}
+    root.getElementById('body').innerHTML = `<div class="container"><div class="empty" style="padding:120px 0"><b>Exodus could not load ${failedWhat(id)}</b>${esc(err?.message || err)}
       <div style="margin-top:16px;display:flex;gap:8px;justify-content:center"><button class="btn primary" type="button" data-retry="${esc(id)}">Try again</button><button class="btn" type="button" data-native>Show Rhythia's page</button></div></div></div>`;
     root.querySelector('[data-retry]').addEventListener('click', () => { cache.delete(id); shownFor = ''; sync(); });
     root.querySelector('.empty [data-native]').addEventListener('click', showNative);
@@ -454,6 +681,14 @@ RhythiaX.Exodus = (function () {
       console.error('Exodus render failed', err);
       failed(err, shownFor);
     }
+    companion();
+  }
+
+  // The companion comes with a seasonal event (core/season.js): only while one runs.
+  function companion() {
+    if (!app || !drawn || RhythiaX.ExodusPrefs?.modules?.companion === false || !RhythiaX.ExodusSeason?.live) { pet?.destroy(); pet = null; return; }
+    pet = pet || RhythiaX.Companion?.mount({ anchor: () => root?.querySelector('#hero .avatar'), key: RhythiaX.Companion?.PLACE_KEYS.exodus }) || null;
+    pet?.refresh();
   }
 
   const sameData = (a, b) => {
@@ -567,8 +802,8 @@ RhythiaX.Exodus = (function () {
   function homeSkeleton() {
     root.getElementById('hero').innerHTML = '';
     root.getElementById('body').innerHTML = `<div class="h-page"><section class="h-hero" aria-busy="true"><div class="h-stage"><i class="h-shade"></i></div>
-      <div class="container h-grid"><div class="h-copy"><div class="skeleton" style="width:140px;height:30px;border-radius:999px"></div>
-        <div class="skeleton" style="width:min(520px,90%);height:72px;margin-top:22px;border-radius:14px"></div><div class="skeleton" style="width:min(420px,80%);margin-top:22px"></div></div></div></section></div>`;
+      <div class="container h-grid"><div class="h-copy"><div class="skeleton" style="width:140px;height:30px;border-radius:4px"></div>
+        <div class="skeleton" style="width:min(520px,90%);height:72px;margin-top:22px;border-radius:5px"></div><div class="skeleton" style="width:min(420px,80%);margin-top:22px"></div></div></div></section></div>`;
   }
 
   function mountHome(D, opts = {}) {
@@ -651,7 +886,7 @@ RhythiaX.Exodus = (function () {
     // Each page file registers itself in RhythiaX.ExodusPages (exodus/pages/*.js).
     const P = RhythiaX.ExodusPages, name = key.startsWith('collections') ? 'collections' : { s: 'score', m: 'map', c: 'clan', k: 'collection' }[/^[smck]\d/.test(key) ? key[0] : ''] || key;
     try {
-      const ctx = { id: key.replace(/^[smck](?=\d)/, ''), go: navigate, clickNative, dock, showNative };
+      const ctx = { id: key.replace(/^[smck](?=\d)/, ''), go: navigate, clickNative, dock, showNative, afterNativeDialog };
       app = P[name](host, ctx);
     } catch (err) {
       console.error('Exodus view render failed', err);
@@ -674,12 +909,33 @@ RhythiaX.Exodus = (function () {
     app?.destroy();
     app = null;
     drawn = null;
+    pet?.destroy();
+    pet = null;
     shownFor = '';
   }
 
   // ─── Takeover sync ──────────────────────
   // Exodus only marks the page it owns (ON_CLASS); whatever else runs on Rhythia watches that mark itself.
+  // Rhythia's /friends and /inventory belong to the signed-in player: Exodus opens them on that player's profile (the
+  // friends window, the Inventory tab), in place of the address. Signed out, Rhythia's own page answers (it sends a
+  // guest home).
+  // With a session the page waits for the player instead of being handed to Classic meanwhile; Rhythia's own page
+  // stays where it is behind Exodus (nativeBehind) rather than loading the profile too. Asked once per visit
+  // (ownFor), so a session Rhythia no longer accepts ends on Rhythia's page.
+  const OWN_PATHS = { '/friends': '?friends', '/inventory': '?tab=inventory' };
+  let ownFor = '';
+  async function ownPage(to) {
+    const me = await RhythiaX.ExodusData.signedIn().catch(() => undefined);
+    if (me && enabled && OWN_PATHS[location.pathname.replace(/\/+$/, '')] === to) {
+      history.replaceState(history.state, '', `/player/${me.id}${to}`);
+      nativeBehind = true;
+    }
+    sync();
+  }
   function sync() {
+    const path = location.pathname.replace(/\/+$/, ''), to = OWN_PATHS[path];
+    if (!to) ownFor = '';
+    else if (enabled && ownFor !== path && RhythiaX.ExodusData.session()) { ownFor = path; ownPage(to); return; }
     const on = active();
     if (html.classList.contains(ON_CLASS) !== on) html.classList.toggle(ON_CLASS, on);
     returnButton();
@@ -687,9 +943,13 @@ RhythiaX.Exodus = (function () {
       if (!ensureHost()) return;
       if (profileId()) show(profileId()); else if (isBoard()) showBoard(); else if (viewKey()) showView(viewKey()); else showHome();
       markOwn();
+      RhythiaX.ExodusSeason?.page();
+      RhythiaX.ExodusFlair?.page();
     } else {
       // Leaving Exodus closes the theme editor without saving.
       RhythiaX.ExodusThemeEditor?.close();
+      // The bell stops asking while no Exodus page shows it; the next page's header starts it again (renderMe).
+      RhythiaX.ExodusNotify?.setMe('');
       if (app || loading) unmountApp();
       catchUp();
       freePage();
@@ -785,9 +1045,10 @@ RhythiaX.Exodus = (function () {
     const X = RhythiaX.SettingsSchema;
     enabled = result.rhythiaxExodus === true;
     const theme = THEMES.includes(result.rhythiaxTheme) ? result.rhythiaxTheme : 'reimagined';
-    look = { theme, style: result.rhythiaxExodusStyle === 'float' ? 'float' : 'lines' };
+    const font = X.read(result, 'exodus.font');
+    look = { theme, style: result.rhythiaxExodusStyle === 'float' ? 'float' : 'lines', font: RhythiaX.ExodusThemes.FONTS[font] ? font : 'default' };
     const prefs = {
-      modules: Object.fromEntries(['playerCompare', 'statHistory', 'titleProgression', 'advancedStats', 'friendsList', 'easterEggs', 'atlasLinks', 'nearRank', 'mapSearch'].map(k => [k, X.read(result, `modules.${k}`) !== false])),
+      modules: Object.fromEntries(['playerCompare', 'statHistory', 'titleProgression', 'advancedStats', 'friendsList', 'easterEggs', 'atlasLinks', 'nearRank', 'mapSearch', 'companion'].map(k => [k, X.read(result, `modules.${k}`) !== false])),
       // Near your rank's values and bar on each play of the top (pages/profile-scores.js).
       nearOnPlays: X.read(result, 'options.nearRank.onPlays') !== false,
       exodus: X.exodusOptions(result),
@@ -806,8 +1067,8 @@ RhythiaX.Exodus = (function () {
       localStorage.setItem(PAGES_KEY, pages.join(','));
     } catch (_) {}
     applyLook();
-    // A changed feature switch rebuilds the page on screen from its kept copy.
-    const seen = JSON.stringify(prefs);
+    // A changed feature switch rebuilds the page on screen from its kept copy; the font is only restyled (applyLook).
+    const seen = JSON.stringify({ ...prefs, exodus: { ...prefs.exodus, font: undefined } });
     prefs.eggs = eggs;
     const changed = prefsSeen && seen !== prefsSeen;
     prefsSeen = seen;

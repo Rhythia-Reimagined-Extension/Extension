@@ -21,8 +21,14 @@
   const EXODUS_CACHES = ['rhythiaxExodusHome', 'rhythiaxExodusBoard'];
   // Exodus keeps each saved profile, page and player history under its own key (exodus/core/data.js).
   const EXODUS_CACHE_PREFIXES = ['rhythiaxExodusSnap:', 'rhythiaxExodusHist:', 'rhythiaxExodusPage:'];
-  const STORE_KEYS = ['rhythiaxTheme', 'rhythiaxPopupSize', 'rhythiaxMapKindsOffline', 'rhythiaxModules', 'rhythiaxModuleOptions',
-    'rhythiaxDataSettings', 'rhythiax_connection_logs', 'rhythiaxExodus', 'rhythiaxExodusStyle', X.EXODUS_KEY, TH.LIST_KEY, TH.ACTIVE_KEY, CT.LIST_KEY, CT.ACTIVE_KEY];
+  const STORE_KEYS = ['rhythiaxTheme', 'rhythiaxPopupSize', 'rhythiaxPopupLayout', 'rhythiaxMapKindsOffline', 'rhythiaxModules', 'rhythiaxModuleOptions',
+    'rhythiaxDataSettings', 'rhythiax_connection_logs', 'rhythiaxExodus', 'rhythiaxExodusStyle', X.EXODUS_KEY, X.COMPANION_KEY, TH.LIST_KEY, TH.ACTIVE_KEY, CT.LIST_KEY, CT.ACTIVE_KEY,
+    ...RhythiaX.Season.STORE_KEYS];
+  // The event running now (seasonal/season.js): its tab and its themes show only while it runs.
+  const season = () => RhythiaX.Season.current(store);
+  // A development install (loaded from a folder) also shows the settings marked dev (the Christmas preview); any
+  // install shows one while it is on, so a preview left on can always be turned off.
+  let dev = false;
 
   const root = document.getElementById('popupRoot');
   const body = document.getElementById('body');
@@ -36,9 +42,13 @@
   const TAB_KEY = 'rhythiaxPopupTab';
   let tab = 'features';
   try { const t = localStorage.getItem(TAB_KEY); if (t && document.querySelector(`#tabs [data-tab="${CSS.escape(t)}"]`)) tab = t; } catch (_) {}
-  // Opened as a browser tab (popup.html?tab=data, see pickFile): that tab first, the panel centred on the page.
+  // The Sections layout opens on the section it was closed on, the same way.
+  const SECTION_KEY = 'rhythiaxPopupSection';
+  let section = 'look';
+  try { section = localStorage.getItem(SECTION_KEY) || section; } catch (_) {}
+  // Opened as a browser tab (popup.html?tab=data, see pickFile): that tab (or section) first, the panel centred on the page.
   const PAGE_TAB = new URLSearchParams(location.search).get('tab');
-  if ([...document.querySelectorAll('#tabs [data-tab]')].some(b => b.dataset.tab === PAGE_TAB)) { tab = PAGE_TAB; document.body.dataset.page = 'tab'; }
+  if ([...document.querySelectorAll('#tabs [data-tab]')].some(b => b.dataset.tab === PAGE_TAB)) { tab = PAGE_TAB; section = PAGE_TAB; document.body.dataset.page = 'tab'; }
   let logs = [];
   // Set while the background cannot use stored history and refuses history writes: 'damaged' (Repair can set the
   // damaged entries aside) or 'locked' (stored by a version this one does not know). Only the history settings
@@ -62,6 +72,15 @@
     save: '<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>',
     load: '<path d="M12 21V9M7 14l5-5 5 5M5 3h14"/>',
     reset: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
+    // The sections of the Sections layout, and the arrow of a section's head.
+    look: '<circle cx="12" cy="12" r="9"/><circle cx="8.5" cy="10" r="1.2"/><circle cx="12" cy="7.5" r="1.2"/><circle cx="15.5" cy="10" r="1.2"/>',
+    tree: '<path d="M12 3l6 9h-3l4 6H5l4-6H6z"/><path d="M12 18v3"/>',
+    user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
+    list: '<path d="M4 6h16M4 12h10M4 18h13"/>',
+    layout: '<rect x="3" y="4" width="18" height="16"/><path d="M3 9h18M9 9v11"/>',
+    spark: '<path d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2z"/>',
+    db: '<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/>',
+    chev: '<path d="M9 5l7 7-7 7"/>',
   };
   const svg = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[k] || ''}</svg>`;
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -106,6 +125,7 @@
       if (!ready?.ok && !ready?.readOnly) throw new Error(ready?.error || 'Local data is not ready.');
       dataLock = ready.ok ? '' : ready.repairable ? 'damaged' : 'locked';
       store = await chrome.storage.local.get(STORE_KEYS);
+      try { dev = (await chrome.management.getSelf()).installType === 'development'; } catch (_) {}
       logs = store.rhythiax_connection_logs || [];
       readAll();
       showDataLock();
@@ -175,7 +195,17 @@
     // A built-in theme replaces an own theme of the look in use.
     if (key === 'theme') next = { rhythiaxTheme: value, [OWN().ACTIVE_KEY]: '' };
     else if (key === 'popupSize') next = { rhythiaxPopupSize: value };
+    else if (key === 'popupLayout') next = { rhythiaxPopupLayout: value };
     else if (key === 'mapKindsOffline') next = { rhythiaxMapKindsOffline: value === true };
+    else if (key === 'seasonPreview') next = { rhythiaxSeasonPreview: value === true ? 'christmas' : '' };
+    else if (head === 'christmas') {
+      next = { [X.CHRISTMAS_KEY]: { ...(vals[X.CHRISTMAS_KEY] || {}), [a]: value } };
+      // Switching the event on or off is this season's answer, as the card's buttons are: the page's card is not shown
+      // after it, and a Turn off is not undone when the season starts (seasonal/christmas/christmas.js newSeason).
+      const S = RhythiaX.Season, id = a === 'on' && S?.current(vals);
+      if (id) next[S.NOTICE_KEY] = S.seasonTag(id);
+    }
+    else if (head === 'companion') next = { [X.COMPANION_KEY]: { ...X.companionOptions(vals), [a]: value } };
     else if (key === 'look') next = { rhythiaxExodus: value === 'exodus' };
     else if (key === 'exodus.style') next = { rhythiaxExodusStyle: value };
     else if (head === 'modules') {
@@ -319,9 +349,39 @@
   const drawing = k => ART[k] ? `<svg class="art-svg" viewBox="0 0 96 44" aria-hidden="true">${ART[k]}</svg>` : '';
 
   // ─── Rendering ───
-  const fits = s => s.looks.includes(look);
+  // A setting with `when` shows only while that setting has that value and shows itself (the companion's options go with
+  // Christmas effects).
+  const fits = s => s.looks.includes(look) && (!s.dev || dev || V[s.key] === true) && (!s.when || (V[s.when[0]] === s.when[1] && fits(X.find(s.when[0]))));
+  // Settings other settings show or hide (when): changing one draws the tab again.
+  const shapes = key => X.SETTINGS.some(s => s.when?.[0] === key);
+  // ─── The Sections layout ───
+  // The popup's parts as sections, one open at a time with its own scroll; their heads stay where they are and say
+  // what is set. Fewer settings than Tabs: the ones in HIDE stay saved and keep working, and Tabs shows them (Popup
+  // layout). A few are drawn together: Snow on panels under Snow, the festive title with the supporters' banners,
+  // Easter eggs' How often in one choice with Off, the companion's switch as None among the companions and its sounds
+  // as the volume (all the way down is off).
+  const sectionsOn = () => V.popupLayout !== 'tabs';
+  const SECTIONS = [
+    { id: 'look', name: 'Look', icon: 'look', keys: ['theme', 'exodus.style', 'exodus.font', 'exodus.scoresView', 'options.scoreCards.playerView', 'exodus.homeVideo', 'popupLayout'] },
+    { id: 'christmas', name: 'Christmas', icon: 'tree', event: 'christmas', keys: ['christmas.on', 'christmas.snow', 'christmas.scene', 'christmas.lights', 'christmas.decor',
+      'christmas.supporters', 'christmas.click', '|Companion', 'companion.pet', 'companion.lacunaLook', 'companion.catPose', 'companion.volume'] },
+    { id: 'profiles', name: 'Profiles', icon: 'user', keys: ['modules.playerCompare', 'modules.statHistory', 'modules.titleProgression', 'modules.advancedStats', 'modules.friendsList'] },
+    { id: 'scores', name: 'Scores and maps', icon: 'list', keys: ['modules.scoreCards', 'modules.nearRank', 'modules.mapSearch'] },
+    { id: 'pages', name: 'Pages', icon: 'layout', keys: ['exodus.pages', 'exodus.search', 'exodus.events'] },
+    { id: 'extras', name: 'Extras', icon: 'spark', keys: ['modules.easterEggs', 'atlasBridge', 'seasonPreview'] },
+    { id: 'data', name: 'Data', icon: 'db', keys: ['data.syncMode', 'mapKindsOffline', 'data.telemetryEnabled', 'storage', 'backup', 'reset'] },
+  ];
+  // Options of a module the Sections layout leaves out (Scores view moves to Look as its own row).
+  const HIDE = new Set(['options.titleProgression.showProgression', 'options.titleProgression.showHistory', 'options.advancedStats.playstyleTab',
+    'options.advancedStats.scoutingSummary', 'options.advancedStats.performanceBreakdown', 'options.advancedStats.bestMaps', 'options.scoreCards.modDisplay',
+    'options.scoreCards.cardBackgrounds', 'options.scoreCards.playerView', 'exodus.chart', 'data.inlineRankingReference', 'options.easterEggs.frequency']);
+  // The companions and their sounds show with Christmas effects whether the companion is on or not: None is one of them.
+  // Their sounds show once one is chosen.
+  const shown = s => (sectionsOn() && (s.key === 'companion.pet' || s.key === 'companion.volume')
+    ? s.looks.includes(look) && fits(X.find('modules.companion')) && (s.key === 'companion.pet' || V['modules.companion'] === true) : fits(s));
+
   // Controls that take the full width under their title instead of sitting on the right.
-  const BLOCK = ['tiles', 'themes', 'dates', 'checks', 'source'];
+  const BLOCK = ['tiles', 'themes', 'dates', 'checks', 'source', 'scene', 'decor', 'pets', 'looks', 'fonts'];
   const THEMES = { reimagined: ['#0f0a18', '#c084fc', '#2a1f42'], dark: ['#0b0c0f', '#60a5fa', '#23272f'], white: ['#f4f5f8', '#7c3aed', '#dfe3ea'] };
 
   function exampleDate(format) {
@@ -330,38 +390,169 @@
     return format.split('-').map(k => parts[k]).join('-');
   }
 
+  // The fonts' Latin files, added once; the browser loads each when its name is drawn.
+  let facesAdded = false;
+  function fontFaces() {
+    if (facesAdded) return;
+    facesAdded = true;
+    const css = Object.entries(RhythiaX.ExodusThemes.FONTS).map(([id, name]) => `@font-face{font-family:'Reimagined ${name}';font-weight:100 900;src:url('../exodus/fonts/${id}-latin.woff2') format('woff2')}`);
+    document.head.insertAdjacentHTML('beforeend', `<style>${css.join('')}</style>`);
+  }
+
   function control(s) {
     const v = V[s.key];
     const lock = lockedAttr(s.key);
-    const pressed = (k, inner, cls = '') => `<button type="button" class="${cls}" aria-pressed="${v === k}" data-set="${s.key}" data-val="${k}"${lock}>${inner}</button>`;
+    const pressed = (k, inner, cls = '', attrs = '') => `<button type="button" class="${cls}" aria-pressed="${v === k}" data-set="${s.key}" data-val="${k}"${lock}${attrs}>${inner}</button>`;
     const label = esc(s.title);
     if (s.type === 'switch') return `<button class="sw" type="button" role="switch" aria-checked="${v === true}" aria-label="${label}" data-set="${s.key}"${lock}></button>`;
     if (s.type === 'pills') return `<div class="seg" role="group" aria-label="${label}">${s.options.map(([k, l]) => pressed(k, esc(l))).join('')}</div>`;
+    // Each font is named in itself, from the files Exodus uses (exodus/fonts/, shared/settings/schema.js exodus.font).
+    if (s.type === 'fonts') { fontFaces(); return `<div class="seg fonts" role="group" aria-label="${label}">${s.options.map(([k, l]) =>
+      pressed(k, esc(l), '', k === 'default' ? '' : ` style="font-family:'Reimagined ${esc(l)}'"`)).join('')}</div>`; }
     if (s.type === 'dates') return `<div class="seg dates" role="group" aria-label="${label}">${s.options.map(([k, l]) => pressed(k, `${exampleDate(k)}<small>${esc(l)}</small>`)).join('')}</div>`;
     if (s.type === 'tiles') return `<div class="tiles n${s.options.length}" role="group" aria-label="${label}">${s.options.map(([k, l, name, art]) =>
       pressed(k, `${drawing(art)}<span><b>${esc(l)}</b>${name ? ` ${esc(name)}` : ''}</span>`, 'tile')).join('')}</div>`;
     if (s.type === 'themes') {
       const own = OWN().active(store);
-      return `<div class="tiles n3" role="group" aria-label="${label}">${s.options.map(([k, l]) => {
+      const built = `<div class="tiles n3" role="group" aria-label="${label}">${s.options.map(([k, l]) => {
         const [bg, accent, line] = THEMES[k];
         const tile = pressed(k, `<i class="pv" style="--pv-bg:${bg};--pv-a:${accent};--pv-l:${line}"><i></i><i></i><i></i></i><span><b>${esc(l)}</b></span>`, 'tile theme');
         return own ? tile.replace('aria-pressed="true"', 'aria-pressed="false"') : tile;
-      }).join('')}</div>${ownThemes()}`;
+      }).join('')}</div>`;
+      return themeGroups([['built', 'Built-in', built], ['christmas', 'Christmas', seasonThemes()], ['own', 'Yours', ownThemes()]]);
     }
+    if (s.type === 'scene') return `<div class="tiles n4" role="group" aria-label="${label}">${s.options.map(([k, l]) => pressed(k, `${sceneArt(k)}<span><b>${esc(l)}</b></span>`, 'tile xm')).join('')}</div>`;
+    if (s.type === 'decor') return decorControl(s, v);
     if (s.type === 'source') return `<div class="tiles n3" role="group" aria-label="${label}">${s.options.map(([k, l, icon]) => pressed(k, `${svg(icon)}<span><b>${esc(l)}</b></span>`, 'tile src')).join('')}</div>`;
     if (s.type === 'checks') return `<div class="cks two" role="group" aria-label="${label}">${s.options.map(([k, l]) => checkbox(s.key, k, l, v.includes(k))).join('')}</div>`;
+    // The companion chosen, moving (click it to play), and a tile with a still drawing of each one.
+    if (s.type === 'pets') {
+      const none = sectionsOn(), on = !none || V['modules.companion'] === true;
+      const tiles = s.options.map(([k, l, what]) => pressed(k, `<i class="pet-pv" data-pet-pv="${k}"></i><span><b>${esc(l)}</b><small>${esc(what)}</small></span>`, 'tile pet'));
+      if (none) tiles.push(`<button type="button" class="tile pet" aria-pressed="${!on}" data-pet-none><i class="pet-pv pet-none"></i><span><b>None</b><small>No companion</small></span></button>`);
+      return (on ? `<div class="pet-stage" data-pet-stage><span class="pet-say"></span><span class="pet-hint">Click to play</span>
+      <button class="btn mini pet-home" type="button" data-act="pet-home" title="Back beside the profile picture, in both looks">Reset position</button></div>` : '')
+        + `<div class="tiles n${tiles.length}" role="group" aria-label="${label}">${(on ? tiles : tiles.map(t => t.replace(/aria-pressed="true"(?![^>]*data-pet-none)/, 'aria-pressed="false"'))).join('')}</div>`;
+    }
+    // A still drawing of each look of one companion (s.pet), with that look as its option.
+    if (s.type === 'looks') return `<div class="tiles n4" role="group" aria-label="${label}">${s.options.map(([k, l, what]) => pressed(k, `<i class="pet-pv" data-pet-pv="${s.pet}" data-pet-opt="${s.key.slice(10)}" data-pet-val="${k}"></i><span><b>${esc(l)}</b><small>${esc(what)}</small></span>`, 'tile pet')).join('')}</div>`;
+    if (s.type === 'range') return `<label class="range"><input type="range" min="${s.min}" max="${s.max}" step="5" value="${v}" data-range="${s.key}" aria-label="${label}"><output>${v}%</output></label>`;
     return '';
   }
 
+  // ─── Christmas: the scenery and decoration pickers ───
+  // A small drawing of each scenery (seasonal/christmas/scene.js draws the real one), from seasonal/christmas/art.js.
+  const XA = () => RhythiaX.ChristmasArt;
+  const PINE = { hi: '#3f8a64', mid: '#2c6a4d', lo: '#18402f', snow: '#ffffff', snowEdge: '#c3d1e0', trunk: '#5a4030' };
+  const sub = (x, y, w, h, view, body) => `<svg x="${x}" y="${y}" width="${w}" height="${h}" viewBox="${view}">${body}</svg>`;
+  const pine = (x, y, h, dress) => sub(x, y, h * 0.6, h, '0 -6 120 206', XA().tree(PINE, `p${x}${y}`).svg + (dress ? XA().baubles(`b${x}${y}`) : '')
+    + `<g transform="translate(60 6)">${XA().goldDefs(`g${x}${y}`)}${XA().starBody(0, 0, 10, `g${x}${y}`)}</g>`);
+  const gift = (x, y, w, wrap) => sub(x, y, w, w * 44 / 56, '4 18 56 44', XA().present(wrap));
+  const cane = (x, y, h) => sub(x, y, h * 40 / 116, h, '0 0 40 116', RhythiaX.ChristmasDecor.caneShape(30, 14, 112, 9, undefined, 8));
+  const ground = '<path d="M0 44 V38 C16 33 30 35 48 37 C66 39 80 33 96 36 V44 Z" fill="#eef4fa"/>';
+  const SCENE_ART = {
+    forest: () => ground + pine(22, 6, 34) + pine(4, 14, 26) + pine(50, 12, 28) + pine(68, 16, 24),
+    tree: () => ground + pine(30, 2, 40, true) + gift(18, 32, 14, 0) + gift(56, 33, 12, 2) + gift(64, 35, 10, 4),
+    presents: () => ground + gift(20, 28, 22, 0) + gift(40, 30, 19, 2) + gift(56, 32, 16, 1) + gift(29, 15, 16, 3) + gift(45, 19, 13, 4),
+    canes: () => ground + cane(24, 4, 38) + cane(42, 12, 30) + cane(58, 18, 24),
+    stars: () => '<rect width="96" height="44" fill="#0a1526"/>' + [[12, 8, 3], [30, 18, 2], [48, 6, 3.4], [70, 14, 2.4], [86, 8, 2], [60, 26, 2]].map(([x, y, r]) => XA().star4(x, y, r, '#fff1c4')).join('')
+      + '<path d="M58 10 L32 24" stroke="#fff6d8" stroke-width="1.4" stroke-linecap="round" opacity=".8"/>',
+    mix: () => ground + pine(6, 8, 30) + gift(28, 26, 16, 0) + cane(48, 10, 30) + XA().star4(76, 12, 4, '#f5c451') + XA().star4(86, 22, 2.6, '#f5c451'),
+    off: () => '<g fill="none" stroke="currentColor" stroke-width="2" opacity=".45" stroke-linecap="round"><circle cx="48" cy="22" r="12"/><path d="M39.5 30.5 L56.5 13.5"/></g>',
+  };
+  const sceneArt = k => `<svg class="art-svg xm-art" viewBox="0 0 96 44" aria-hidden="true">${SCENE_ART[k]?.() || ''}</svg>`;
+
+  // Decorations: Mixed (each one Often, Rare or Never, by a click on its tile), one kind for everyone (a click picks
+  // it), or Off. Each tile shows the decoration on a small avatar, in the frame every look uses (decor.js).
+  const decoUrl = new Map();
+  const decoArt = id => {
+    if (!decoUrl.has(id)) decoUrl.set(id, XA().url(RhythiaX.ChristmasDecor.svg(id, { still: true, shape: 'square' })));
+    return decoUrl.get(id);
+  };
+  const OFTEN = { normal: 'Often', rare: 'Rare', off: 'Never' };
+  function decorControl(s, v) {
+    const mode = v === 'mix' || v === 'off' ? v : 'one', mix = V['christmas.mix'] || {};
+    const modes = [['mix', 'Mixed'], ['one', 'One kind'], ['off', 'Off']].map(([k, l]) => `<button type="button" aria-pressed="${mode === k}" data-decor-mode="${k}">${l}</button>`).join('');
+    const tiles = mode === 'off' ? '' : `<div class="tiles n4 xm-decor" role="group" aria-label="${esc(s.title)}">${RhythiaX.ChristmasDecor.ORDER.map(id => {
+      const on = mode === 'mix' ? mix[id] !== 'off' : v === id, how = mode === 'mix' ? mix[id] || 'normal' : '';
+      return `<button type="button" class="tile xm-d ${how}" data-deco="${id}" aria-pressed="${on}"${how ? ` title="${OFTEN[how]}: click to change"` : ''}>`
+        + `<i class="xm-av"><i style="background-image:${decoArt(id)}"></i></i><span><b>${esc(RhythiaX.ChristmasDecor.NAMES[id])}</b>${how ? `<small>${OFTEN[how]}</small>` : ''}</span></button>`;
+    }).join('')}</div>`;
+    const note = mode === 'mix' ? 'Each player wears one, the same on every page. Click a decoration to make it rarer or turn it off.'
+      : mode === 'one' ? 'Everyone wears the one you pick.' : 'No decorations on avatars.';
+    return `<div class="seg xm-modes" role="group" aria-label="${esc(s.title)}">${modes}</div>${tiles}<p class="note">${note}</p>`;
+  }
+  async function onDecor(t) {
+    const v = V['christmas.decor'];
+    if (t.dataset.decorMode) {
+      const m = t.dataset.decorMode;
+      const next = m === 'one' ? (v !== 'mix' && v !== 'off' ? v : 'hat') : m;
+      if (next !== v && await set('christmas.decor', next)) render(false);
+      return;
+    }
+    const id = t.dataset.deco;
+    if (v === 'mix') {
+      const mix = { ...V['christmas.mix'] }, order = RhythiaX.Season.WEIGHTS;
+      mix[id] = order[(order.indexOf(mix[id] || 'normal') + 1) % order.length];
+      if (await set('christmas.mix', mix)) render(false);
+    } else if (v !== id && await set('christmas.decor', id)) render(false);
+  }
+
+  // Built-in, Christmas and own themes as groups, one shown at a time. A fresh draw of the tab opens the group whose
+  // tile is pressed (a Christmas theme's own copy is pressed in Christmas first); a redraw keeps the group picked.
+  let themeGroup = '';
+  function themeGroups(groups) {
+    groups = groups.filter(g => g[2]);
+    if (!groups.some(g => g[0] === themeGroup)) themeGroup = (groups.find(g => g[2].includes('aria-pressed="true"')) || groups[0])[0];
+    const n = ownShown().length;
+    return `<div class="seg theme-groups" role="group" aria-label="Theme groups">${groups.map(([k, l]) =>
+      `<button type="button" data-theme-group="${k}" aria-pressed="${k === themeGroup}">${l}${k === 'own' && n ? ` <small>${n}</small>` : ''}</button>`).join('')}</div>`
+      + groups.map(([k, , tiles]) => `<div data-theme-tiles="${k}"${k === themeGroup ? '' : ' hidden'}>${tiles}</div>`).join('');
+  }
+  function showThemeGroup(t) {
+    themeGroup = t.dataset.themeGroup;
+    body.querySelectorAll('[data-theme-group]').forEach(b => b.setAttribute('aria-pressed', String(b === t)));
+    body.querySelectorAll('[data-theme-tiles]').forEach(g => { g.hidden = g.dataset.themeTiles !== themeGroup; });
+  }
+
+  // While Christmas runs: its three themes (seasonal/christmas/themes.js). One is pressed when it is the own theme in use.
+  function seasonThemes() {
+    if (season() !== 'christmas' || !RhythiaX.ChristmasThemes) return '';
+    const M = OWN(), on = M.active(store), XT = RhythiaX.ChristmasThemes;
+    return `<div class="tiles n3" role="group" aria-label="Christmas themes">${XT.LIST.map((d, i) => {
+      const p = XT.tile(d);
+      return `<button type="button" class="tile theme" data-season-theme="${i}" aria-pressed="${Boolean(on && XT.made(look, on, d))}"><i class="pv" style="--pv-bg:${p.bg};--pv-a:${p.accent};--pv-l:rgba(128,128,128,.45)"><i></i><i></i><i></i></i><span><b>${esc(d.name)}</b></span></button>`;
+    }).join('')}</div>`;
+  }
+  // A Christmas theme becomes an own theme of both looks (the copy made before, if there is one), so it stays after
+  // Christmas, and is used in the look it was picked in; the other look keeps its own theme (seasonal/christmas/themes.js).
+  async function useSeasonTheme(i) {
+    try {
+      const r = await RhythiaX.ChristmasThemes.use(i, look, [[TH, 'exodus'], [CT, 'classic']]);
+      if (r.full) { toast(`You can keep up to ${r.full} themes. Delete one first.`); return; }
+      if (!r.next) return;
+      Object.assign(store, r.next);
+      readAll();
+    } catch (_) {
+      await reloadStore();
+      toast('That theme could not be chosen. Try again.');
+    }
+    render(false);
+  }
+
   // Own themes of the look in use, made in its theme editor on the page.
+  // While Christmas runs its themes are in their own group, so their copies in the player's list are not shown again
+  // under Yours (a copy renamed or with another picture is the player's own and stays). After the event they are back.
+  const seasonCopy = t => season() === 'christmas' && Boolean(RhythiaX.ChristmasThemes?.LIST.some(d => RhythiaX.ChristmasThemes.made(look, t, d)));
+  const ownShown = () => OWN().list(store).filter(t => !seasonCopy(t));
   function ownThemes() {
     const M = OWN(), on = store[M.ACTIVE_KEY] || '';
-    const tiles = M.list(store).map(t => {
+    const tiles = ownShown().map(t => {
       const p = M.resolve(t).preview();
       return `<button type="button" class="tile theme" data-own-theme="${t.id}" aria-pressed="${on === t.id}"><i class="pv" style="--pv-bg:${p.page};--pv-a:${p.accent};--pv-l:${p.panel}"><i></i><i></i><i></i></i><span><b>${esc(t.name)}</b></span>`
         + `<span class="own-edit" data-own-edit="${t.id}" title="Edit" aria-label="Edit ${esc(t.name)}">${svg('pencil')}</span></button>`;
     }).join('');
-    return `<span class="own-l">Your themes</span><div class="tiles n3" role="group" aria-label="Your themes">${tiles}`
+    return `<div class="tiles n3" role="group" aria-label="Your themes">${tiles}`
       + '<button type="button" class="tile theme own-new" data-own-new><i class="pv"></i><span><b>New theme</b></span></button></div>';
   }
 
@@ -480,11 +671,16 @@
     if (s.type === 'storage') return storageCard(i);
     if (s.type === 'backup') return backupCard(i);
     if (s.type === 'reset') return resetCard(i);
-    const kids = (s.children || []).filter(fits);
+    const sec = sectionsOn();
+    const kids = (s.children || []).filter(k => fits(k) && !(sec && HIDE.has(k.key)));
+    if (sec && s.key === 'christmas.snow' && fits(X.find('christmas.settle'))) kids.push({ ...X.find('christmas.settle'), title: 'On the panels and lines' });
+    if (sec && s.key === 'modules.easterEggs') return eggItem(s, i);
+    if (sec && s.key === 'companion.volume') return volumeItem(s, i);
     const block = BLOCK.includes(s.type);
-    let desc = s.desc || '';
+    let title = s.title, desc = s.desc || '';
     if (s.key === 'exodus.pages') desc = `${V[s.key].length} of ${s.options.length} on. ${desc}`;
-    const head = `<div class="mod"><span class="tx"><b>${esc(s.title)}</b>${desc ? `<small>${esc(desc)}</small>` : ''}</span>${block ? '' : control(s)}</div>`;
+    if (sec && s.key === 'christmas.supporters') { title = 'Christmas extras for players'; desc = look === 'exodus' ? 'Supporters’ Christmas banners and the festive title.' : desc; }
+    const head = `<div class="mod"><span class="tx"><b>${esc(title)}</b>${desc ? `<small>${esc(desc)}</small>` : ''}</span>${block ? '' : control(s)}</div>`;
     const note = s.notes ? `<p class="note" data-note="${s.key}">${syncNote(s)}</p>` : '';
     const off = s.type === 'switch' && !V[s.key];
     return `<div class="item ${off ? 'off' : ''}" style="--i:${i}" data-key="${s.key}">
@@ -494,16 +690,188 @@
     </div>`;
   }
 
+  // Sections layout: Easter eggs as one choice (Off is the module off), the companion's sounds as a volume.
+  const EGGS = [['off', 'Off'], ['rare', 'Rare'], ['normal', 'Normal'], ['frequent', 'Often']];
+  function eggItem(s, i) {
+    const v = V['modules.easterEggs'] ? V['options.easterEggs.frequency'] : 'off';
+    return `<div class="item" style="--i:${i}" data-key="${s.key}"><div class="mod"><span class="tx"><b>${esc(s.title)}</b><small>${esc(s.desc)}</small></span>
+      <div class="seg" role="group" aria-label="${esc(s.title)}">${EGGS.map(([k, l]) => `<button type="button" aria-pressed="${v === k}" data-egg="${k}">${l}</button>`).join('')}</div></div></div>`;
+  }
+  async function onEggs(t) {
+    const k = t.dataset.egg;
+    t.parentElement.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === t)));
+    if (k === 'off') await set('modules.easterEggs', false);
+    else if (await set('modules.easterEggs', true)) await set('options.easterEggs.frequency', k);
+    paintChrome();
+  }
+  function volumeItem(s, i) {
+    const v = V['companion.sound'] ? V['companion.volume'] : 0;
+    return `<div class="item" style="--i:${i}" data-key="${s.key}"><div class="mod"><span class="tx"><b>Sounds</b><small>Carols, the bell, purrs. All the way down is off.</small></span>
+      <label class="range"><input type="range" min="${s.min}" max="${s.max}" step="5" value="${v}" data-range="${s.key}" aria-label="Sound volume"><output>${v}%</output></label></div></div>`;
+  }
+
+  function renderSections(animate) {
+    // Each section keeps its own place in its scroll across a redraw.
+    const scrolls = new Map([...body.querySelectorAll('.pr-sec')].map(x => [x.dataset.sec, x.querySelector('.pr-in').scrollTop]));
+    let i = 0;
+    const parts = SECTIONS.filter(sec => !(sec.event && eventTabGone(sec.event))).map(sec => {
+      const rows = sec.keys.map(k => {
+        if (k[0] === '|') return k;
+        const s = X.find(k);
+        return s && shown(s) && !s.hidden && !(s.inCard && s.key !== 'atlasBridge') ? item(s, animate ? i++ : 0) : '';
+      }).filter(Boolean);
+      // A heading of a group (Companion) shows only with something under it.
+      const html = rows.map((r, n) => (r[0] === '|' ? (rows[n + 1] && rows[n + 1][0] !== '|' ? `<h4 class="pr-sub">${esc(r.slice(1))}</h4>` : '') : r)).join('');
+      return rows.some(r => r[0] !== '|') ? { ...sec, html } : null;
+    }).filter(Boolean);
+    if (!parts.some(p => p.id === section)) section = parts[0].id;
+    body.innerHTML = `<div class="pr-stack">${parts.map(p => `<section class="pr-sec${p.id === section ? ' open' : ''}" data-sec="${p.id}">`
+      + `<button type="button" class="pr-head" data-sec-head="${p.id}" aria-expanded="${p.id === section}"><span class="pr-ic">${svg(p.icon)}</span><b>${esc(p.name)}</b><small></small><span class="chev">${svg('chev')}</span></button>`
+      + `<div class="pr-in"><div class="items">${p.html}</div></div></section>`).join('')}<p class="pr-empty" hidden>Nothing matches.</p></div>`;
+    if (!animate) body.querySelectorAll('.item').forEach(r => { r.style.animation = 'none'; });
+    body.querySelectorAll('.pr-sec').forEach(x => { x.querySelector('.pr-in').scrollTop = scrolls.get(x.dataset.sec) || 0; });
+    filterSections();
+    sectionOpened();
+    mountPets();
+    paintChrome();
+  }
+  // What a section needs from the background is asked only while it is open: the storage sizes, the link with Atlas.
+  function sectionOpened() {
+    if (section === 'data') loadStorageStats();
+    if (section === 'extras') loadAtlas();
+  }
+  function openSection(id) {
+    if (id === section || ![...body.querySelectorAll('.pr-sec')].some(x => x.dataset.sec === id)) return;
+    section = id;
+    try { localStorage.setItem(SECTION_KEY, id); } catch (_) {}
+    body.querySelectorAll('.pr-sec').forEach(x => {
+      const on = x.dataset.sec === id;
+      x.classList.toggle('open', on);
+      x.querySelector('.pr-head').setAttribute('aria-expanded', String(on));
+    });
+    sectionOpened();
+  }
+  // Each head says what its section has set: the choices picked in it (up to three) and how many of its switches are on.
+  function summaries() {
+    body.querySelectorAll('.pr-sec').forEach(sec => {
+      const parts = [], sw = [...sec.querySelectorAll('.items > .item > .mod > .sw')];
+      sec.querySelectorAll('.items > .item').forEach(it => {
+        const p = it.querySelector('.seg:not(.theme-groups):not(.xm-modes) button[aria-pressed="true"], .tile[aria-pressed="true"]');
+        if (p && parts.length < 3) parts.push((p.querySelector('span b') || p).textContent.trim());
+      });
+      if (sw.length) parts.push(`${sw.filter(b => b.getAttribute('aria-checked') === 'true').length} of ${sw.length} on`);
+      sec.querySelector('.pr-head small').textContent = parts.join(' · ');
+    });
+  }
+  // The search: while it has words, every section with a setting that has them, those settings only, in one list.
+  const searchInput = document.getElementById('searchInput');
+  function filterSections() {
+    const q = (searchInput.value || '').trim().toLowerCase();
+    body.classList.toggle('searching', Boolean(q));
+    let any = false;
+    body.querySelectorAll('.pr-sec').forEach(sec => {
+      let hit = false;
+      sec.querySelectorAll('.items > .item').forEach(it => { const h = !q || it.textContent.toLowerCase().includes(q); it.hidden = !h; hit = hit || h; });
+      sec.querySelectorAll('.items > .pr-sub').forEach(h => { h.hidden = Boolean(q); });
+      sec.hidden = Boolean(q) && !hit;
+      any = any || hit;
+    });
+    const none = body.querySelector('.pr-empty');
+    if (none) none.hidden = !q || any;
+  }
+  function toggleSearch(open) {
+    root.classList.toggle('finding', open);
+    document.getElementById('search').hidden = !open;
+    document.getElementById('find').setAttribute('aria-expanded', String(open));
+    if (open) searchInput.focus();
+    else if (searchInput.value) { searchInput.value = ''; filterSections(); }
+  }
+  searchInput.addEventListener('input', filterSections);
+  searchInput.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); toggleSearch(false); } });
+
+  // An event's tab (christmas) shows only while that event runs.
+  const eventTabGone = id => Boolean(RhythiaX.Season.event(id)) && season() !== id;
+
   function render(animate = true) {
-    const items = X.SETTINGS.filter(s => s.tab === tab && fits(s) && !s.inCard);
+    // The event ended while the popup was open: back to Features before anything of the event is drawn.
+    if (eventTabGone(tab)) tab = 'features';
+    if (animate) themeGroup = '';
+    if (sectionsOn()) { renderSections(animate); return; }
+    const items = X.SETTINGS.filter(s => s.tab === tab && fits(s) && !s.inCard && !s.hidden);
     const groups = [...new Set(items.map(s => s.group))];
     let i = 0;
     const scroll = body.scrollTop;
-    body.innerHTML = groups.map(g => `<section class="group"><h3>${esc(g)}</h3><div class="items">${items.filter(s => s.group === g).map(s => item(s, animate ? i++ : 0)).join('')}</div></section>`).join('');
+    // A tab of three or more sections starts with their names in a row that stays at the top (markJump()).
+    const jump = groups.length > 2 ? `<nav class="jump" aria-label="Sections">${groups.map((g, n) => `<button type="button" data-jump="${n}">${esc(g)}</button>`).join('')}</nav>` : '';
+    body.innerHTML = jump + groups.map(g => `<section class="group"><h3>${esc(g)}</h3><div class="items">${items.filter(s => s.group === g).map(s => item(s, animate ? i++ : 0)).join('')}</div></section>`).join('');
     if (!animate) { body.querySelectorAll('.item').forEach(r => { r.style.animation = 'none'; }); body.scrollTop = scroll; }
+    markJump();
     if (tab === 'data') loadStorageStats();
     if (tab === 'features') loadAtlas();
+    mountPets();
     paintChrome();
+  }
+
+  // The section row: the section at the top of the list is marked (the last one once the list is scrolled to its
+  // end) and kept in view in the row; a click scrolls its section up under the row.
+  const glide = () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
+  function markJump() {
+    const nav = body.querySelector('.jump');
+    if (!nav) return;
+    const line = nav.getBoundingClientRect().bottom + 12, groups = [...body.querySelectorAll('.group')];
+    let at = 0;
+    groups.forEach((g, n) => { if (g.getBoundingClientRect().top <= line) at = n; });
+    if (body.scrollTop + body.clientHeight >= body.scrollHeight - 2) at = groups.length - 1;
+    nav.querySelectorAll('button').forEach((b, n) => {
+      if ((b.getAttribute('aria-current') === 'true') === (n === at)) return;
+      b.setAttribute('aria-current', String(n === at));
+      if (n === at) nav.scrollTo({ left: b.offsetLeft - (nav.clientWidth - b.offsetWidth) / 2, behavior: glide() });
+    });
+  }
+  function jumpTo(n) {
+    const g = body.querySelectorAll('.group')[n], nav = body.querySelector('.jump');
+    if (!g || !nav) return;
+    body.scrollTo({ top: body.scrollTop + g.getBoundingClientRect().top - nav.getBoundingClientRect().bottom - 4, behavior: glide() });
+  }
+  body.addEventListener('scroll', markJump, { passive: true });
+
+  // ─── Companion previews (companions/) ───
+  // Drawn after each render of the Christmas tab and taken down before the next one. The tiles hold still
+  // drawings; the stage shows the chosen companion moving, and plays with it on a click.
+  let pets = [];
+  function mountPets() {
+    pets.forEach(p => p.destroy?.());
+    pets = [];
+    if (!RhythiaX.Pets || !body.querySelector('[data-pet-pv], [data-pet-stage]')) return;
+    if (!document.getElementById('petCss')) {
+      document.head.insertAdjacentHTML('beforeend', `<style id="petCss">${Object.values(RhythiaX.Pets).map(k => k.css || '').join('')}</style>`);
+    }
+    RhythiaX.PetSounds?.setEnabled(V['companion.sound']);
+    RhythiaX.PetSounds?.setVolume(V['companion.volume'] / 100);
+    const options = X.companionOptions(store);
+    const make = (slot, kind, still, size, extra) => {
+      const sayEl = slot.querySelector('.pet-say');
+      const p = RhythiaX.Pets[kind].create({
+        sound: n => RhythiaX.PetSounds?.play(n), shift: () => {}, options: { ...options, ...extra }, still,
+        say: t => { if (!sayEl) return; sayEl.textContent = t; sayEl.classList.remove('on'); void sayEl.offsetWidth; sayEl.classList.add('on'); },
+      });
+      // Scaled to fit the slot's height and width, standing on its floor.
+      const k = Math.min(1.2, size / (p.fit || p.h), (slot.clientWidth - 4) / Math.max(1, p.w - 2 * (p.side || 0))), wrap = document.createElement('span');
+      wrap.className = 'pet-fit';
+      wrap.style.cssText = `width:${p.w * k}px;height:${p.h * k}px;margin-bottom:${Math.round(-p.foot * k)}px`;
+      p.el.style.transform = `scale(${k})`;
+      p.el.style.transformOrigin = '0 0';
+      wrap.appendChild(p.el);
+      slot.appendChild(wrap);
+      pets.push(p);
+      return p;
+    };
+    body.querySelectorAll('[data-pet-pv]').forEach(slot => make(slot, slot.dataset.petPv, true, 60, slot.dataset.petOpt ? { [slot.dataset.petOpt]: slot.dataset.petVal } : null));
+    const stage = body.querySelector('[data-pet-stage]');
+    if (stage) {
+      const p = make(stage, V['companion.pet'], false, 96);
+      stage.addEventListener('click', e => { if (!e.target.closest('[data-act]')) p.click(); });
+    }
   }
 
   // An own Exodus theme in use colours the popup as well: its base (dark or white) with the theme's own colours over
@@ -518,18 +886,32 @@
     ownPainted = Object.keys(tokens);
     root.dataset.size = V.popupSize || 'default';
     root.dataset.look = look;
+    const sec = sectionsOn();
+    root.dataset.layout = sec ? 'sections' : 'tabs';
+    document.getElementById('tabs').hidden = sec;
+    document.getElementById('find').hidden = !sec;
+    if (!sec && root.classList.contains('finding')) toggleSearch(false);
+    if (sec) summaries();
     document.querySelectorAll('#look [data-look]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.look === look)));
     document.getElementById('lookBadge').hidden = look !== 'exodus';
     // The history source cannot be chosen while history is locked; the readiness notice shows instead.
     document.getElementById('consentAlert').hidden = hasCommunityConsent() || Boolean(dataLock);
+    document.querySelectorAll('#tabs [data-tab]').forEach(b => { if (RhythiaX.Season.event(b.dataset.tab)) b.hidden = eventTabGone(b.dataset.tab); });
     document.querySelectorAll('#tabs [data-tab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
-    ink();
+    if (!sec) ink();
   }
 
   function ink() {
     const b = document.querySelector(`#tabs [data-tab="${tab}"]`), el = document.getElementById('ink');
     if (!b || !b.offsetWidth) return;
-    const inset = look === 'exodus' ? 22 : 0;
+    // Classic underlines the whole tab, Exodus only its label: 22 px in from each side of the three equal tabs, under
+    // the label itself while an event's fourth tab makes them as wide as their labels.
+    let inset = 0;
+    if (look === 'exodus' && document.querySelector('#tabs [data-tab="christmas"]:not([hidden])')) {
+      const text = document.createRange();
+      text.selectNodeContents(b);
+      inset = Math.max(0, (b.offsetWidth - text.getBoundingClientRect().width) / 2);
+    } else if (look === 'exodus') inset = 22;
     el.style.left = `${b.offsetLeft + inset}px`;
     el.style.width = `${b.offsetWidth - inset * 2}px`;
   }
@@ -578,22 +960,27 @@
       const card = t.closest('.item');
       if (card && !t.closest('.opts')) { card.querySelector(':scope > .subs')?.classList.toggle('open', next); card.classList.toggle('off', !next); }
       if (!await set(key, next)) return;
+      if (sectionsOn() && key === 'christmas.supporters' && !await set('christmas.title', next)) return;
       // The Atlas card's link with Atlas depends on this switch: drawn again at once, not on the next render.
       if (key === 'modules.atlasLinks') loadAtlas();
-    } else if (['pills', 'tiles', 'themes', 'dates', 'source'].includes(s.type)) {
+      // Settings shown only with this one on, and the Christmas tab of the preview, come and go with it.
+      if (shapes(key) || key === 'seasonPreview' || key.startsWith('companion.')) render(false);
+    } else if (['pills', 'tiles', 'themes', 'dates', 'source', 'scene', 'pets', 'looks', 'fonts'].includes(s.type)) {
       const group = t.parentElement.querySelectorAll('button');
       group.forEach(b => b.setAttribute('aria-pressed', String(b === t)));
-      // A built-in theme replaces the own theme in use (write()), whose tile sits in the next group.
-      if (s.type === 'themes') body.querySelectorAll('[data-own-theme]').forEach(b => b.setAttribute('aria-pressed', 'false'));
+      // A built-in theme replaces the own theme in use (write()), whose tile sits in another group (Yours, and Christmas
+      // for a Christmas theme's copy).
+      if (s.type === 'themes') body.querySelectorAll('[data-own-theme], [data-season-theme]').forEach(b => b.setAttribute('aria-pressed', 'false'));
       if (key.startsWith('data.')) group.forEach(b => { b.disabled = true; });
       const style = V['exodus.style'];
-      const ok = await set(key, t.dataset.val);
+      const ok = await set(key, t.dataset.val) && (key !== 'companion.pet' || V['modules.companion'] || await set('modules.companion', true));
       group.forEach(b => { b.disabled = false; });
       if (!ok) return;
       const note = body.querySelector(`[data-note="${key}"]`);
       if (note) note.innerHTML = syncNote(s);
       // A built-in theme in place of an own one brings back the built-in Exodus style (write(), readAll()).
-      if (key === 'data.syncMode' || V['exodus.style'] !== style) render(false);
+      if (key === 'popupLayout') { swap(() => {}); return; }
+      if (key === 'data.syncMode' || key.startsWith('companion.') || V['exodus.style'] !== style) render(false);
     } else if (s.type === 'checks') {
       const on = V[key].includes(t.dataset.val);
       if (on && V[key].length === 1) { toast('Keep at least one page, or switch to Classic.'); return; }
@@ -609,12 +996,18 @@
     if (!t || t.disabled || root.inert) return;
     if (t.dataset.look) return setLook(t.dataset.look);
     if (t.dataset.tab) return setTab(t.dataset.tab);
-    if (t.dataset.go) return setTab(t.dataset.go);
+    if (t.dataset.jump) return jumpTo(+t.dataset.jump);
+    if (t.dataset.secHead) return openSection(t.dataset.secHead);
+    if (t.id === 'find') return toggleSearch(!root.classList.contains('finding'));
+    if (t.dataset.egg) return onEggs(t);
+    if ('petNone' in t.dataset) return set('modules.companion', false).then(ok => ok && render(false));
+    if (t.dataset.go) return sectionsOn() ? openSection(t.dataset.go) : setTab(t.dataset.go);
     if (t.dataset.act === 'repair') return repairData(t);
     if (t.dataset.act === 'clear') return clearCache();
     if (t.dataset.act === 'clear-pages') return clearPages();
     if (t.dataset.act === 'clear-visits') return clearVisits();
     if (t.dataset.act === 'reset') return resetDefaults();
+    if (t.dataset.act === 'pet-home') return chrome.storage.local.remove(Object.values(RhythiaX.Companion.PLACE_KEYS));
     if (t.dataset.act === 'atlas-pair') return loadAtlas('rhythiax-atlas-pair');
     if (t.dataset.act === 'atlas-forget') return loadAtlas('rhythiax-atlas-forget');
     if (t.dataset.act === 'atlas-retry') return loadAtlas();
@@ -622,8 +1015,28 @@
     if (t.dataset.act === 'import') return pickFile();
     if (e.target.closest('[data-own-edit]')) return openThemeEditor(e.target.closest('[data-own-edit]').dataset.ownEdit);
     if (t.dataset.ownTheme) return useOwnTheme(t.dataset.ownTheme);
+    if (t.dataset.seasonTheme) return useSeasonTheme(+t.dataset.seasonTheme);
+    if (t.dataset.themeGroup) return showThemeGroup(t);
+    if (t.dataset.decorMode || t.dataset.deco) return onDecor(t);
     if ('ownNew' in t.dataset) return openThemeEditor('');
     if (t.dataset.set) return onControl(t);
+  });
+
+  // The volume slider shows its value while it moves and saves when it is let go.
+  document.addEventListener('input', e => {
+    const r = e.target.closest?.('[data-range]');
+    if (r) { r.nextElementSibling.textContent = `${r.value}%`; RhythiaX.PetSounds?.setVolume(r.value / 100); }
+  });
+  document.addEventListener('change', async e => {
+    const r = e.target.closest?.('[data-range]');
+    if (!r || root.inert) return;
+    const n = Number(r.value);
+    if (sectionsOn() && r.dataset.range === 'companion.volume') {
+      if (!await set('companion.sound', n > 0)) return;
+      RhythiaX.PetSounds?.setEnabled(n > 0);
+      if (!n) return;
+    }
+    if (await set(r.dataset.range, n)) RhythiaX.PetSounds?.play('cubePick');
   });
 
   // ─── Storage ───
@@ -724,8 +1137,8 @@
   // through the same checks as the popup's own controls and the theme editors (shared/*-themes.js normalize), so a
   // file can only hold values the extension could have saved itself; history and the online history choice are left out.
   const BACKUP = 'Reimagined for Rhythia';
-  const BACKUP_KEYS = ['rhythiaxTheme', 'rhythiaxPopupSize', 'rhythiaxMapKindsOffline', 'rhythiaxModules', 'rhythiaxModuleOptions', 'rhythiaxExodus', 'rhythiaxExodusStyle',
-    X.EXODUS_KEY, TH.LIST_KEY, TH.ACTIVE_KEY, CT.LIST_KEY, CT.ACTIVE_KEY];
+  const BACKUP_KEYS = ['rhythiaxTheme', 'rhythiaxPopupSize', 'rhythiaxPopupLayout', 'rhythiaxMapKindsOffline', 'rhythiaxModules', 'rhythiaxModuleOptions', 'rhythiaxExodus', 'rhythiaxExodusStyle',
+    X.EXODUS_KEY, X.CHRISTMAS_KEY, X.COMPANION_KEY, TH.LIST_KEY, TH.ACTIVE_KEY, CT.LIST_KEY, CT.ACTIVE_KEY];
   const imageKeys = got => [...TH.list(got).filter(t => t.image).map(t => TH.imageKey(t.id)), ...CT.list(got).map(t => CT.imageKey(t.id))];
 
   async function exportBackup() {
@@ -762,8 +1175,9 @@
     input?.click();
   }
 
-  // A value a setting allows, else undefined.
+  // A value a setting allows, else undefined. X.read already keeps a mix's weights and a range within bounds.
   function allowed(s, v) {
+    if (s.type === 'mix' || s.type === 'range') return v;
     if (s.type === 'switch') return typeof v === 'boolean' ? v : undefined;
     if (s.type === 'checks') return Array.isArray(v) && v.length && v.every(x => s.options.some(o => o[0] === x)) ? v : undefined;
     if (Array.isArray(s.options)) return s.options.some(o => o[0] === v) ? v : undefined;
@@ -785,7 +1199,7 @@
       const add = next => { if (next) Object.assign(set, next); };
       // The built-in theme first: choosing it clears an own theme in use, which the file may set again below.
       const order = [];
-      X.walk(X.SETTINGS, s => { if ('default' in s && !s.key.startsWith('data.')) order.push(s); });
+      X.walk(X.SETTINGS, s => { if ('default' in s && !s.key.startsWith('data.') && !s.dev) order.push(s); });
       order.sort((a, b) => (b.key === 'theme') - (a.key === 'theme'));
       for (const s of order) {
         const v = allowed(s, X.read(src, s.key));
@@ -861,10 +1275,12 @@
       modules.rankingHistory = modules.statHistory;
       Object.assign(options.scoreCards, { showModIcons: true, showModText: false, dateFormat: options.appearance.dateFormat });
       await chrome.storage.local.set({
-        rhythiaxModules: modules, rhythiaxModuleOptions: options, rhythiaxTheme: 'reimagined', rhythiaxPopupSize: 'default', rhythiaxMapKindsOffline: false,
+        rhythiaxModules: modules, rhythiaxModuleOptions: options, rhythiaxTheme: 'reimagined', rhythiaxPopupSize: 'default', rhythiaxPopupLayout: 'sections', rhythiaxMapKindsOffline: false,
         // Own themes stay saved (they are the player's work, not settings); none of them stays in use.
         [TH.ACTIVE_KEY]: '', [CT.ACTIVE_KEY]: '',
         rhythiaxExodus: false, rhythiaxExodusStyle: 'lines', [X.EXODUS_KEY]: { ...X.EXODUS_DEFAULTS, pages: [...X.EXODUS_DEFAULTS.pages] },
+        [X.CHRISTMAS_KEY]: {},
+        [X.COMPANION_KEY]: X.companionOptions({}),
       });
       // The time of the last retention sweep (background/storage-mutation-authority.js); the next start sweeps again.
       await chrome.storage.local.remove('rhythiaxRetentionSweepAt');

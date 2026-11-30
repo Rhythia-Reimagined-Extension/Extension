@@ -1,9 +1,10 @@
 // =============================================
 // Reimagined for Rhythia — Exodus profile: playstyle
 // =============================================
-// The Playstyle pane: momentum and its status guide, the signals, Month in review with the map types from
-// the history service, the speed and grade mix of the top plays and the best plays. momentum() and the daily
-// history it reads are in pages/profile.js, which makes this part at mount with its context c.
+// How the player plays, from the top 100 (the Playstyle pane: its figures, map types, speed and grade mix and best
+// plays), and how they have done lately (lately(), under Progress: momentum and its status guide, the 14-day figures,
+// Month in review with the map types from the history service, and In your game). momentum() and the daily history
+// it reads are in pages/profile.js, which makes this part at mount with its context c.
 
 var RhythiaX = RhythiaX || {};
 RhythiaX.ExodusProfileParts = RhythiaX.ExodusProfileParts || {};
@@ -13,7 +14,7 @@ RhythiaX.ExodusProfileParts.playstyle = function mountProfilePlaystyle(c) {
 // What this part takes from pages/profile.js. The daily history can be replaced after mount (fresh data),
 // so it is read from c each time: c.H, c.DAYS, c.last7, c.FIRST, c.LAST, c.DAY, c.BREAKS and c.MONTHS.
 const {D, U, ac, esc, fmt, cssUrl, sgn, mv, tone, ico, utc, dm, dayName, SPEED, GRADES, prepare, MODES, MPW, S, OWN, WHOSE,
-  whose, $, addDays, nextMonth, prevMonth, monthName, agg, TREND, momentum, plural, playsIn, morph} = c;
+  whose, $, addDays, nextMonth, prevMonth, monthName, agg, TREND, momentum, plural, playsIn, morph, onlineOffer} = c;
 
 // The status guide: what each momentum status means, with the player's own numbers (momentum() in pages/profile.js).
 const FAQ = [
@@ -32,8 +33,8 @@ function faq(mo, last) {
   const burstLine = isFinite(mo.burst) ? ` Last 3 days: ${places(d3)}; a ${mo.d3 < 0 ? 'sudden drop' : 'rank surge'} needs <b>${places(mo.burst)}</b>.` : '';
   const rate = Math.abs(mo.pct * 14 / Math.max(1, mo.days));
   const rpLine = `RP <b>${sgn(mo.gain, 1)}</b> (${sgn(mo.pct, 2, '%')}) in ${mo.days} days. Under 0.5% per 14 days is a low gain, under 0.1% almost flat, so this is <b>${mo.gain < 0 ? 'falling' : rate < .1 ? 'almost flat' : rate < .5 ? 'a low gain' : 'healthy growth'}</b>.`;
-  return `<div class="faq" id="faq" role="dialog" aria-label="Playstyle statuses">
-    <div class="faq-head"><strong>Playstyle statuses</strong><button class="iconbtn" type="button" data-faq aria-label="Close">${ico('x')}</button></div>
+  return `<div class="faq" id="faq" role="dialog" aria-label="Momentum statuses">
+    <div class="faq-head"><strong>Momentum statuses</strong><button class="iconbtn" type="button" data-faq aria-label="Close">${ico('x')}</button></div>
     <div class="faq-grid">${FAQ.map(([k, l, p]) => `<div class="faq-item ${k} ${mo.kind === k ? 'now' : ''}"><span class="tag">${TREND[FAQ_ICON[k]]}${l}${mo.kind === k ? `<em>${OWN ? 'You' : 'Now'}</em>` : ''}</span><p>${p}</p></div>`).join('')}</div>
     <div class="faq-you"><small>${WHOSE} numbers</small><p>${rankLine}${burstLine}</p><p>${rpLine}</p></div>
   </div>`;
@@ -73,12 +74,12 @@ function loadStyles() {
   const ids = [...new Set(PLAYS.map(s => s.songId))];
   if (ids.every(id => STY.map.has(id))) return;
   let queued = false;
-  // Map types also feed the notes of the last 14 days and of the month in review.
+  // Map types also feed the notes of the month in review and the top 100's own split.
   const paint = () => {
     queued = false; if (ac.signal.aborted) return;
     const el = $('#mtypes'); if (el) morph(el, typesSlot());
     const ag = $('#atlasgame'); if (ag) morph(ag, atlasGame());
-    const ps = $('#psnotes'), top = MODES[S.mode].top; if (ps && top.length) morph(ps, psNotes(momentum(), Math.min(...top.map(s => s.raw))));
+    const tt = $('#toptypes'); if (tt) morph(tt, topTypes());
     const mn = $('#mnotes'); if (mn) { const ym = S.rev, from = ym + '-01', to = nextMonth(ym) + '-01'; morph(mn, monthNotes(ym, agg(from, to), PLAYS.filter(s => dayOf(s) >= from && dayOf(s) < to)).map(n => `<li>${n}</li>`).join('')); }
   };
   const later = () => { if (!queued) { queued = true; setTimeout(paint, 250); } };
@@ -171,7 +172,7 @@ function atlasGame() {
   const head = t => `<div class="panel-head"><h3>In your game <span>· ${t}</span></h3></div>`;
   if (ATL.state !== 'done') {
     const why = ATL.why === 'offline' ? 'Start Atlas to see your scores from the game.' : ATL.why === 'off' ? 'Scores from your game are off in the popup.' : 'Atlas could not read your scores this time.';
-    return head('from Atlas') + (ATL.state === 'failed' ? `<p class="cap">${why}</p>` : '<div class="skeleton" style="height:90px;border-radius:12px"></div>');
+    return head('from Atlas') + (ATL.state === 'failed' ? `<p class="cap">${why}</p>` : '<div class="skeleton" style="height:90px;border-radius:5px"></div>');
   }
   const list = atlasMaps();
   if (!list.length) return head('from Atlas') + '<p class="cap">No passes in the game yet.</p>';
@@ -197,10 +198,10 @@ function atlasGame() {
 }
 
 // What changed in a period [from, to), from the plays Rhythia still lists: the top plays set in it, on new maps
-// or beating a listed play of the same map; the map types whose accuracy moved against the 30 days before; and
-// a change of main speed. At most three short lines; a line needs enough plays to say something.
+// or beating a listed play of the same map, and the best of them; the map types whose accuracy moved against the
+// 30 days before; and a change of main speed. A line needs enough plays to say something.
 const PCT = .3;
-function progress(from, to, when, withBest) {
+function progress(from, to, when) {
   const inP = s => dayOf(s) >= from && dayOf(s) < to, pre = addDays(from, -30), inB = s => dayOf(s) >= pre && dayOf(s) < from;
   const label = k => KIND[k][0].toLowerCase(), out = [];
   const tops = MODES.normal.top.filter(inP);
@@ -212,8 +213,8 @@ function progress(from, to, when, withBest) {
     if (known.length >= 4 && lead[1] / known.length >= .6) t += `, mostly <b>${label(lead[0])}</b> (${lead[1]} of ${known.length})`;
     out.push(t + '.');
     const big = ups.filter(u => u.gain > 0).sort((a, b) => b.gain - a.gain)[0], best = tops.reduce((m, s) => s.raw > m.raw ? s : m);
-    if (big) out.push(`Biggest improvement: <b>${esc(big.s.beatmapTitle)}</b>, <b>${sgn(big.gain)} RP</b> to ${fmt(big.s.raw)} RP.${withBest && best !== big.s ? ` The best new play: <b>${esc(best.beatmapTitle)}</b>, ${fmt(best.raw)} RP at ${best.speedKey}×.` : ''}`);
-    else if (withBest) out.push(`The best: <b>${esc(best.beatmapTitle)}</b>, ${fmt(best.raw)} RP at ${best.speedKey}×.`);
+    if (big) out.push(`Biggest improvement: <b>${esc(big.s.beatmapTitle)}</b>, <b>${sgn(big.gain)} RP</b> to ${fmt(big.s.raw)} RP.${best !== big.s ? ` The best new play: <b>${esc(best.beatmapTitle)}</b>, ${fmt(best.raw)} RP at ${best.speedKey}×.` : ''}`);
+    else out.push(`The best: <b>${esc(best.beatmapTitle)}</b>, ${fmt(best.raw)} RP at ${best.speedKey}×.`);
   }
   const now = PLAYS.filter(inP), was = PLAYS.filter(inB);
   const moved = BAR_KINDS.map(k => { const a = now.filter(s => isKind(s, k)), b = was.filter(s => isKind(s, k)); return a.length >= 4 && b.length >= 4 ? [k, avgAcc(a), avgAcc(b)] : null; })
@@ -258,7 +259,7 @@ function monthNotes(ym, a, plays) {
     if (!b.open && back >= from && back < to) out.push(comeback(b));
   }
   // What changed in the month comes before its pace: it says more than how busy it was.
-  out.push(...progress(from, to, `in ${name}`, true));
+  out.push(...progress(from, to, `in ${name}`));
   if (a && a.days >= 5) {
     const w = a.plays / a.days * 7, pm = prevMonth(ym), pa = agg(pm + '-01', from), pn = monthName(pm, {month: 'long'});
     const pw = pa && pa.days >= 7 ? pa.plays / pa.days * 7 : null;
@@ -288,7 +289,7 @@ function review() {
   return `<div class="panel wide mrev" id="mrev">
     <div class="panel-head"><h3>Month in review</h3>
       <div class="stepper"><button class="iconbtn" type="button" data-rev="-1" ${i > 0 ? '' : 'disabled'} aria-label="Earlier month">‹</button><strong>${monthName(ym)}</strong><button class="iconbtn" type="button" data-rev="1" ${i < c.MONTHS.length - 1 ? '' : 'disabled'} aria-label="Later month">›</button></div></div>
-    ${a ? `<div class="mfig">${fig('Plays', fmt(a.plays))}${fig('Active days', `${a.active} of ${a.days}`)}${fig('RP', sgn(a.rp, 1), tone(a.rp))}${fig('Global rank', mv(a.rank), tone(a.rank))}${fig('Avg. accuracy', sgn(a.accD, 2, ' pp'), tone(a.accD))}</div>` : ''}
+    ${a ? `<div class="mfig">${fig('Plays', fmt(a.plays))}${fig('Active days', `${a.active} of ${a.days}`)}${fig('RP', sgn(a.rp, 1), tone(a.rp))}${fig('Global rank', mv(a.rank), tone(a.rank))}${fig('Accuracy', sgn(a.accD, 2, ' pp'), tone(a.accD))}</div>` : ''}
     <div class="mbody">
       <div>${a ? strip(ym) : ''}<ul class="notes" id="mnotes">${monthNotes(ym, a, plays).map(n => `<li>${n}</li>`).join('')}</ul></div>
       <div id="mtypes">${typesSlot()}</div>
@@ -296,46 +297,60 @@ function review() {
   </div>`;
 }
 
-// The momentum notes, what changed in the last 14 days (Lock only: the plays listed with a time are Lock's)
-// and the lowest counted play.
-function psNotes(mo, floor) {
-  const last = c.H.at(-1).date, more = S.mode === 'normal' ? progress(addDays(last, -13), addDays(last, 1), 'in the last 14 days') : [];
-  return [...mo.notes, ...more, `Lowest counted play: <b>${fmt(floor)} RP</b>. Anything above it raises the total.`].map(n => `<li>${n}</li>`).join('');
-}
-
-// Playstyle reads the top 100, so it has no period switch; Month in review has its own.
-function playstyle() {
-  const top = MODES[S.mode].top;
-  if (!top.length) return `<div class="empty"><b>No ${MODES[S.mode].label} scores yet</b>Playstyle needs ranked scores.</div>`;
-  const mo = momentum(), last = c.H.at(-1), ref14 = c.H.length > 14 ? c.H.at(-15) : c.H[0];
-  const count = (f, keys) => keys.map(k => [k, top.filter(s => f(s) === k).length]);
-  const speeds = count(s => s.speedKey, Object.keys(SPEED)), grades = count(s => s.grade, GRADES);
-  const primary = speeds.slice().sort((a, b) => b[1] - a[1])[0];
-  const avgRp = top.reduce((a, s) => a + s.raw, 0) / top.length, floor = Math.min(...top.map(s => s.raw));
-  const accMove = last.avgAccuracy - ref14.avgAccuracy;
-  const best = f => top.reduce((a, b) => f(b) > f(a) ? b : a);
-  const bAcc = best(s => s.acc), bRp = best(s => s.raw), bNotes = best(s => s.beatmapNotes);
-  const of = `the top ${top.length}`, spd = k => k + '×', grd = k => k;
-  const sig = (label, value, sub, style = '') => `<div class="sig"><small>${label}</small><b class="num" style="${style}">${value}</b><span>${sub}</span></div>`;
-  return `<div class="ps">
-      <div class="panel">
+// How the player has done lately, under Progress (Lock only): momentum with its notes and the 14-day figures in
+// one panel. Month in review and In your game have a tab of their own (month(); pages/profile.js statistics()).
+function lately() {
+  const mo = momentum(), last = c.H.at(-1), ref14 = c.H.length > 14 ? c.H.at(-15) : c.H[0], accMove = last.avgAccuracy - ref14.avgAccuracy;
+  return `<div class="ps lately">
+      <div class="panel mom-panel">
         <div class="mom ${mo.kind}"><span class="mom-ico">${mo.icon}</span>
           <div><small>Momentum · last ${mo.days} days</small><strong>${mo.label}${mo.flags.map(f => `<em>${f}</em>`).join('')}</strong>
             <span class="num">#${fmt(last.globalRank)} now · ${mo.delta ? `${mv(mo.delta)} places` : 'no change'}</span></div>
           ${mo.ref ? `<button class="faq-btn" type="button" data-faq aria-expanded="false" aria-controls="faq">${ico('info')}Status guide</button>` : ''}</div>
-        <ul class="notes" id="psnotes">${psNotes(mo, floor)}</ul>
+        ${mo.notes.length ? `<ul class="notes">${mo.notes.map(n => `<li>${n}</li>`).join('')}</ul>` : ''}
+        <div class="sigs">
+          ${sig('Accuracy · 14 days', `<span class="${tone(accMove)}">${sgn(accMove, 2, ' pp')}</span>`, `${fmt(last.avgAccuracy, 2)}% now`)}
+          ${sig('Plays · 14 days', fmt(mo.plays || 0), `${fmt((mo.plays || 0) / Math.max(1, mo.days), 1)} a day`)}
+          ${sig('Maps · 7 days', fmt(c.last7), `about ${fmt(MPW, 1)} a week`)}
+        </div>
       </div>
+    </div>`;
+}
+const month = () => `<div class="ps">${review()}${ATL.source !== 'online' ? `<div class="panel wide" id="atlasgame">${atlasGame()}</div>` : ''}</div>`;
+const sig = (label, value, sub, style = '') => `<div class="sig"><small>${label}</small><b class="num" style="${style}">${value}</b><span>${sub}</span></div>`;
+
+// The map types of the Lock top 100 alone: each type's maps; Quantum is on top of a type, so it has no part of the bar.
+function topTypes() {
+  const top = MODES.normal.top, known = top.filter(kindOf).length, color = k => `var(--k-${k})`, label = k => KIND[k][0];
+  if (STY.total && known < top.length) return `<div class="mt-load" role="status"><span>${S.basic ? 'Reading map files for their types' : 'Asking for map types'} <b class="num">${STY.done} of ${STY.total}</b></span><i style="--p:${Math.round(STY.done / STY.total * 100)}%"></i></div>`;
+  if (!known) return S.offline && !S.basic ? onlineOffer('Map types come from online history: Reimagined’s history service reads each map.') : '<p class="cap">Reimagined has not read these maps yet. Their types come within a day.</p>';
+  const rows = [...BAR_KINDS, 'quantum'].map(k => [k, top.filter(s => isKind(s, k)).length]);
+  const lead = rows.filter(([k]) => k !== 'quantum').sort((a, b) => b[1] - a[1])[0];
+  return mix(rows.filter(([k]) => k !== 'quantum'), color, label, `${known} with a type`, k => `<br>${KIND[k][1]}`)
+    + `<p class="ps-lead">${RhythiaX.ExodusKit.typeLead(label(lead[0]).toLowerCase(), lead[1], known)}</p>` + legend(rows, color, label)
+    + (known < top.length ? `<p class="cap">${known} of ${top.length} maps have a type.</p>` : '');
+}
+
+// Playstyle reads the top 100 only, so it has no period switch.
+function playstyle() {
+  const top = MODES[S.mode].top;
+  if (!top.length) return `<div class="empty"><b>No ${MODES[S.mode].label} scores yet</b>Playstyle needs ranked scores.</div>`;
+  const count = (f, keys) => keys.map(k => [k, top.filter(s => f(s) === k).length]);
+  const speeds = count(s => s.speedKey, Object.keys(SPEED)), grades = count(s => s.grade, GRADES);
+  const primary = speeds.slice().sort((a, b) => b[1] - a[1])[0];
+  const avgRp = top.reduce((a, s) => a + s.raw, 0) / top.length, floor = Math.min(...top.map(s => s.raw));
+  const best = f => top.reduce((a, b) => f(b) > f(a) ? b : a);
+  const bAcc = best(s => s.acc), bRp = best(s => s.raw), bNotes = best(s => s.beatmapNotes);
+  const of = `the top ${top.length}`, spd = k => k + '×', grd = k => k;
+  return `<div class="ps">
       <div class="panel">
         <div class="sigs">
           ${sig('Main speed', primary[0] + '×', `${primary[1]} of ${of}`, `color:${SPEED[primary[0]]}`)}
-          ${sig('Accuracy, 14 days', `<span class="${tone(accMove)}">${sgn(accMove, 2, ' pp')}</span>`, `${fmt(last.avgAccuracy, 2)}% average now`)}
           ${sig('Average play', fmt(avgRp) + ' RP', `across ${of}`)}
-          ${sig('Full combos', fmt(top.filter(s => s.fc).length), `in ${of}`, 'color:var(--g-SS)')}
-          ${sig('Maps / week', fmt(MPW, 1), `${fmt(c.last7)} played in the last 7 days`)}
-          ${sig('Plays, 14 days', fmt(mo.plays || 0), `${fmt((mo.plays || 0) / Math.max(1, mo.days), 1)} a day`)}
+          ${sig('Lowest counted play', fmt(floor) + ' RP', 'anything above it raises the total')}
         </div>
       </div>
-      ${S.mode === 'normal' ? review() : ''}${S.mode === 'normal' && ATL.source !== 'online' ? `<div class="panel wide" id="atlasgame">${atlasGame()}</div>` : ''}
+      ${S.mode === 'normal' ? `<div class="panel"><div class="panel-head"><h3>Map types <span>· top ${top.length}</span></h3></div><div id="toptypes">${topTypes()}</div></div>` : ''}
       <div class="panel"><div class="panel-head"><h3>Speed mix <span>· top ${top.length}</span></h3></div>${mix(speeds, k => SPEED[k], spd, of)}${legend(speeds, k => SPEED[k], spd)}</div>
       <div class="panel"><div class="panel-head"><h3>Grades <span>· top ${top.length}</span></h3></div>${mix(grades, k => `var(--g-${k})`, grd, of)}${legend(grades, k => `var(--g-${k})`, grd)}</div>
     </div>
@@ -344,5 +359,5 @@ function playstyle() {
         <span class="txt"><strong title="${esc(s.beatmapTitle)}">${esc(s.beatmapTitle)}</strong><em class="num">${v} · ${s.speedKey}×</em></span></a>`).join('')}</div>`;
 }
 
-return {playstyle, loadStyles, review, faq, KIND, BAR_KINDS, monthsOf};
+return {playstyle, lately, month, loadStyles, review, faq, KIND, BAR_KINDS, monthsOf};
 };

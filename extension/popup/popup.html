@@ -17,6 +17,9 @@
     <header class="p-head">
       <img class="logo" src="../icons/icon.svg" alt="">
       <div class="p-brand"><b>Reimagined for Rhythia</b><small><span id="ver"></span><span class="badge" id="lookBadge" hidden>Experimental</span></small></div>
+      <!-- Sections layout: a search over every setting, in place of the name while it is open (popup.js). -->
+      <label class="p-search" id="search" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="searchInput" type="search" placeholder="Search settings" aria-label="Search settings" autocomplete="off"></label>
+      <button class="p-find" id="find" type="button" aria-label="Search settings" aria-expanded="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button>
       <div class="look" id="look" role="radiogroup" aria-label="Site look">
         <button type="button" role="radio" aria-checked="true" data-look="classic" title="Rhythia’s own pages, with extra panels">Classic</button>
         <button type="button" role="radio" aria-checked="false" data-look="exodus" title="The whole site, redesigned (experimental)">Exodus</button>
@@ -30,6 +33,7 @@
       <button role="tab" type="button" aria-selected="true" data-tab="features">Features</button>
       <button role="tab" type="button" aria-selected="false" data-tab="look">Appearance</button>
       <button role="tab" type="button" aria-selected="false" data-tab="data">Data</button>
+      <button role="tab" type="button" aria-selected="false" data-tab="christmas" hidden>Christmas</button>
       <i class="ink" id="ink" aria-hidden="true"></i>
     </nav>
 
@@ -50,9 +54,31 @@
   <script src="../shared/consent.js"></script>
   <script src="../shared/settings/schema.js"></script>
   <script src="../shared/colour.js"></script>
+  <script src="../shared/theme-pictures.js"></script>
   <script src="../shared/exodus-themes.js"></script>
   <script src="../shared/classic-themes.js"></script>
   <script src="../shared/data/data-schema.js"></script>
+  <script src="../companions/audio.js"></script>
+  <script src="../companions/three.js"></script>
+  <script src="../companions/lacuna/sounds.js"></script>
+  <script src="../companions/lacuna/parts.js"></script>
+  <script src="../companions/lacuna/carols.js"></script>
+  <script src="../companions/lacuna/looks/xmas.js"></script>
+  <script src="../companions/lacuna/looks/santa.js"></script>
+  <script src="../companions/lacuna/looks/reindeer.js"></script>
+  <script src="../companions/lacuna/lacuna.js"></script>
+  <script src="../companions/cat/sounds.js"></script>
+  <script src="../companions/cat/lowpoly-model.js"></script>
+  <script src="../companions/cat/lowpoly.js"></script>
+  <script src="../companions/cat/cat.js"></script>
+  <script src="../companions/cube/sounds.js"></script>
+  <script src="../companions/cube/model.js"></script>
+  <script src="../companions/cube/cube.js"></script>
+  <script src="../companions/host.js"></script>
+  <script src="../seasonal/season.js"></script>
+  <script src="../seasonal/christmas/art.js"></script>
+  <script src="../seasonal/christmas/decor.js"></script>
+  <script src="../seasonal/christmas/themes.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

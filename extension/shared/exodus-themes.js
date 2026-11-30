@@ -3,7 +3,7 @@
 // =============================================
 // Loaded by Exodus (which paints a theme and edits it) and by the popup (which lists and previews themes).
 // The colour maths, the check a saved background must pass and the background placing come from shared/colour.js,
-// which loads first; the CSS an own theme adds to Exodus' page is exodus/core/own-theme.js.
+// and the pictures shared with Classic from shared/theme-pictures.js, both loaded first; the CSS an own theme adds to Exodus' page is exodus/core/own-theme.js.
 //
 // A theme is a few choices (the seed: background, accent, contrast) plus anything set by hand (manual).
 // Every other value is worked out from those when the theme is used ("Auto"), with a minimum contrast for
@@ -36,7 +36,9 @@ RhythiaX.ExodusThemes = (function () {
   // What Exodus' CSS uses today for the parts that have no token of their own.
   const EFFECT = { bgImg: null, bgBlur: 0, bgDim: 35, bgFade: 'none', bgFadeLen: 50, bgSound: 'off', bgVolume: 30, headA: 82, headBlur: 14,
     bgFit: 'cover', bgZoom: 100, bgX: 50, bgY: 50, bgRot: 0, bgFlip: 'off', panelClear: 0, panelBlur: 0,
-    bannerMode: 'all', bannerGap: 'close', bannerBlur: 0, bannerO: 100, glassA: 72, glassBlur: 16, lineS: 10, btnSize: 'm' };
+    bannerMode: 'all', bannerGap: 'close', bannerBlur: 0, bannerO: 100, glassA: 72, glassBlur: 16, lineS: 10, btnSize: 'm', font: 'default' };
+  // Fonts a theme can use besides Exodus' own, id: name shown; the list is the popup's Font setting's (shared/settings/schema.js).
+  const FONTS = Object.fromEntries(RhythiaX.SettingsSchema.find('exodus.font').options.filter(([id]) => id !== 'default'));
 
   const PRESETS = [
     { n: 'Dark', page: '#090a0c', accent: '#60a5fa' }, { n: 'Reimagined', page: '#0c0913', accent: '#c084fc' },
@@ -55,6 +57,8 @@ RhythiaX.ExodusThemes = (function () {
     sunset: 'radial-gradient(circle at 75% 25%,#fb923c 0,transparent 35%),linear-gradient(170deg,#7c2d12,#9d174d 45%,#1e1b4b 85%)',
     grid: 'repeating-linear-gradient(0deg,rgba(255,255,255,.06) 0 1px,transparent 1px 40px),repeating-linear-gradient(90deg,rgba(255,255,255,.06) 0 1px,transparent 1px 40px),radial-gradient(circle at 50% 0,#1d4ed8 0,transparent 60%),#04060c',
   };
+  // The pictures both looks share (shared/theme-pictures.js, loaded first): drawn the first time one is read.
+  for (const id of RhythiaX.ThemePictures?.ids() || []) Object.defineProperty(SAMPLES, id, { get: () => RhythiaX.ThemePictures.css(id), enumerable: true });
   // How far text and lines stand out at each contrast level: minimum ratios (WCAG asks 4.5 for text, 3 for controls).
   const LEVEL = {
     soft:   { text: 10, text2: 6,   muted: 4.5, lineS: 7,  panel: .035, btnLine: 16 },
@@ -69,7 +73,8 @@ RhythiaX.ExodusThemes = (function () {
     // See-through panels: at most 40% through and 40px of blur (the Auto amount keeps text readable over the picture).
     panelClear: [0, 40], panelBlur: [0, 40], headA: [0, 100], headBlur: [0, 30], bannerBlur: [0, 30], bannerO: [0, 100],
     glassA: [0, 100], glassBlur: [0, 30], lineS: [0, 40], btnA: [0, 100], btnLineA: [0, 100], btnR: [0, 22] };
-  const CHOICES = { bgFade: ['none', 'bottom', 'top', 'left', 'right', 'edges'], bgSound: ['off', 'on'], bgFit: ['cover', 'contain', 'stretch', 'tile'], bgFlip: ['off', 'on'], bannerMode: ['all', 'mine', 'none'], bannerGap: ['close', 'keep'], btnSize: ['s', 'm', 'l'] };
+  const CHOICES = { bgFade: ['none', 'bottom', 'top', 'left', 'right', 'edges'], bgSound: ['off', 'on'], bgFit: ['cover', 'contain', 'stretch', 'tile'], bgFlip: ['off', 'on'], bannerMode: ['all', 'mine', 'none'], bannerGap: ['close', 'keep'], btnSize: ['s', 'm', 'l'],
+    font: ['default', ...Object.keys(FONTS)] };
   // The screen is read as 4 × 3 areas when a picture is behind the page.
   const ZONES = 12, ZONE_COLS = 4, ZONE_ROWS = 3;
   // Where an uploaded picture or video sits on the screen (the built-in pictures always fill it).
@@ -96,7 +101,7 @@ RhythiaX.ExodusThemes = (function () {
     for (const [k, [lo, hi]] of Object.entries(NUMBERS)) if (Number.isFinite(+m[k]) && m[k] !== null && m[k] !== '') manual[k] = Math.min(hi, Math.max(lo, Math.round(+m[k])));
     for (const [k, list] of Object.entries(CHOICES)) if (list.includes(m[k])) manual[k] = m[k];
     if (m.bgImg && typeof m.bgImg === 'object') {
-      if (SAMPLES[m.bgImg.sample]) manual.bgImg = { sample: m.bgImg.sample };
+      if (Object.hasOwn(SAMPLES, m.bgImg.sample)) manual.bgImg = { sample: m.bgImg.sample };
       else if (m.bgImg.local === true && raw.image === true) manual.bgImg = { local: true, name: String(m.bgImg.name || '').slice(0, 80), video: m.bgImg.video === true };
     }
     // What an uploaded picture looks like where it lies on the screen: 12 areas, each its average colour and how
@@ -197,7 +202,7 @@ RhythiaX.ExodusThemes = (function () {
     if (d.accent !== s.accent) d.picked.accent = s.accent;
     if (s.accent2 && d.accent2 !== s.accent2) d.picked.accent2 = s.accent2;
     d.glass = pick('glass', page);
-    // Over a picture, the plates (rank box) and panels are as see-through as text on them allows: the plates at
+    // Over a picture, the plates (the tags under the name) and panels are as see-through as text on them allows: the plates at
     // least 35% solid and blurred more so they read as glass, panels at most 20% through with a little blur.
     const under = (c, a) => d.onPicture.map(z => mix(z, c, a));
     let glassAuto = EFFECT.glassA, clearAuto = 0;
@@ -237,7 +242,7 @@ RhythiaX.ExodusThemes = (function () {
     d.btnA = pick('btnA', T.style === 'lines' ? 0 : 100);
     d.btnLine = pick('btnLine', d.text);
     d.btnLineA = pick('btnLineA', T.style === 'lines' ? L.btnLine : (light ? 14 : 0));
-    d.btnR = pick('btnR', T.style === 'lines' ? 8 : 11);
+    d.btnR = pick('btnR', T.style === 'lines' ? 3 : 4);
     const fill = mix(page, d.btnBg, d.btnA / 100);
     d.btnText = pick('btnText', reach(d.text, [fill], 4.5, inkFor([fill])), [fill], 4.5);
     return d;
@@ -273,7 +278,7 @@ RhythiaX.ExodusThemes = (function () {
       if (k === 'btnLine') return b.lineCol;
       if (k === 'btnA') return T.style === 'lines' ? 0 : 100;
       if (k === 'btnLineA') return T.style === 'lines' ? 20 : 0;
-      if (k === 'btnR') return T.style === 'lines' ? 8 : 11;
+      if (k === 'btnR') return T.style === 'lines' ? 3 : 4;
       return k in b ? b[k] : EFFECT[k];
     };
     const val = k => (k === 'style' ? T.style : T.seed && (DERIVED.includes(k) || k === 'accent' || k === 'accent2' || k === 'page') ? D[k] : k in T.manual ? T.manual[k] : def(k));
@@ -310,7 +315,7 @@ RhythiaX.ExodusThemes = (function () {
     };
     const imageCss = () => {
       if (!im || video) return '';
-      if (im.sample) return SAMPLES[im.sample] || '';
+      if (im.sample) return Object.hasOwn(SAMPLES, im.sample) ? SAMPLES[im.sample] : '';
       if (!imageOk(image) || isVideo(image)) return '';
       const f = frame(), size = { cover: 'cover', contain: 'contain', stretch: '100% 100%', tile: 'auto' }[f.fit];
       return `var(--own-pic) ${f.x}% ${f.y}%/${size} ${f.fit === 'tile' ? 'repeat' : 'no-repeat'}`;
@@ -335,7 +340,7 @@ RhythiaX.ExodusThemes = (function () {
   }
 
   // The colour maths and the picture checks (shared/colour.js) come with it, as the same functions.
-  return { ...RhythiaX.Colour, LIST_KEY, ACTIVE_KEY, MAX_THEMES, PRESETS, QUICK, SAMPLES, LEVEL, SEEDED, DERIVED, FRAME, zonesFrom, fromPicture, readablePicture,
+  return { ...RhythiaX.Colour, LIST_KEY, ACTIVE_KEY, MAX_THEMES, PRESETS, QUICK, SAMPLES, FONTS, LEVEL, SEEDED, DERIVED, FRAME, zonesFrom, fromPicture, readablePicture,
     seedFrom, create, normalize, list, active, imageKey, resolve };
 })();
 

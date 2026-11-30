@@ -231,8 +231,8 @@ var RhythiaX = RhythiaX || {};
     if (ownStyle.textContent !== css) ownStyle.textContent = css;
     paintPicture(R);
     // A gradient or a picture shows through the page: Rhythia's page backgrounds step aside (R.css()).
-    root.toggleAttribute('data-rhythiax-own-bg', Boolean(R.gradient || R.video || R.picture));
-    if (!R.video && !R.picture) { paintVideo(''); ownLayer?.remove(); return; }
+    root.toggleAttribute('data-rhythiax-own-bg', Boolean(R.gradient || R.video || R.picture || R.sample));
+    if (!R.video && !R.picture && !R.sample) { paintVideo(''); ownLayer?.remove(); return; }
     if (!ownLayer) { ownLayer = document.createElement('div'); ownLayer.id = 'rhythiax-own-bg'; ownLayer.setAttribute('aria-hidden', 'true'); }
     ownLayer.style.setProperty('--own-ar', (innerHeight / Math.max(1, innerWidth)).toFixed(4));
     if (!ownLayer.isConnected) root.appendChild(ownLayer);

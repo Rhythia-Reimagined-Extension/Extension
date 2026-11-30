@@ -44,8 +44,18 @@ var RhythiaX = RhythiaX || {};
     return /^https?:\/\//i.test(url) ? url : '#';
   }
 
-  // Section icons and names are shared with the Exodus changelog (shared/releases.js).
-  const CHANGELOG_CATEGORY_ICONS = RhythiaX.Releases.ICONS;
+  // Section names are shared with the Exodus changelog (shared/releases.js); the icons are Classic's own,
+  // the Lucide shapes Rhythia's own pages use.
+  const lucide = paths => `<svg viewBox="0 0 24 24" focusable="false">${paths}</svg>`;
+  const CHANGELOG_CATEGORY_ICONS = {
+    featured: lucide('<path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"></path>'),
+    added: lucide('<circle cx="12" cy="12" r="10"></circle><path d="M8 12h8M12 8v8"></path>'),
+    changed: lucide('<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"></path><path d="M21 3v5h-5"></path><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"></path><path d="M8 16H3v5"></path>'),
+    improved: lucide('<path d="M16 7h6v6"></path><path d="m22 7-8.5 8.5-5-5L2 17"></path>'),
+    fixed: lucide('<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path>'),
+    removed: lucide('<circle cx="12" cy="12" r="10"></circle><path d="M8 12h8"></path>'),
+    notes: lucide('<circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4M12 8h.01"></path>'),
+  };
   const normalizeCategory = label => RhythiaX.Releases.category(label);
 
   function inlineMarkdown(value) {

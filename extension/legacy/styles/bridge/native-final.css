@@ -79,8 +79,8 @@ body[data-rhythiax-theme] #root [role="button"].bg-control {
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22) !important;
 }
 
-/* Multi-line card buttons (such as difficulty filter tiles on Maps) must never be locked to 36px */
-body[data-rhythiax-theme] #root .grid-cols-5 > button,
+/* Multi-line card buttons (such as difficulty filter tiles on Maps) must never be locked to 36px; tab rows such as Skins keep their own height */
+body[data-rhythiax-theme] #root .grid-cols-5 > button:not([role="tab"]),
 body[data-rhythiax-theme] #root button[class*="py-3"],
 body[data-rhythiax-theme] #root button:has(> .text-xs) {
   height: auto !important;
@@ -281,17 +281,19 @@ body[data-rhythiax-theme] #root textarea::placeholder { color: var(--rhythiax-te
 body[data-rhythiax-theme] #root [class*="to-neutral-950"],
 body[data-rhythiax-theme] #root [class*="from-[#0a0a0a"] { --tw-gradient-to: var(--rhythiax-page-bg) !important; --tw-gradient-from: var(--rhythiax-page-bg) !important; }
 body[data-rhythiax-theme] #root footer,
-body[data-rhythiax-theme] #root div:has(a[href*="github.com/Capo-Games/dmca"]):not(:has(footer)),
+body[data-rhythiax-theme] #root div:has(a[href*="github.com/Capo-Games/dmca"]):not(:has(footer), footer div),
 body[data-rhythiax-theme] #root div[class*="border-[#4D65C0]"],
 body[data-rhythiax-theme] #root [class*="text-neutral-500"] { color: var(--rhythiax-text-muted) !important; }
+/* The footer takes the surface colour as one band; the divs inside it stay see-through, so Rhythia's checker
+   fade lies across its whole width as on rhythia.com, not only beside an opaque middle box. */
 body[data-rhythiax-theme] #root footer,
-body[data-rhythiax-theme] #root div:has(a[href*="github.com/Capo-Games/dmca"]):not(:has(footer)),
+body[data-rhythiax-theme] #root div:has(a[href*="github.com/Capo-Games/dmca"]):not(:has(footer), footer div),
 body[data-rhythiax-theme] #root div[class*="border-[#4D65C0]"] {
   background-color: var(--rhythiax-surface) !important;
   border-color: var(--rhythiax-border) !important;
 }
 body[data-rhythiax-theme="white"] #root footer,
-body[data-rhythiax-theme="white"] #root div:has(a[href*="github.com/Capo-Games/dmca"]):not(:has(footer)),
+body[data-rhythiax-theme="white"] #root div:has(a[href*="github.com/Capo-Games/dmca"]):not(:has(footer), footer div),
 body[data-rhythiax-theme="white"] #root div[class*="border-[#4D65C0]"] {
   color: var(--rhythiax-text) !important;
   background-color: var(--rhythiax-surface) !important;
@@ -316,6 +318,14 @@ html body[data-rhythiax-theme] #root button:has(> img[src*="settingsicon"])::aft
   background: currentColor;
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E") center / contain no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+/* Beside Compare and the friends counter the settings button is as tall as they are (36px) instead of the 38px
+   square it is in the top bar (native-surfaces.css). */
+body[data-rhythiax-theme] #root div:has(> .rhythiax-compare-profile-button, > div > svg.lucide-users-round) > button:has(img[src*="settingsicon"]) {
+  width: 36px !important;
+  min-width: 36px !important;
+  height: 36px !important;
+  min-height: 36px !important;
 }
 
 /* Map thumbnails must stay above the themed tile background. The site puts

@@ -1,570 +1,298 @@
 // =============================================
-// Reimagined for Rhythia — Playstyle Feature: View Module
-// The Playstyle tab, built from Rhythia's own pieces: the stat row of its Statistics card, its bordered panels and
-// the rounded rows of its lists. Top to bottom: four values, the summary with its status and FAQ, the breakdown of
-// the top plays (speed, grades and, with online history, map types) as bars with counts, and the best maps.
-// Sections slide in once and the bars grow; reduced motion keeps them still.
+// Reimagined for Rhythia — Playstyle (Classic)
+// The Lock top's skills against the players ranked near it, from the history service's insight answer (online
+// history, top 5,000), in Rhythia's bordered panels: Skillset, What you play, Against them, Star rating by month and
+// How you miss. Without the answer, one line on why (or the offer to turn on online history) and the map types of
+// the top when they are known.
 // =============================================
 
 var RhythiaX = RhythiaX || {};
 
 (function () {
-  const domain = RhythiaX.PlaystyleDomain;
-  const scout = RhythiaX.PlaystyleScout;
-  const loader = RhythiaX.PlaystyleLoader;
-
-  // Status icons.
-  const ICONS = {
-    trendingUp: `<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>`,
-    trendingDown: `<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 18 13.5 8.5 8.5 13.5 1 6"/><polyline points="17 18 23 18 23 12"/></svg>`,
-    shield: `<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>`,
-    pause: `<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>`,
-    activity: `<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>`,
-  };
-  // Section icons, Rhythia's lucide set.
-  const SECTION_ICONS = {
-    summary: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>',
-    breakdown: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4"/><path d="M3 6h12"/><path d="M3 18h8"/></svg>',
-    maps: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.5 2.5 14 8l6 .7-4.4 4.1 1.2 5.9-5.3-3-5.3 3 1.2-5.9L3 8.7 9 8z"/></svg>',
-  };
-
-  function getStatusSvg(iconType) {
-    if (iconType === 'shield') return ICONS.shield;
-    if (iconType === 'trendingUp') return ICONS.trendingUp;
-    if (iconType === 'trendingDown') return ICONS.trendingDown;
-    if (iconType === 'pause') return ICONS.pause;
-    return ICONS.activity;
-  }
-
-  // tone colours the value through CSS (a momentum status, or win / loss for a trend), so each theme picks
-  // readable shades; no tone keeps it in the normal text colour.
-  function createMetricCard(label, value, sub, tone) {
-    const card = document.createElement('div');
-    card.className = 'rhythiax-m4-card';
-    if (tone) card.dataset.tone = tone;
-
-    const lbl = document.createElement('span');
-    lbl.className = 'rhythiax-m4-label';
-    lbl.textContent = label;
-
-    const val = document.createElement('span');
-    val.className = 'rhythiax-m4-value';
-    val.textContent = value;
-
-    const sb = document.createElement('span');
-    sb.className = 'rhythiax-m4-sub';
-    sb.textContent = sub;
-
-    card.append(lbl, val, sb);
-    return { card, val, sb };
-  }
-  const trendTone = delta => (delta > 0 ? 'win' : delta < 0 ? 'loss' : '');
-  const setTone = (card, tone) => { if (tone) card.dataset.tone = tone; else delete card.dataset.tone; };
+  const { panel, metricCard, comeIn } = RhythiaX.PlaystyleUi;
+  const SKILL = RhythiaX.GameTerms.SKILLS;
+  const NEAR_TOP = 5000;
+  const esc = s => RhythiaX.escapeHtml(String(s ?? ''));
+  const fmt = n => Number(n || 0).toLocaleString('en-US');
+  const stars = v => '★ ' + Number(v).toFixed(2);
+  const signed = v => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v).toFixed(2) + '★';
+  const plural = (n, word) => fmt(n) + ' ' + word + (n === 1 ? '' : 's');
+  const MAP_TYPES = ['jump', 'stream', 'tech', 'varied'];
+  const monthName = (ym, o = { month: 'long', year: 'numeric' }) => new Date(ym + '-01T00:00:00Z').toLocaleDateString('en-GB', { ...o, timeZone: 'UTC' });
+  const insightLink = id => `<p class="rhythiax-ps-note rhythiax-ps-more"><a href="https://shuriel.com/reimagined/insight/?p=${esc(encodeURIComponent(id))}" target="_blank" rel="noopener">More in Insight</a></p>`;
 
   let lastRenderCall = null;
-  // Map types from the history service (online history only), in the colours Rhythia's map pages use for them
-  // (pages/maps.css), by the names both looks use (shared/game-terms.js). A newer render drops an older one's late answer.
-  const MAP_TYPES = [['jump', 'jump', '#f59e0b'], ['stream', 'stream', '#38bdf8'], ['tech', 'tech', '#f472b6'], ['varied', 'other', '#a78bfa']]
-    .map(([id, cls, color]) => [id, RhythiaX.GameTerms.typeName(id), cls, color]);
-  let mapTypesGen = 0;
-  // The observer waiting for the breakdown to come on screen before its map types are asked for.
-  let typesWatch = null;
+  // The last answer drawn, so a redraw of the same player shows it at once instead of loading again.
+  let held = null;
+  let renderGen = 0;
+  // An answer without skills is a new object each time, so two of them draw the same when they give the same reason.
+  const sameAnswer = (a, b) => a === b || (!a?.available && !b?.available && a?.reason === b?.reason);
 
-  // Statistics variant B tells what happened from ranked plays and history (scout.buildStory).
-  function storyHtml(story, status) {
-    const tone = status === 'loss' ? 'negative' : status === 'win' ? 'positive' : '';
-    return story.paragraphs.map((text, i) => '<p>' + (i === 0 && story.lead
-      ? '<span class="rhythiax-story-lead ' + tone + '">' + story.lead.replace(/[&<>"']/g, '') + '.</span> ' : '') + text + '</p>').join('');
+  // One skill's place against the players near the rank, on a scale of 1.5★ either way: the point and its 90% range,
+  // and a verdict only when that range leaves out 0.
+  const at = x => 50 + Math.max(-1.5, Math.min(1.5, x)) / 1.5 * 50;
+  function verdictOf(v) {
+    if (!v) return null;
+    const cls = v.lo > 0 ? 'up' : v.hi < 0 ? 'down' : 'even';
+    return { cls, text: cls === 'up' ? 'Stronger' : cls === 'down' ? 'Weaker' : 'No difference', num: cls === 'even' ? '' : signed(v.stars) };
+  }
+  function skillRow(s, v) {
+    const [name, tip] = SKILL[s.key], vd = verdictOf(v);
+    const scale = v
+      ? `<span class="rhythiax-sk-bar is-${vd.cls}" title="Likely between ${signed(v.lo)} and ${signed(v.hi)}${s.maps ? ', from ' + plural(s.maps, 'map') : ''}"><i class="mid"></i><i class="rg" style="left:${at(v.lo).toFixed(1)}%;width:${(at(v.hi) - at(v.lo)).toFixed(1)}%"></i><i class="pt" style="left:${at(v.stars).toFixed(1)}%"></i></span>`
+      : '<span class="rhythiax-sk-bar"><i class="mid"></i></span>';
+    const sub = s.key === 'stamina' ? (s.burstyStars != null ? stars(s.burstyStars) + ' with breaks' : '') : s.maps ? plural(s.maps, 'map') : '';
+    return `<div class="rhythiax-sk" style="--sk:var(--ps-${s.key})"><span class="rhythiax-sk-name" title="${tip}"><i></i>${name}</span>${scale}`
+      + `<span class="rhythiax-sk-vd${vd ? ' is-' + vd.cls : ''}">${vd ? vd.text + (vd.num ? ` <b>${vd.num}</b>` : '') : ''}</span>`
+      + `<span class="rhythiax-sk-lv"><b>${s.stars != null ? stars(s.stars) : '—'}</b>${sub ? `<small>${sub}</small>` : ''}</span></div>`;
   }
 
-  // The four values in plain words: a number, and what it means under it.
-  function values({ scores, speedSummary, momentum, accTrend, fcStats }) {
-    const total = scores.length;
-    const share = total ? Math.round((domain.getSpeedBuckets(scores)[speedSummary.dominantSpeed] || 0) / total * 100) : 0;
-    const move = momentum.comparisonDays
-      ? (momentum.rankDelta > 0 ? '▲ ' : momentum.rankDelta < 0 ? '▼ ' : '±') + Math.abs(momentum.rankDelta || 0) + ' ranks in ' + momentum.comparisonDays + ' days'
-      : 'Needs 14 days of history';
-    const acc = accTrend.hasHistory ? (accTrend.delta > 0 ? '+' : accTrend.delta < 0 ? '−' : '±') + Math.abs(accTrend.delta).toFixed(2) + '%' : '—';
-    return {
-      speed: total ? share + '% of top plays' : 'No top plays yet',
-      momentum: move,
-      accuracy: [acc, accTrend.hasHistory ? 'Average accuracy vs ' + accTrend.days + ' days ago' : 'No accuracy history yet'],
-      fc: [String(fcStats.count || 0), total ? 'of ' + fcStats.total + ' top plays · ' + fcStats.ratio + '%' : 'No top plays yet'],
-    };
+  // A button in a panel's heading that shows or hides a line of help under it.
+  function helpLine(head, label, text) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'rhythiax-faq-btn';
+    btn.textContent = label;
+    btn.setAttribute('aria-expanded', 'false');
+    head.appendChild(btn);
+    const how = document.createElement('p');
+    how.className = 'rhythiax-ps-how';
+    how.hidden = true;
+    how.textContent = text;
+    btn.addEventListener('click', () => {
+      how.hidden = !how.hidden;
+      btn.classList.toggle('active', !how.hidden);
+      btn.setAttribute('aria-expanded', String(!how.hidden));
+    });
+    return how;
   }
 
-  // A bordered panel with Rhythia's section heading (icon, title, and a note on the right).
-  function panel(cls, icon, title, note) {
-    const box = document.createElement('section');
-    box.className = cls + ' rhythiax-ps-panel';
-    const head = document.createElement('div');
-    head.className = 'rhythiax-ps-head';
-    const h = document.createElement('h3');
-    h.className = 'rhythiax-ps-title';
-    h.innerHTML = SECTION_ICONS[icon] || '';
-    h.append(title);
-    head.appendChild(h);
-    const hint = document.createElement('span');
-    hint.className = 'rhythiax-ps-hint';
-    hint.textContent = note || '';
-    head.appendChild(hint);
-    box.appendChild(head);
-    return { box, head, hint };
+  function skillset(d, w) {
+    const { box, head } = panel('rhythiax-skillset', 'skills', 'Skillset', d.band ? `Against #${fmt(d.band.from)}-${fmt(d.band.to)}` : 'Own plays only');
+    const how = helpLine(head, 'How it works', 'Each play is set against how these players play the same map at the same speed. Plays close to the hardest count the most. ★ 8.13 means the best plays of that kind are worth a perfect play on an 8.13★ map.');
+    const vs = d.vs || {}, ex = d.example;
+    const thin = !d.vs && { plays: 'Too few maps of a known type to set against them yet.', filling: 'The players ranked around are being read. Check back in a few days.', band: 'Too few players ranked around have been read lately.' }[d.thin];
+    const rows = document.createElement('div');
+    rows.className = 'rhythiax-sk-rows';
+    rows.innerHTML = (d.vs ? `<div class="rhythiax-sk rhythiax-sk-axis"><span></span><span class="rhythiax-sk-scale"><span>Weaker</span><span>Players near ${w.them}</span><span>Stronger</span></span><span class="rhythiax-sk-vd"></span><span class="rhythiax-sk-lv">Star rating</span></div>` : '')
+      + d.skills.map(s => skillRow(s, vs[s.key])).join('')
+      + (ex ? `<p class="rhythiax-ps-lead">${w.own ? 'Holding you back' : 'Weakest'}: <strong>${SKILL[ex.kind][0].toLowerCase()}</strong>, such as <a href="/maps/${esc(ex.id)}">${esc(ex.map)}</a> at ${esc(ex.speed)}×.</p>` : '')
+      + (thin ? `<p class="rhythiax-ps-note">${thin}</p>` : '') + insightLink(w.id);
+    box.append(how, rows);
+    return box;
   }
 
-  // One group of the breakdown: a bar split by share, and under it each part with its count and share. Parts with
-  // no plays stay in the list, dimmed, so the groups read the same for every player.
-  function breakdownGroup(label, parts, total) {
-    const section = document.createElement('div');
-    section.className = 'rhythiax-breakdown-section';
-    const heading = document.createElement('div');
-    heading.className = 'rhythiax-breakdown-sublabel';
-    heading.textContent = label;
+  // A bar split by share, as the parts [key, share, colour].
+  function shareBar(parts) {
     const bar = document.createElement('div');
     bar.className = 'rhythiax-breakdown-bar';
-    bar.setAttribute('role', 'img');
-    const list = document.createElement('div');
-    list.className = 'rhythiax-breakdown-grid';
-    const said = [];
-    parts.forEach(({ name, count, color, cls }) => {
-      const share = total ? count / total * 100 : 0;
-      const shareText = share.toFixed(1).replace(/\.0$/, '') + '%';
-      if (count) {
-        const piece = document.createElement('span');
-        piece.style.flexGrow = String(count);
-        piece.style.background = color;
-        if (cls) piece.className = cls;
-        piece.title = name + ': ' + count + ' · ' + shareText;
-        bar.appendChild(piece);
-        said.push(name + ' ' + count);
-      }
-      const item = document.createElement('div');
-      item.className = 'rhythiax-breakdown-item' + (count ? '' : ' is-zero') + (cls ? ' ' + cls : '');
-      item.title = name + ': ' + count + (count === 1 ? ' score' : ' scores') + ' · ' + shareText;
-      item.style.setProperty('--breakdown-color', color);
-      const dot = document.createElement('i');
-      dot.className = 'rhythiax-breakdown-dot';
-      const nameEl = document.createElement('span');
-      nameEl.className = 'rhythiax-breakdown-label';
-      nameEl.textContent = name;
-      const amount = document.createElement('span');
-      amount.className = 'rhythiax-breakdown-count';
-      amount.textContent = String(count);
-      const pct = document.createElement('span');
-      pct.className = 'rhythiax-breakdown-share';
-      pct.textContent = count ? shareText : '';
-      item.setAttribute('aria-label', item.title);
-      item.append(dot, nameEl, amount, pct);
-      list.appendChild(item);
+    parts.filter(([, n]) => n > 0).forEach(([k, n, color, name]) => {
+      const piece = document.createElement('span');
+      piece.style.flexGrow = String(n);
+      piece.style.background = color;
+      piece.title = `${name}: ${n}%`;
+      bar.appendChild(piece);
     });
-    if (!said.length) bar.classList.add('is-empty');
-    bar.setAttribute('aria-label', label + ': ' + (said.join(', ') || 'none'));
-    section.append(heading, bar, list);
-    return section;
+    return bar;
+  }
+  function legendItem(name, color, value, note) {
+    const item = document.createElement('div');
+    item.className = 'rhythiax-breakdown-item';
+    item.style.setProperty('--breakdown-color', color);
+    item.innerHTML = `<i class="rhythiax-breakdown-dot"></i><span class="rhythiax-breakdown-label">${name}</span><span class="rhythiax-breakdown-count">${value}</span><span class="rhythiax-breakdown-share">${note || ''}</span>`;
+    return item;
   }
 
-  // Elements that slide in one after another the first time the pane shows.
-  function comeIn(nodes) {
-    nodes.forEach((node, i) => {
-      node.style.setProperty('--i', String(Math.min(i, 12)));
-      node.classList.add('is-in');
+  function playsPanel(p, w) {
+    const { box } = panel('rhythiax-plays', 'plays', w.own ? 'What you play' : 'What they play', 'Best 100');
+    const kinds = Object.keys(SKILL).filter(k => (p.types.you?.[k] || 0) > 0 || (p.types.near?.[k] || 0) > 0);
+    const parts = side => kinds.map(k => [k, side[k] || 0, `var(--ps-${k})`, SKILL[k][0]]);
+    const mix = document.createElement('div');
+    mix.className = 'rhythiax-mix';
+    [[w.own ? 'You' : w.name, p.types.you], [`Near ${w.them}`, p.types.near]].filter(([, side]) => side).forEach(([label, side]) => {
+      const name = document.createElement('span');
+      name.textContent = label;
+      mix.append(name, shareBar(parts(side)));
     });
+    const legend = document.createElement('div');
+    legend.className = 'rhythiax-breakdown-grid';
+    kinds.forEach(k => legend.appendChild(legendItem(SKILL[k][0], `var(--ps-${k})`, (p.types.you?.[k] || 0) + '%', p.types.near ? `near ${p.types.near[k] || 0}%` : '')));
+    const figures = document.createElement('div');
+    figures.className = 'rhythiax-m4-grid';
+    p.figures.forEach(f => figures.appendChild(metricCard(f.label, f.you, f.near ? `Near ${w.them} ${f.near}` : '').card));
+    box.append(mix, legend, figures);
+    return box;
   }
 
-  // The players ranked just above and below on the same maps, from the compare answer: how this top stands against
-  // theirs, on how many maps it beats most players above, which map type each leans to, and two maps they have
-  // that this top has not. Empty when there is no answer to tell from.
-  const KIND_WORD = { jump: 'jumps', stream: 'streams', tech: 'tech', varied: 'varied maps' };
-  function nearWords(d) {
-    if (!d?.available || !d.band?.above || !d.band?.below || !d.summary) return '';
-    const b = d.band, m = d.summary, f = n => Number(n || 0).toLocaleString('en-US');
-    const esc = s => (RhythiaX.escapeHtml ? RhythiaX.escapeHtml(String(s ?? '')) : String(s ?? ''));
-    const verdict = { ahead: 'Ahead of them', at_level: 'At their level', slightly_behind: 'A little behind them', behind: 'Behind them' }[m.verdict];
-    const out = [];
-    const who = `the players ranked #${f(b.above.from)}–${f(b.above.to)} and #${f(b.below.from)}–${f(b.below.to)}`;
-    if (verdict && m.compared >= 10) {
-      out.push(`<strong>${verdict}</strong>: against ${who}, higher than <strong>${Math.round((m.share || 0) * 100)}%</strong> of them on ${f(m.compared)} shared maps.`);
-      out.push(`Beats most players above on <strong>${f(m.above)}</strong> ${m.above === 1 ? 'map' : 'maps'}; on ${f(m.below)} most players below score higher.`);
-    } else {
-      out.push(`Fewer than 10 maps shared with ${who} so far.`);
+  function sidesPanel(d, w) {
+    const { box } = panel('rhythiax-sides', 'sides', 'Against them', `${w.own ? 'Your' : 'Their'} RP / theirs`);
+    const list = (title, maps, cls) => `<div class="rhythiax-side"><span class="rhythiax-m4-label">${title}</span>${maps.length
+      ? `<ol>${maps.slice(0, 4).map(m => `<li><a href="/maps/${esc(m.id)}" title="${esc(m.map)}">${esc(m.map)}</a><span><b class="is-${cls}">${fmt(m.you)}</b> / ${fmt(m.near)}</span></li>`).join('')}</ol>`
+      : '<p class="rhythiax-ps-note">None yet.</p>'}</div>`;
+    const sides = document.createElement('div');
+    sides.className = 'rhythiax-sides-list';
+    sides.innerHTML = list('Ahead', d.ahead || [], 'up') + list('Behind', d.behind || [], 'down');
+    box.appendChild(sides);
+    return box;
+  }
+
+  // Each kind's star rating at the end of each of the last months while it has enough plays: a line per kind, the
+  // biggest rise since a kind's first month, and the last rating under it. null when no month has a rating.
+  const LV_KINDS = ['jumps', 'spinning', 'streams', 'techs', 'stamina'];
+  function levelsPanel(lv) {
+    const kinds = LV_KINDS.filter(k => lv.some(m => m[k] != null));
+    if (!kinds.length) return null;
+    const { box } = panel('rhythiax-levels', 'summary', 'Star rating', 'By month');
+    const vals = lv.flatMap(m => kinds.map(k => m[k]).filter(v => v != null));
+    const W = 1000, H = 200, T = 10, B = 10, lo = Math.min(...vals), hi = Math.max(...vals), pad = (hi - lo) * .15 || .1, a = lo - pad, b = hi + pad;
+    const x = i => i * W / (lv.length - 1), y = v => H - B - (v - a) / (b - a) * (H - T - B);
+    const line = k => lv.map((m, i) => m[k] == null ? '' : `${i && lv[i - 1][k] != null ? 'L' : 'M'}${x(i).toFixed(1)},${y(m[k]).toFixed(1)}`).join('');
+    const last = k => lv.findLast(m => m[k] != null)[k], first = k => lv.find(m => m[k] != null);
+    const step = kinds.map(k => [k, lv.at(-1)[k] != null ? lv.at(-1)[k] - first(k)[k] : 0]).sort((p, q) => q[1] - p[1])[0];
+    const ticks = [...new Set([lo, (lo + hi) / 2, hi].map(t => t.toFixed(2)))].map(Number);
+    const top = v => (y(v) / H * 100).toFixed(2) + '%';
+    const chart = document.createElement('div');
+    chart.className = 'rhythiax-lv-chart';
+    chart.innerHTML = (step && step[1] > 0 ? `<p class="rhythiax-ps-lead">Biggest step: <strong>${SKILL[step[0]][0].toLowerCase()}</strong>, ${signed(step[1])} since ${monthName(first(step[0]).month, { month: 'long' })}.</p>` : '')
+      + `<div class="rhythiax-lv-y">${ticks.map(t => `<span style="top:${top(t)}">${stars(t)}</span>`).join('')}</div>`
+      + `<div class="rhythiax-lv-plot"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Star rating by month">`
+      + ticks.map(t => `<line x1="0" x2="${W}" y1="${y(t)}" y2="${y(t)}"/>`).join('')
+      + kinds.map(k => `<path style="stroke:var(--ps-${k})" d="${line(k)}"/>`).join('') + '</svg>'
+      + kinds.flatMap(k => lv.map((m, i) => m[k] == null ? '' : `<i style="--sk:var(--ps-${k});left:${(x(i) / W * 100).toFixed(2)}%;top:${top(m[k])}" title="${SKILL[k][0]}, ${monthName(m.month)}: ${stars(m[k])}"></i>`)).join('') + '</div>'
+      + `<div class="rhythiax-lv-x">${lv.map(m => `<span>${monthName(m.month, { month: 'short' })}</span>`).join('')}</div>`;
+    const legend = document.createElement('div');
+    legend.className = 'rhythiax-breakdown-grid';
+    kinds.forEach(k => legend.appendChild(legendItem(SKILL[k][0], `var(--ps-${k})`, stars(last(k)))));
+    box.append(chart, legend);
+    return box;
+  }
+
+  // How the misses in the replays of the best plays split, against the players near the rank.
+  const MISS = RhythiaX.GameTerms.MISSES;
+  const MISS_SAID = { more: ['More often', 'down'], fewer: ['Less often', 'up'], even: ['No difference', ''] };
+  function missPanel(m, w) {
+    const { box, head } = panel('rhythiax-misses', 'misses', w.own ? 'How you miss' : 'How they miss', `${plural(m.records, 'replay')} of ${w.own ? 'your' : 'their'} best plays`);
+    const how = helpLine(head, 'What the kinds mean', Object.values(MISS).map(([l, t]) => `${l}: ${t}.`).join(' '));
+    const near = m.players != null, top = Math.max(...m.kinds.flatMap(k => [k.you, k.near || 0])) || 1, at = v => (v / top * 100).toFixed(1);
+    const rows = document.createElement('div');
+    rows.className = 'rhythiax-sk-rows';
+    rows.innerHTML = m.kinds.map(k => {
+      const vd = MISS_SAID[k.verdict];
+      return `<div class="rhythiax-ms"><span class="rhythiax-ms-name">${MISS[k.key][0]}</span>`
+        + `<span class="rhythiax-ms-bar"><i class="you" style="width:${at(k.you)}%"></i>${near ? `<i class="near" style="left:${at(k.near)}%" title="Players near ${w.them}: ${k.near}%"></i>` : ''}</span>`
+        + `<span class="rhythiax-sk-vd${vd?.[1] ? ' is-' + vd[1] : ''}">${vd ? vd[0] : ''}</span>`
+        + `<span class="rhythiax-sk-lv"><b>${k.you}%</b>${near ? `<small>near ${w.them} ${k.near}%</small>` : ''}</span></div>`;
+    }).join('');
+    box.append(how, rows);
+    return box;
+  }
+
+  // Without the service's answer: one line on why, and the map types of the top once they arrive (from the history
+  // service, or worked out in this browser when the player turned that on).
+  function fallback(root, d, w, scores, gen) {
+    const reason = d?.reason;
+    const line = reason === 'off' ? ''
+      : reason === 'not_ranked' || reason === 'unknown' ? `Skills show once ${w.own ? 'you reach' : w.name + ' reaches'} the top ${fmt(NEAR_TOP)} in Lock.`
+        : reason === 'no_plays' || reason === 'no_scores' ? `${w.own ? 'Your' : w.whose} top 100 is read once a day. Check back tomorrow.`
+          : 'Skills could not load. Try again later.';
+    const { box } = panel('rhythiax-skillset', 'skills', 'Skillset', '');
+    root.appendChild(box);
+    if (line) box.appendChild(Object.assign(document.createElement('p'), { className: 'rhythiax-ps-note', textContent: line }));
+    else RhythiaX.appendOnlineOffer(box, true, `${w.own ? 'Your' : w.whose} skills against the players ranked near ${w.them}. It needs online history.`);
+    if (reason === 'not_ranked' || reason === 'unknown') box.insertAdjacentHTML('beforeend', insightLink(w.id));
+    const keys = scores.map(s => s.songId || s.beatmapHash);
+    RhythiaX.fetchVpsMapKinds(keys, RhythiaX.beatmapPageSignal()).then(kinds => {
+      // A later draw of the same render (the fresh answer after the held one) replaced this box.
+      if (gen !== renderGen || !box.isConnected || !kinds.size) return;
+      const counts = {};
+      let known = 0;
+      keys.forEach(key => {
+        const k = kinds.get(key)?.kind;
+        if (!MAP_TYPES.includes(k)) return;
+        counts[k] = (counts[k] || 0) + 1;
+        known++;
+      });
+      if (!known) return;
+      // Worked out in this browser the types are approximate and never Techs.
+      const approx = [...kinds.values()].some(k => k?.approximate);
+      const types = MAP_TYPES.filter(k => counts[k] && !(approx && k === 'tech'));
+      const share = k => Math.round(counts[k] / known * 100);
+      const { box: typesBox } = panel('rhythiax-types', 'types', 'Map types', `${known} of ${scores.length} known${approx ? ' · approximate' : ''}`);
+      const legend = document.createElement('div');
+      legend.className = 'rhythiax-breakdown-grid';
+      types.forEach(k => legend.appendChild(legendItem(RhythiaX.GameTerms.typeName(k), `var(--ps-${k})`, String(counts[k]), share(k) + '%')));
+      typesBox.append(shareBar(types.map(k => [k, share(k), `var(--ps-${k})`, RhythiaX.GameTerms.typeName(k)])), legend);
+      root.appendChild(typesBox);
+      comeIn([typesBox]);
+    }, () => {});
+  }
+
+  function empty(title, text) {
+    const box = document.createElement('div');
+    box.className = 'rhythiax-ps-empty';
+    box.innerHTML = `<strong>${title}</strong>${text ? `<span>${text}</span>` : ''}`;
+    return box;
+  }
+
+  function draw(root, d, w, scores, gen) {
+    root.replaceChildren();
+    if (d === undefined) {
+      root.appendChild(empty('Loading skills…'));
+      return;
     }
-    const lean = side => {
-      const v = d.mapTypes?.[side] || {};
-      const k = Object.keys(KIND_WORD).sort((x, y) => (v[y] || 0) - (v[x] || 0))[0];
-      return k && v[k] > 0 ? [k, Math.round(v[k] * 100)] : null;
-    };
-    const mine = lean('you'), theirs = lean('above');
-    if (mine && theirs) {
-      out.push(`This top is mostly ${KIND_WORD[mine[0]]} (${mine[1]}%)${theirs[0] === mine[0] ? ', like the players above' : `; the players above lean to ${KIND_WORD[theirs[0]]} (${theirs[1]}%)`}.`);
+    if (!d?.available || !d.skills) {
+      fallback(root, d, w, scores, gen);
+      comeIn([...root.children]);
+      return;
     }
-    // Each type's share of this top against both groups (each as many as it has players), when one differs by 1.3× or more.
-    const t = d.mapTypes || {}, na = b.above.players || 0, nb = b.below.players || 0;
-    if (t.you && t.above && t.below && na + nb) {
-      const rs = Object.keys(KIND_WORD).map(k => { const g = ((t.above[k] || 0) * na + (t.below[k] || 0) * nb) / (na + nb), y = t.you[k] || 0; return { k, y, g, r: g > 0 ? y / g : null }; }).filter(x => x.r != null);
-      const more = rs.filter(x => x.r >= 1.3 && x.y >= 0.05).sort((x, y) => y.r - x.r)[0], less = rs.filter(x => x.r <= 1 / 1.3 && x.g >= 0.05).sort((x, y) => x.r - y.r)[0];
-      const part = x => `${KIND_WORD[x.k]} <strong>${x.r.toFixed(1)}×</strong>`;
-      if (more || less) out.push(`Against them: ${[more, less].filter(Boolean).map(part).join(', ')} as often.`);
-    }
-    const missing = (d.players?.missing || []).slice(0, 2).map(x => `<strong>${esc(x.title)}</strong>`);
-    if (missing.length) out.push(`In their tops but not in this one: ${missing.join(' and ')}.`);
-    return out.join(' ');
+    root.appendChild(skillset(d, w));
+    const row = document.createElement('div');
+    row.className = 'rhythiax-bottom-row';
+    if (d.plays) row.appendChild(playsPanel(d.plays, w));
+    if (d.band) row.appendChild(sidesPanel(d, w));
+    if (row.children.length === 1) row.classList.add('is-single-column');
+    if (row.children.length) root.appendChild(row);
+    const levels = d.levels?.length >= 2 && levelsPanel(d.levels);
+    if (levels) root.appendChild(levels);
+    if (d.misses) root.appendChild(missPanel(d.misses, w));
+    comeIn([...root.children]);
   }
 
   function render(container, context = {}) {
     if (!container) return;
     lastRenderCall = { container, context };
-
-    const scores = context.scores || [];
+    const gen = ++renderGen;
     const player = context.player || {};
-    const variantB = RhythiaX.getStatsVariant?.() === 'variant_b';
-    const playerId = context.playerId || player.id || window.location.pathname.match(/\/player\/([^/]+)/)?.[1];
-    const historyContext = RhythiaX.profileHistoryContext;
-    const scoreSets = context.scoreSets || (playerId && String(historyContext?.playerId) === String(playerId)
-      ? historyContext.scoreSets : null);
-    const topScores = context.topScores || scoreSets?.topScores || scores;
-    const overallStats = scoreSets?.stats || {};
-
-    // Compute base metrics
-    const speedBuckets = domain.getSpeedBuckets(scores);
-    const gradeBuckets = domain.getGradeBuckets(scores);
-    const fcStats = domain.getFcStats(scores);
-    const speedSummary = scout.evaluateSpeedSummary(scores);
-    const bestMaps = domain.getBestMaps(scores);
-    const mostPlayedMods = domain.getMostPlayedMods(scores, 4);
-
-    // Initial baseline momentum & trend (will be refined once history loads)
-    let initialRank = player.globalRank || player.position;
-    if (!initialRank && typeof RhythiaX.extractPlayerData === 'function') {
-      initialRank = RhythiaX.extractPlayerData()?.globalRank;
-    }
-    const officialHistory = loader.normalizeOfficialHistory?.(player.rankHistory || player.userProfile?.rank_history) || [];
-    const momentumActivity = { scores: topScores, playCount: player.playCount };
-    let momentum = scout.evaluateMomentum(initialRank, officialHistory, Date.now(), player.rp, momentumActivity);
-    let accTrend = scout.evaluateAccuracyTrend(scores, []);
+    const scores = context.scores || [];
+    const playerId = String(context.playerId || player.id || window.location.pathname.match(/\/player\/([^/]+)/)?.[1] || '');
+    const own = RhythiaX.isOwnProfile();
+    const name = player.username || 'This player';
+    const w = { own, name, id: playerId, them: own ? 'you' : 'them', whose: name + '’s' };
 
     const root = document.createElement('div');
-    root.className = 'rhythiax-playstyle-deck';
-    root.dataset.rhythiaxStatsVariant = RhythiaX.getStatsVariant?.() || 'variant_a';
-    const animated = [];
-
-    // ── 1. Four values, as the stat row of Rhythia's Statistics card ──
-    const m4Grid = document.createElement('div');
-    m4Grid.className = 'rhythiax-m4-grid';
-    const vb = values({ scores, speedSummary, momentum, accTrend, fcStats });
-    const cardSpeed = createMetricCard('Main speed', speedSummary.value, vb.speed);
-    const cardMomentum = createMetricCard('Momentum', momentum.label, vb.momentum, momentum.status);
-    const cardAcc = createMetricCard('Accuracy trend', vb.accuracy[0], vb.accuracy[1], trendTone(accTrend.delta));
-    const cardFc = createMetricCard('Full combos', vb.fc[0], vb.fc[1]);
-    m4Grid.append(cardSpeed.card, cardMomentum.card, cardAcc.card, cardFc.card);
-    root.appendChild(m4Grid);
-    animated.push(m4Grid);
-
-    // ── 2. Summary: status, FAQ, the words and the mods on the top plays ──
-    const summary = panel('rhythiax-summary-card', 'summary', 'Summary', '');
-    const summaryCard = summary.box;
-    const statusBadge = document.createElement('span');
-    statusBadge.className = `rhythiax-status-badge ${momentum.status}`;
-    statusBadge.innerHTML = `<span class="rhythiax-badge-icon">${getStatusSvg(momentum.iconType)}</span><span>${momentum.badge}</span>`;
-    summary.head.querySelector('.rhythiax-ps-title').after(statusBadge);
-
-    const faqBtn = document.createElement('button');
-    faqBtn.type = 'button';
-    faqBtn.className = 'rhythiax-faq-btn';
-    faqBtn.textContent = 'How statuses work';
-    faqBtn.setAttribute('aria-expanded', 'false');
-    summary.hint.replaceWith(faqBtn);
-
-    const momentumNote = document.createElement('p');
-    momentumNote.className = 'rhythiax-momentum-note';
-    momentumNote.textContent = momentum.context;
-    momentumNote.hidden = !momentum.context;
-    summaryCard.appendChild(momentumNote);
-
-    // How statuses work.
-    const faqPopover = document.createElement('div');
-    faqPopover.className = 'rhythiax-faq-popover';
-    faqPopover.style.display = 'none';
-    faqPopover.innerHTML = `
-      <div class="rhythiax-faq-header">
-        <span class="rhythiax-faq-heading">Statuses</span>
-        <button type="button" class="rhythiax-faq-close" aria-label="Close FAQ">&times;</button>
-      </div>
-      <div class="rhythiax-faq-grid">
-        <div class="rhythiax-faq-item">
-          <span class="rhythiax-faq-tag win">${ICONS.trendingUp} Climbing</span>
-          <p>Rank went up over 14 days. A fast climb is at least 5% of the earlier rank and at least 3 places.</p>
-        </div>
-        <div class="rhythiax-faq-item">
-          <span class="rhythiax-faq-tag loss">${ICONS.trendingDown} Dropping</span>
-          <p>Rank went down over 14 days, even if RP grew. A sharp drop uses the same 5% and 3-place limits.</p>
-        </div>
-        <div class="rhythiax-faq-item">
-          <span class="rhythiax-faq-tag steady">${ICONS.activity} Holding Steady</span>
-          <p>Rank unchanged. Little progress is noted only when the player is active and RP barely grows.</p>
-        </div>
-        <div class="rhythiax-faq-item">
-          <span class="rhythiax-faq-tag elite">${ICONS.shield} Defending Top 30</span>
-          <p>Same rank inside the top 30. Low RP gain alone does not count as little progress here.</p>
-        </div>
-      </div>
-      <p class="rhythiax-faq-note">RP over 14 days: under 0.5% gain is low, under 0.1% either way is flat. Sudden moves: 2% of rank in 3 days, at least 3 places. With less history, the real period is shown.</p>
-    `;
-    const showFaq = open => {
-      faqPopover.style.display = open ? 'block' : 'none';
-      faqBtn.classList.toggle('active', open);
-      faqBtn.setAttribute('aria-expanded', String(open));
-    };
-    faqBtn.addEventListener('click', () => showFaq(faqPopover.style.display === 'none'));
-    faqPopover.querySelector('.rhythiax-faq-close').addEventListener('click', () => showFaq(false));
-    summaryCard.appendChild(faqPopover);
-
-    const summaryText = document.createElement('div');
-    summaryText.className = 'rhythiax-summary-text';
-    const recentScores = scoreSets?.recentScores || [];
-    const writeSummary = (points, refined) => {
-      if (variantB) {
-        summaryText.classList.add('rhythiax-summary-story');
-        momentumNote.hidden = true;
-        summaryText.innerHTML = storyHtml(scout.buildStory({ history: points, recent: recentScores, top: topScores,
-          rank: player.globalRank || player.position, rp: player.rp }), refined.status); // the status is already the badge above
-        return;
-      }
-      summaryText.innerHTML = scout.generateScoutingSummary({ player, scores: topScores, overallStats, momentum: refined, accTrend, speedSummary, bestMaps });
-    };
-    writeSummary(officialHistory, momentum);
-    summaryCard.appendChild(summaryText);
-
-    // The mods on the top plays, as Rhythia's chips.
-    const modsBar = document.createElement('div');
-    modsBar.className = 'rhythiax-mods-bar';
-    const modsLabel = document.createElement('span');
-    modsLabel.className = 'rhythiax-mods-label';
-    modsLabel.textContent = 'Mods in top plays';
-    modsBar.appendChild(modsLabel);
-    if (mostPlayedMods.length > 0) {
-      mostPlayedMods.forEach(m => {
-        const chip = document.createElement('span');
-        chip.className = 'rhythiax-mod-chip';
-        const strong = document.createElement('strong');
-        strong.textContent = m.label;
-        if (m.isSpeed && m.speedKey) chip.style.setProperty('--chip-color', domain.SPEED_COLORS[m.speedKey] || 'currentColor');
-        const count = document.createElement('span');
-        count.textContent = m.count + (m.count === 1 ? ' map' : ' maps');
-        chip.append(strong, count);
-        modsBar.appendChild(chip);
-      });
-    } else {
-      const none = document.createElement('span');
-      none.className = 'rhythiax-mods-none';
-      none.textContent = 'None';
-      modsBar.appendChild(none);
-    }
-    summaryCard.appendChild(modsBar);
-
-    // Near this rank, in a few words: Exodus' Scores shows it in full (pages/profile-scores.js nearSection); here it
-    // is one row under the mods from the same answer of the history service (online history, top 5,000, Lock).
-    // vps-client keeps the answer and shares a request on its way, so a redraw asks nothing new.
-    const showSummary = typeof RhythiaX.isModuleOptionEnabled === 'function'
-      ? RhythiaX.isModuleOptionEnabled('advancedStats', 'scoutingSummary') !== false
-      : true;
-    if (showSummary) {
-      const nearRow = document.createElement('div');
-      nearRow.className = 'rhythiax-near-row';
-      nearRow.hidden = true;
-      summaryCard.appendChild(nearRow);
-      // The popup's Near your rank switch (modules.nearRank): off asks the history service nothing.
-      if (playerId && RhythiaX.isModuleEnabled?.('nearRank') !== false && typeof RhythiaX.fetchVpsCompare === 'function') {
-        RhythiaX.fetchVpsCompare(playerId, 'lock', null).then(answer => {
-          const words = nearWords(answer);
-          if (!words || !nearRow.isConnected) return;
-          nearRow.innerHTML = `<span class="rhythiax-mods-label">Near this rank</span><p>${words}</p>`;
-          nearRow.hidden = false;
-          nearRow.classList.add('is-in');
-        }, () => {});
-      }
-      root.appendChild(summaryCard);
-      animated.push(summaryCard);
-    }
-
-    // ── 3. Breakdown and best maps ──
-    const showBreakdown = typeof RhythiaX.isModuleOptionEnabled === 'function'
-      ? RhythiaX.isModuleOptionEnabled('advancedStats', 'performanceBreakdown') !== false
-      : true;
-    const showBestMaps = typeof RhythiaX.isModuleOptionEnabled === 'function'
-      ? RhythiaX.isModuleOptionEnabled('advancedStats', 'bestMaps') !== false
-      : true;
-
-    const breakdown = panel('rhythiax-breakdown-panel', 'breakdown', 'Breakdown', scores.length ? scores.length + ' top plays' : 'No scores yet');
-    const breakdownPanel = breakdown.box;
-    breakdownPanel.setAttribute('aria-label', 'Breakdown');
-    const breakdownSections = document.createElement('div');
-    breakdownSections.className = 'rhythiax-breakdown-sections';
-    const group = (label, keys, buckets, colors, suffix) => breakdownGroup(label,
-      keys.map(key => ({ name: key + suffix, count: buckets[key] || 0, color: colors[key] })), scores.length);
-    breakdownSections.append(
-      group('Speed', domain.SPEED_KEYS, speedBuckets, domain.SPEED_COLORS, 'x'),
-      group('Grades', domain.GRADE_KEYS, gradeBuckets, domain.GRADE_COLORS, '')
-    );
-    breakdownPanel.appendChild(breakdownSections);
-    // The types of the maps in these plays, added once they arrive: from the history service, or without online
-    // history worked out in this browser when the player turned that on.
-    // They are asked for once the breakdown is on screen (the Playstyle tab may never be opened), and leaving the page
-    // stops the request, or without online history the reading of map files.
-    const typesGen = ++mapTypesGen;
-    const askTypes = () => RhythiaX.fetchVpsMapKinds?.(scores.map(s => s.songId || s.beatmapHash), RhythiaX.beatmapPageSignal?.()).then(kinds => {
-      if (typesGen !== mapTypesGen || !breakdownSections.isConnected || !kinds?.size) return;
-      const counts = {};
-      let known = 0;
-      scores.forEach(s => {
-        const k = kinds.get(s.songId || s.beatmapHash);
-        if (!k || !MAP_TYPES.some(([id]) => id === k.kind)) return;
-        counts[k.kind] = (counts[k.kind] || 0) + 1;
-        known++;
-      });
-      if (!known) return;
-      // Without online history the types may be worked out in this browser (shared/map-kinds-basic.js): approximate,
-      // and never Techs, so that row is left out.
-      const approx = [...kinds.values()].some(k => k?.approximate);
-      const section = breakdownGroup('Map types', MAP_TYPES.filter(([id]) => !(approx && id === 'tech')).map(([id, name, cls, color]) =>
-        ({ name, count: counts[id] || 0, color: `var(--rhythiax-kind, ${color})`, cls: 'rhythiax-k-' + cls })), known);
-      const note = Object.assign(document.createElement('small'), { textContent: known + ' of ' + scores.length + ' known' + (approx ? ' · approximate' : '') });
-      if (approx) note.title = 'Worked out in this browser from the map files, without online history. Online history tells Techs.';
-      section.querySelector('.rhythiax-breakdown-sublabel').append(note);
-      breakdownSections.appendChild(section);
-      comeIn([section]);
-    }, () => {});
-    typesWatch?.disconnect();
-    typesWatch = null;
-    if (showBreakdown && scores.length) {
-      if (typeof IntersectionObserver !== 'function') askTypes();
-      else {
-        const watch = new IntersectionObserver(entries => {
-          if (!entries.some(e => e.isIntersecting)) return;
-          watch.disconnect();
-          if (typesWatch === watch) typesWatch = null;
-          if (typesGen === mapTypesGen && breakdownSections.isConnected) askTypes();
-        });
-        typesWatch = watch;
-        watch.observe(breakdownSections);
-      }
-    }
-
-    // Best maps: three rows like Rhythia's lists, with the map art as on the score cards (off when "Map art behind
-    // cards" is off).
-    let bestMapsBox = null;
-    if (showBestMaps) {
-      bestMapsBox = panel('rhythiax-best-maps-box', 'maps', 'Best maps', '').box;
-      const list = document.createElement('div');
-      list.className = 'rhythiax-best-maps-list';
-      const showArt = RhythiaX.isCardBackgroundsEnabled?.() !== false;
-      const token = RhythiaX.navigationToken;
-      [['Best accuracy', bestMaps.bestAccuracy], ['Most RP', bestMaps.topRp], ['Most notes', bestMaps.mostNotes]].forEach(([label, item]) => {
-        const row = document.createElement('div');
-        row.className = 'rhythiax-best-map-item';
-        const art = document.createElement('span');
-        art.className = 'rhythiax-best-map-art';
-        const left = document.createElement('div');
-        left.className = 'rhythiax-best-map-left';
-        const kind = document.createElement('span');
-        kind.className = 'rhythiax-best-map-kind';
-        kind.textContent = label;
-        const name = document.createElement('span');
-        name.className = 'rhythiax-best-map-name';
-        name.textContent = item ? item.name : '—';
-        if (item) name.title = item.name;
-        left.append(kind, name);
-        const [main, speed] = item ? String(item.pill).split(' • ') : ['—', ''];
-        const pill = document.createElement('span');
-        pill.className = `rhythiax-best-map-pill ${item?.kind || 'accuracy'}`;
-        const value = document.createElement('b');
-        value.textContent = main;
-        pill.appendChild(value);
-        if (speed) pill.append(Object.assign(document.createElement('small'), { textContent: speed }));
-        row.append(art, left, pill);
-        const key = item?.score && (item.score.beatmapId || item.score.beatmapHash || item.score.songId);
-        if (showArt && key && RhythiaX.resolveBeatmapMeta) {
-          RhythiaX.resolveBeatmapMeta(key, { signal: RhythiaX.beatmapPageSignal?.() }).then(meta => {
-            if (!meta?.previewUrl || !art.isConnected || token !== RhythiaX.navigationToken) return;
-            const img = document.createElement('img');
-            img.alt = '';
-            img.loading = 'lazy';
-            img.src = meta.previewUrl;
-            art.appendChild(img);
-          }).catch(() => {});
-        }
-        list.appendChild(row);
-      });
-      bestMapsBox.appendChild(list);
-    }
-
-    if (showBreakdown || showBestMaps) {
-      const bottomRow = document.createElement('div');
-      bottomRow.className = 'rhythiax-bottom-row';
-      if (!showBreakdown || !showBestMaps) bottomRow.classList.add('is-single-column');
-      if (showBreakdown) { bottomRow.appendChild(breakdownPanel); animated.push(breakdownPanel); }
-      if (showBestMaps && bestMapsBox) { bottomRow.appendChild(bestMapsBox); animated.push(bestMapsBox); }
-      root.appendChild(bottomRow);
-    }
-
+    root.className = 'rhythiax-playstyle-deck rhythiax-playstyle-view';
     container.replaceChildren(root);
-    comeIn(animated);
-
-    // ── 4. History, once it loads: momentum and the accuracy trend over up to 30 days ──
-    if (playerId) {
-      const historyRevision = loader.getRevision?.();
-      const applyHistoryPoints = points => {
-        if (!root.isConnected || container.firstElementChild !== root) return;
-        const resolvedPoints = points?.length ? points : officialHistory;
-
-        let resolvedRank = player.globalRank || player.position;
-        if (!resolvedRank && typeof RhythiaX.extractPlayerData === 'function') {
-          resolvedRank = RhythiaX.extractPlayerData()?.globalRank;
-        }
-        if (!resolvedRank && resolvedPoints[0]?.rank) {
-          resolvedRank = resolvedPoints[0].rank;
-        }
-
-        const refinedMomentum = scout.evaluateMomentum(resolvedRank, resolvedPoints, Date.now(), player.rp, momentumActivity);
-        const refinedAcc = scout.evaluateAccuracyTrend(scores, resolvedPoints);
-        const rb = values({ scores, speedSummary, momentum: refinedMomentum, accTrend: refinedAcc, fcStats });
-        cardMomentum.val.textContent = refinedMomentum.label;
-        cardMomentum.sb.textContent = rb.momentum;
-        setTone(cardMomentum.card, refinedMomentum.status);
-
-        cardAcc.val.textContent = rb.accuracy[0];
-        cardAcc.sb.textContent = rb.accuracy[1];
-        setTone(cardAcc.card, trendTone(refinedAcc.delta));
-
-        statusBadge.className = `rhythiax-status-badge ${refinedMomentum.status}`;
-        statusBadge.innerHTML = `<span class="rhythiax-badge-icon">${getStatusSvg(refinedMomentum.iconType)}</span><span>${refinedMomentum.badge}</span>`;
-        momentumNote.textContent = refinedMomentum.context;
-        momentumNote.hidden = !refinedMomentum.context;
-
-        accTrend = refinedAcc;
-        writeSummary(resolvedPoints, refinedMomentum);
-      };
-      root._rhythiaxResetHistory = () => applyHistoryPoints([]);
-      loader.resolvePlayerHistory(playerId, player).then(points => {
-        if (historyRevision !== loader.getRevision?.()) return;
-        applyHistoryPoints(points);
-      }).catch(err => {
-        if (typeof RhythiaX.log === 'function') {
-          RhythiaX.log('Background playstyle history refinement caught:', err.message);
-        }
-      });
+    if (player.profileMode && player.profileMode !== 'normal') {
+      root.appendChild(empty('Playstyle covers Lock only'));
+      return root;
     }
-
+    if (!scores.length) {
+      root.appendChild(empty('No Lock scores yet', 'Playstyle needs ranked scores.'));
+      return root;
+    }
+    const shown = held?.id === playerId ? held.d : undefined;
+    draw(root, shown, w, scores, gen);
+    RhythiaX.fetchVpsInsight(playerId, RhythiaX.beatmapPageSignal()).catch(() => null).then(d => {
+      if (gen !== renderGen || !root.isConnected || (shown !== undefined && sameAnswer(d, shown))) return;
+      held = { id: playerId, d };
+      draw(root, d, w, scores, gen);
+    });
     return root;
   }
 
   function reRender() {
-    if (lastRenderCall?.container && lastRenderCall.container.isConnected) {
-      render(lastRenderCall.container, lastRenderCall.context);
-    }
+    if (lastRenderCall?.container?.isConnected) render(lastRenderCall.container, lastRenderCall.context);
   }
 
-  RhythiaX.PlaystyleView = {
-    render,
-    reRender,
-  };
+  RhythiaX.PlaystyleView = { render, reRender };
 })();

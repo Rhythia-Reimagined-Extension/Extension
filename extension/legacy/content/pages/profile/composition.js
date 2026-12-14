@@ -391,7 +391,7 @@ RhythiaX.injectProfile = function () {
     RhythiaX.profileHistoryContext = { playerId, player: renderPlayer, scoreSets: data };
     const renderScores = data.scores || [];
     RhythiaX.log('Rendering profile with', renderScores.length, 'scores, mode:', renderMode);
-    if (!keep && !RhythiaX.buildStatsPanel(renderPlayer, renderScores, renderPlayer.rp, 'profile', data.ratingScores)) {
+    if (!keep && !RhythiaX.buildStatsPanel(renderPlayer, renderScores, data.ratingScores)) {
       RhythiaX.error('Profile stats were not ready after data loading');
       return false;
     }
@@ -419,7 +419,6 @@ RhythiaX.injectProfile = function () {
         RhythiaX.enhanceProfileHeader?.();
         RhythiaX.injectProfileCreatorBadge?.();
         RhythiaX.enhanceOwnFriendsCounter?.();
-        RhythiaX.injectDeferredStatsProfiles?.(renderScores, data.ratingScores, 'profile');
       };
       if (typeof window.requestAnimationFrame === 'function') window.requestAnimationFrame(enhanceInitialView);
       else window.setTimeout(enhanceInitialView, 0);

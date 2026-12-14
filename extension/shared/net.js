@@ -7,9 +7,9 @@
 //                          host included (map files read in parts for map types without online history);
 //   VPS API                100 a minute, 40 at once (the gateway allows 120 a minute, burst 60): every VPS
 //                          request but telemetry takes from it, and from the budget of its own kind on the
-//                          history service: a player's history, compare and near-maps, bulk history (16 a minute, 4 at
-//                          once; gateway: 20 a minute, burst 5), map types and cards (maps/kinds, maps/cards, maps/plays) or the map
-//                          search (maps/search, maps/types);
+//                          history service: a player's history, compare, near-maps, skills and plays of a day,
+//                          bulk history (16 a minute, 4 at once; gateway: 20 a minute, burst 5), map types and
+//                          cards (maps/kinds, maps/cards, maps/plays) or the map search (maps/search, maps/types);
 //   VPS telemetry          25 a minute, 10 at once (gateway: 30 a minute, burst 20).
 // Tabs share one budget through a Web Lock and a small record in the site's localStorage.
 // A refusal (429), or a busy answer (503) to a profile visit report, pauses a budget for as long as the
@@ -43,7 +43,7 @@ RhythiaX.Net = RhythiaX.Net || (function () {
   // The budgets a refusal of the history service can name (budget: ...), and the record each pauses.
   const NAMED = { history: 'history', bulk: 'bulk', maps: 'maps', search: 'search' };
   const MAX_PAUSE = 6 * 3600 * 1000;
-  const HISTORY = /^https:\/\/rhythia\.shuriel\.com\/api\/(player\/\d{1,7}\/(history|near-maps|compare\?mode=(lock|spin|vr))|players\/history|maps\/(kinds|cards|types|search|plays))$/;
+  const HISTORY = /^https:\/\/rhythia\.shuriel\.com\/api\/(player\/\d{1,7}\/(history|near-maps|insight|compare\?mode=(lock|spin|vr)|plays\?day=\d{4}-\d{2}-\d{2})|players\/history|maps\/(kinds|cards|types|search|plays))$/;
   const KEY = 'rhythiax_net_';
   const mem = {};
   // History failures that mean the history server could not be reached (the background says so).
@@ -56,7 +56,7 @@ RhythiaX.Net = RhythiaX.Net || (function () {
     const route = url.slice(VPS.length);
     if (route.startsWith('telemetry/')) return 'telemetry';
     if (route === 'players/history') return 'bulk';
-    if (/^player\/\d{1,7}\/(history|compare|near-maps)(\?|$)/.test(route)) return 'history';
+    if (/^player\/\d{1,7}\/(history|compare|near-maps|insight|plays)(\?|$)/.test(route)) return 'history';
     if (/^maps\/(kinds|cards|plays)$/.test(route)) return 'maps';
     if (/^maps\/(search|types)$/.test(route)) return 'search';
     return 'vps';
@@ -86,7 +86,14 @@ RhythiaX.Net = RhythiaX.Net || (function () {
     write(name, { t: 1 - BUCKETS[name].rate * ms / 1000, at: Date.now() });
   }
 
-  const locked = (name, fn) => (navigator.locks?.request ? navigator.locks.request(KEY + name, fn) : Promise.resolve(fn()));
+  // Runs fn holding the Web Lock name, shared by the site's tabs, and gives back what fn gives back. Firefox rejects
+  // every lock request a content script makes once its callback has run, so fn's result is kept here.
+  async function withLock(name, fn) {
+    if (typeof navigator === 'undefined' || !navigator.locks?.request) return fn();
+    let out, ran = false;
+    await navigator.locks.request(name, () => { out = fn(); ran = true; return out; }).catch(err => { if (!ran) throw err; });
+    return out;
+  }
   const aborted = signal => signal?.reason || new DOMException('The request was aborted.', 'AbortError');
   const sleep = (ms, signal) => new Promise((resolve, reject) => {
     if (signal?.aborted) return reject(aborted(signal));
@@ -110,7 +117,7 @@ RhythiaX.Net = RhythiaX.Net || (function () {
   async function turn(name, signal, deadline = Infinity) {
     for (;;) {
       if (signal?.aborted) throw aborted(signal);
-      const wait = await locked(name, () => take(name)).catch(() => take(name));
+      const wait = await withLock(KEY + name, () => take(name)).catch(() => take(name));
       if (!wait) return;
       const ms = Math.min(wait, MAX_PAUSE);
       if (Date.now() + ms > deadline) throw tooLong(Date.now() + ms);
@@ -225,5 +232,5 @@ RhythiaX.Net = RhythiaX.Net || (function () {
     }
   }
 
-  return { fetch: limitedFetch };
+  return { fetch: limitedFetch, withLock, sleep };
 })();

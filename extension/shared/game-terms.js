@@ -48,6 +48,19 @@ RhythiaX.GameTerms = (function () {
     quantum: ['Quantum', 'Parts placed off the grid'],
   });
   const typeName = k => TYPES[k]?.[0] || '';
+  // The skills Playstyle rates a top in (the history service's insight answer). Its model sorts maps its own way, so
+  // Spinning stands beside Jumps and there is no Varied; Quantum and Stamina come on top.
+  const SKILLS = Object.freeze({
+    jumps: ['Jumps', 'Long moves across the grid'], spinning: ['Spinning', 'Jump maps played by circling'],
+    streams: ['Streams', 'Short moves at an even speed'], techs: ['Techs', 'Moves that bend or change speed'],
+    quantum: ['Quantum', 'Parts placed off the grid'], stamina: ['Stamina', 'Long stretches without a break'],
+  });
+  // The kinds of miss the history service finds in the replays of a top's best plays, each with what happened.
+  const MISSES = Object.freeze({
+    early: ['Too early', 'on the note before it counts, gone when it does'], late: ['Too late', 'on it after it stops counting'],
+    through: ['Flew through', 'over it too briefly to count'], behind: ['Stuck on the last note', 'still on the note before'],
+    off: ['Off the note', 'never on it'],
+  });
   // The kinds of movement a map's notes are shared between, for its share bar.
   const MOVES = Object.freeze({
     jump: ['Jumps', 'Long moves across the grid, spins included'], stream: ['Streams', 'Short moves at an even speed'],
@@ -73,5 +86,5 @@ RhythiaX.GameTerms = (function () {
     return out;
   }
 
-  return Object.freeze({ TITLES, NEXT, isGrandmaster, titleIndex, rpToGo, standing, percent, TYPES, typeName, MOVES, TAGS, TYPE_TAG, tagsOf, wholes });
+  return Object.freeze({ TITLES, NEXT, isGrandmaster, titleIndex, rpToGo, standing, percent, TYPES, typeName, SKILLS, MISSES, MOVES, TAGS, TYPE_TAG, tagsOf, wholes });
 })();

@@ -485,12 +485,6 @@ body[data-rhythiax-theme="white"] #root div:has(> .pointer-events-none[class*="b
   color: #ffffff !important;
 }
 
-/* A banner drawn over its own picture (Community Votes: the picture, then a from-black fade under the text) keeps
-   Rhythia's white text, which the white-surface rule above would turn dark on the dark picture. */
-body[data-rhythiax-theme="white"] #root section:has(> img + .pointer-events-none[class*="from-black/"]) [class*="text-white"] {
-  color: #ffffff !important;
-}
-
 /* Control buttons and action triggers. Built-in White only (see the navigation above): an
    own theme gets the bridge's controls, tinted with its accent (bridge/native-surfaces.css,
    native-final.css) and the compare button's own rules (components/compare/base.css). */
@@ -615,7 +609,6 @@ body[data-rhythiax-theme="white"] .rhythiax-official-stat-row.rhythiax-stat-row-
 
 /* White theme component surfaces & accordion */
 body[data-rhythiax-theme="white"] .rhythiax-score-card,
-body[data-rhythiax-theme="white"] .rhythiax-profile-box,
 body[data-rhythiax-theme="white"] .rhythiax-stats-panel {
   background: var(--rhythiax-surface, #ffffff) !important;
   border-color: var(--rhythiax-border, rgba(15, 23, 42, 0.12)) !important;
@@ -730,16 +723,6 @@ body[data-rhythiax-theme="white"] .rhythiax-score-card:hover .rhythiax-card-bg.r
   filter: contrast(1.08) saturate(1.10) !important;
 }
 
-body[data-rhythiax-theme="white"] .rhythiax-score-card .rhythiax-card-title {
-  color: #020617 !important;
-  font-weight: 700 !important;
-  text-shadow: none !important;
-}
-
-body[data-rhythiax-theme="white"] .rhythiax-score-card .rhythiax-card-title:hover {
-  color: var(--rhythiax-accent, #5b21b6) !important;
-}
-
 body[data-rhythiax-theme="white"] .rhythiax-score-card .rhythiax-card-mapper {
   color: #475569 !important;
 }
@@ -818,10 +801,6 @@ body[data-rhythiax-theme="white"] .rhythiax-official-stat-row:not(.rhythiax-stat
 
 body[data-rhythiax-theme="white"] .rhythiax-official-stat-row:not(.rhythiax-stat-row-open):hover {
   background: #dfe4ed !important;
-}
-
-body[data-rhythiax-theme="white"] .rhythiax-speed-chart {
-  border-bottom-color: rgba(15, 23, 42, 0.14) !important;
 }
 
 /* White theme rank grid cards */
@@ -916,22 +895,6 @@ body[data-rhythiax-theme="white"] .r-tier-rp {
 body[data-rhythiax-theme="white"] {
   --rhythiax-up: #15803d;
   --rhythiax-down: #b91c1c;
-}
-
-body[data-rhythiax-theme="white"] .rhythiax-pane-performance .rhythiax-profile-list-item,
-body[data-rhythiax-theme="white"] .rhythiax-pane-performance .rhythiax-profile-style-profile-surface .rhythiax-profile-list-item,
-body[data-rhythiax-theme="white"] .rhythiax-pane-performance .rhythiax-profile-style-pill-rows .rhythiax-profile-list-item {
-  border: 1px solid rgba(15, 23, 42, 0.10) !important;
-  border-radius: 6px !important;
-  background: var(--rhythiax-inner-surface, #eaedf4) !important;
-  box-shadow: none !important;
-}
-
-body[data-rhythiax-theme="white"] .rhythiax-pane-performance .rhythiax-profile-list-item:hover,
-body[data-rhythiax-theme="white"] .rhythiax-pane-performance .rhythiax-profile-list-item[aria-pressed="true"] {
-  border-color: color-mix(in srgb, var(--profile-color) 60%, rgba(15, 23, 42, 0.18)) !important;
-  border-left: 3px solid var(--profile-color) !important;
-  background: color-mix(in srgb, var(--profile-color) 8%, #ffffff) !important;
 }
 
 /* ═════════════════════════════════════════════════════════════

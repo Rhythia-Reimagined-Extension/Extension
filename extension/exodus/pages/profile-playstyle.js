@@ -1,8 +1,8 @@
 // =============================================
 // Reimagined for Rhythia — Exodus profile: playstyle
 // =============================================
-// How the player plays, from the top 100 (the Playstyle pane: its figures, map types, speed and grade mix and best
-// plays), and how they have done lately (lately(), under Progress: momentum and its status guide, the 14-day figures,
+// How the player plays (the Playstyle pane: the Lock top's skills against the players ranked near it, from the history
+// service), and how they have done lately (lately(), under Progress: momentum and its status guide, the 14-day figures,
 // Month in review with the map types from the history service, and In your game). momentum() and the daily history
 // it reads are in pages/profile.js, which makes this part at mount with its context c.
 
@@ -13,7 +13,7 @@ RhythiaX.ExodusProfileParts.playstyle = function mountProfilePlaystyle(c) {
 'use strict';
 // What this part takes from pages/profile.js. The daily history can be replaced after mount (fresh data),
 // so it is read from c each time: c.H, c.DAYS, c.last7, c.FIRST, c.LAST, c.DAY, c.BREAKS and c.MONTHS.
-const {D, U, ac, esc, fmt, cssUrl, sgn, mv, tone, ico, utc, dm, dayName, SPEED, GRADES, prepare, MODES, MPW, S, OWN, WHOSE,
+const {D, U, ac, esc, fmt, sgn, mv, tone, ico, utc, dm, dayName, SPEED, prepare, MODES, MPW, S, OWN, WHOSE,
   whose, $, addDays, nextMonth, prevMonth, monthName, agg, TREND, momentum, plural, playsIn, morph, onlineOffer} = c;
 
 // The status guide: what each momentum status means, with the player's own numbers (momentum() in pages/profile.js).
@@ -331,32 +331,138 @@ function topTypes() {
     + (known < top.length ? `<p class="cap">${known} of ${top.length} maps have a type.</p>` : '');
 }
 
-// Playstyle reads the top 100 only, so it has no period switch.
+/* ── Playstyle: the Lock top's skills against the players ranked near it ── */
+// The history service's insight answer (ExodusData.insight: online history, top 5,000), read once per profile.
+// Each skill's star rating, and how much stronger or weaker than those players on the same maps at the same speeds
+// (a verdict only when its 90% range leaves out 0); what the top is made of against theirs; the maps where it gets
+// the most and the least RP next to them.
+const SKILL = RhythiaX.GameTerms.SKILLS, NEAR_TOP = RhythiaX.ExodusKit.NEAR_TOP;
+const INS = {state: 'idle', d: null};
+function loadInsight() {
+  if (INS.state !== 'idle') return;
+  INS.state = 'loading';
+  RhythiaX.ExodusData.insight(U.id, ac.signal).catch(() => null).then(d => {
+    INS.state = 'done'; INS.d = d; if (ac.signal.aborted) return;
+    const el = $('#pstyle'); if (el) morph(el, styleBody());
+  });
+}
+const stars = v => `★ ${fmt(v, 2)}`;
+// One skill's place against the players near the rank: a point and its 90% range on a scale of 1.5★ either way.
+function verdictOf(v) {
+  if (!v) return null;
+  const cls = v.lo > 0 ? 'up' : v.hi < 0 ? 'down' : 'even';
+  return {cls, text: cls === 'up' ? 'Stronger' : cls === 'down' ? 'Weaker' : 'No difference', num: cls === 'even' ? '' : sgn(v.stars, 2, '★')};
+}
+// The parts the loading view shares with the answer's panels.
+const skillAxis = () => `<div class="sk sk-axis"><span></span><span class="sk-scale"><span>Weaker</span><span>Players near ${OWN ? 'you' : 'them'}</span><span>Stronger</span></span><span class="sk-vd"></span><span class="sk-lv">Star rating</span></div>`;
+const playsHead = () => `<div class="panel-head"><h3>What ${OWN ? 'you play' : 'they play'} <span>· best 100 against players near ${OWN ? 'you' : 'them'}</span></h3></div>`;
+const sidesHead = () => `<div class="panel-head"><h3>Against them <span>· ${OWN ? 'your' : 'their'} RP / theirs, same map</span></h3></div>`;
+function skillRow(s, v) {
+  const at = x => (50 + Math.max(-1.5, Math.min(1.5, x)) / 1.5 * 50).toFixed(1), vd = verdictOf(v), [name, tip] = SKILL[s.key];
+  const scale = v ? `<span class="sk-bar ${vd.cls}" data-tip="<small>Likely between ${sgn(v.lo, 2, '★')} and ${sgn(v.hi, 2, '★')}${s.maps ? `, from ${s.maps} maps` : ''}</small>"><i class="mid"></i><i class="rg" style="left:${at(v.lo)}%;width:${(at(v.hi) - at(v.lo)).toFixed(1)}%"></i><i class="pt" style="left:${at(v.stars)}%"></i></span>` : '<span class="sk-bar none"><i class="mid"></i></span>';
+  const sub = s.key === 'stamina' ? (s.burstyStars != null ? `${stars(s.burstyStars)} with breaks` : '') : s.maps ? plural(s.maps, 'map') : '';
+  return `<div class="sk" style="--c:var(--s-${s.key})"><span class="sk-name" data-tip="<b>${name}</b><small>${tip}</small>">${name}</span>${scale}
+    <span class="sk-vd ${vd ? vd.cls : ''}">${vd ? `${vd.text}${vd.num ? ` <b class="num">${vd.num}</b>` : ''}` : ''}</span>
+    <span class="sk-lv"><b class="num">${s.stars != null ? stars(s.stars) : '—'}</b>${sub ? `<small>${sub}</small>` : ''}</span></div>`;
+}
+function skillset(d) {
+  const vs = d.vs || {}, b = d.band, w = d.example;
+  const against = b ? `against #${fmt(b.from)}-${fmt(b.to)}` : 'own plays only';
+  const why = !d.vs && {plays: 'Too few maps of a known type to set against them yet.', filling: 'The players ranked around are being read. Check back in a few days.', band: 'Too few players ranked around have been read lately.'}[d.thin];
+  return `<div class="panel wide"><div class="panel-head"><h3>Skillset <span>· ${against}</span></h3>
+      <span class="near-i" data-tip="<b>How it works</b><small>Each play is set against how these players play the same map at the same speed. Plays close to the hardest count the most. A star rating of ★ 8.13 means the best plays of that kind are worth a perfect play on an 8.13★ map.</small>">${ico('info')}</span></div>
+    ${d.vs ? skillAxis() : ''}
+    ${d.skills.map(s => skillRow(s, vs[s.key])).join('')}
+    ${w ? `<p class="ps-lead">${OWN ? 'Holding you back' : 'Weakest'}: <b>${SKILL[w.kind][0].toLowerCase()}</b>, such as <a href="/maps/${esc(w.id)}">${esc(w.map)}</a> at ${w.speed}×.</p>` : ''}
+    ${why ? `<p class="cap">${why}</p>` : ''}${insightLink()}</div>`;
+}
+function playsPanel(p) {
+  const label = k => SKILL[k][0], shares = o => Object.entries(o).filter(([, n]) => n > 0);
+  const bar = o => `<div class="stack">${shares(o).map(([k, n]) => `<i style="flex:${n};background:var(--s-${k})" data-tip="<b>${label(k)}</b><small>${n}%</small>"></i>`).join('')}</div>`;
+  return `<div class="panel">${playsHead()}
+    <div class="pmix"><small>${OWN ? 'You' : esc(U.username)}</small>${bar(p.types.you)}${p.types.near ? `<small>Near ${OWN ? 'you' : 'them'}</small>${bar(p.types.near)}` : ''}</div>
+    ${legend(shares(p.types.you).map(([k, n]) => [k, n + '%']), k => `var(--s-${k})`, label)}
+    <div class="pfig">${p.figures.map(f => `<div><small>${esc(f.label)}</small><b class="num">${esc(f.you)}</b>${f.near ? `<span>near ${OWN ? 'you' : 'them'} ${esc(f.near)}</span>` : ''}</div>`).join('')}</div></div>`;
+}
+function mapList(list, cls) {
+  return list.length ? `<ol class="pmaps">${list.slice(0, 4).map(m => `<li><a href="/maps/${esc(m.id)}" title="${esc(m.map)}">${esc(m.map)}</a><span class="num"><b class="${cls}">${fmt(m.you)}</b> / ${fmt(m.near)} RP</span></li>`).join('')}</ol>` : '<p class="cap">None yet.</p>';
+}
+function sidesPanel(d) {
+  return `<div class="panel">${sidesHead()}
+    <h4 class="pside">Ahead</h4>${mapList(d.ahead || [], 'up')}<h4 class="pside">Behind</h4>${mapList(d.behind || [], 'down')}</div>`;
+}
+// Each kind's star rating at the end of each of the last months while it has enough plays (d.levels): a line per
+// kind, the biggest rise since a kind's first month, and the last rating in the legend.
+const LV_KINDS = ['jumps', 'spinning', 'streams', 'techs', 'stamina'];
+function levelsPanel(lv) {
+  const kinds = LV_KINDS.filter(k => lv.some(m => m[k] != null)), vals = lv.flatMap(m => kinds.map(k => m[k]).filter(v => v != null));
+  if (!kinds.length) return '';
+  const W = 1000, Hh = 230, T = 12, B = 12, lo = Math.min(...vals), hi = Math.max(...vals), pad = (hi - lo) * .15 || .1, a = lo - pad, b = hi + pad;
+  const x = i => i * W / (lv.length - 1), y = v => Hh - B - (v - a) / (b - a) * (Hh - T - B);
+  const line = k => lv.map((m, i) => m[k] == null ? '' : `${i && lv[i - 1][k] != null ? 'L' : 'M'}${x(i).toFixed(1)},${y(m[k]).toFixed(1)}`).join('');
+  const last = k => lv.findLast(m => m[k] != null)[k], first = k => lv.find(m => m[k] != null);
+  const step = kinds.map(k => [k, lv.at(-1)[k] != null ? lv.at(-1)[k] - first(k)[k] : 0]).sort((p, q) => q[1] - p[1])[0];
+  const ticks = [...new Set([lo, (lo + hi) / 2, hi].map(t => fmt(t, 2)))].map(Number);
+  const dots = kinds.flatMap(k => lv.map((m, i) => m[k] == null ? '' : `<i class="lv-pt" style="--c:var(--s-${k});left:${(x(i) / W * 100).toFixed(2)}%;top:${(y(m[k]) / Hh * 100).toFixed(2)}%" data-tip="<b>${SKILL[k][0]}</b><small>${monthName(m.month)} · ${stars(m[k])}</small>"></i>`)).join('');
+  return `<div class="panel wide"><div class="panel-head"><h3>Star rating <span>· by month</span></h3></div>
+    ${step && step[1] > 0 ? `<p class="ps-lead">Biggest step: <b>${SKILL[step[0]][0].toLowerCase()}</b>, ${sgn(step[1], 2, '★')} since ${monthName(first(step[0]).month, {month: 'long'})}.</p>` : ''}
+    <div class="chart-wrap">${ticks.map(t => `<span class="yl num" style="top:${(y(t) / Hh * 100).toFixed(2)}%">${stars(t)}</span>`).join('')}
+      <div class="lv-plot"><svg class="chart" viewBox="0 0 ${W} ${Hh}" preserveAspectRatio="none" role="img" aria-label="Star rating by month">
+        ${ticks.map(t => `<line class="gl" x1="0" x2="${W}" y1="${y(t)}" y2="${y(t)}"/>`).join('')}
+        ${kinds.map(k => `<path class="ln" style="stroke:var(--s-${k})" d="${line(k)}"/>`).join('')}
+      </svg>${dots}</div></div>
+    <div class="xl num">${lv.map(m => `<span>${monthName(m.month, {month: 'short'})}</span>`).join('')}</div>
+    ${legend(kinds.map(k => [k, stars(last(k))]), k => `var(--s-${k})`, k => SKILL[k][0])}</div>`;
+}
+// How the misses in the replays of the best plays split, against the players near the rank (d.misses).
+const MISS = RhythiaX.GameTerms.MISSES;
+const MISS_SAID = {more: ['More often', 'down'], fewer: ['Less often', 'up'], even: ['No difference', '']};
+function missPanel(m) {
+  const near = m.players != null, who = OWN ? 'you' : 'them', top = Math.max(...m.kinds.flatMap(k => [k.you, k.near || 0])) || 1, at = v => (v / top * 100).toFixed(1);
+  const row = k => { const vd = MISS_SAID[k.verdict]; return `<div class="ms"><span class="ms-name">${MISS[k.key][0]}</span>
+    <span class="ms-bar"><i class="you" style="width:${at(k.you)}%"></i>${near ? `<i class="near" style="left:${at(k.near)}%" data-tip="<b>Players near ${who}</b><small>${k.near}% of their misses</small>"></i>` : ''}</span>
+    <span class="sk-vd ${vd ? vd[1] : ''}">${vd ? vd[0] : ''}</span>
+    <span class="sk-lv"><b class="num">${k.you}%</b>${near ? `<small>near ${who} ${k.near}%</small>` : ''}</span></div>`; };
+  return `<div class="panel wide"><div class="panel-head"><h3>How ${OWN ? 'you' : 'they'} miss <span>· ${plural(m.records, 'replay')} of ${OWN ? 'your' : 'their'} best plays</span></h3>
+      <span class="near-i" data-tip="<b>What the kinds mean</b><small>${Object.values(MISS).map(([l, t]) => `<b>${l}:</b> ${t}.`).join(' ')}</small>">${ico('info')}</span></div>
+    ${m.kinds.map(row).join('')}</div>`;
+}
+const insightLink = () => `<p class="cap ps-more"><a href="https://shuriel.com/reimagined/insight/?p=${esc(U.id)}" target="_blank" rel="noopener">More in Insight</a></p>`;
+// Without the service's answer: the map types of the top, worked out as before, and one line on why.
+function styleFallback() {
+  const d = INS.d, reason = d?.reason;
+  const line = reason === 'off' ? onlineOffer(`${WHOSE} skills against the players ranked near ${OWN ? 'you' : 'them'}. It needs online history.`)
+    : reason === 'not_ranked' || reason === 'unknown' ? `<p class="cap">Skills show once ${OWN ? 'you reach' : `${esc(U.username)} reaches`} the top ${fmt(NEAR_TOP)} in Lock.</p>${insightLink()}`
+    : reason === 'no_plays' || reason === 'no_scores' ? `<p class="cap">${WHOSE} top 100 is read once a day. Check back tomorrow.</p>`
+    : '<p class="cap">Skills could not load. Try again later.</p>';
+  return `<div class="panel wide"><div class="panel-head"><h3>Skillset</h3></div>${line}</div>
+    <div class="panel wide"><div class="panel-head"><h3>Map types <span>· top ${MODES.normal.top.length}</span></h3></div><div id="toptypes">${topTypes()}</div></div>`;
+}
+// While the service answers: the panels' own headings and skill names, with bars where the figures will be, so the
+// page keeps its shape when they come.
+function styleLoading() {
+  const who = OWN ? 'you' : 'them', bar = (w, more = '') => `<i class="skeleton" style="display:block;width:${w}${more}"></i>`;
+  const lines = n => Array.from({length: n}, (_, i) => bar(`${[86, 72, 80][i % 3]}%`, ';margin:12px 0')).join('');
+  return `<p class="sr" role="status">Loading Playstyle</p>
+    <div class="panel wide" aria-hidden="true"><div class="panel-head"><h3>Skillset <span>· against players near ${who}</span></h3></div>
+      ${skillAxis()}
+      ${Object.entries(SKILL).map(([k, [name]]) => `<div class="sk" style="--c:var(--s-${k})"><span class="sk-name">${name}</span><span class="sk-bar"><i class="mid"></i></span>
+        <span class="sk-vd">${bar('64%')}</span><span class="sk-lv">${bar('56px', ';margin-left:auto')}${bar('44px', ';height:10px;margin:7px 0 0 auto')}</span></div>`).join('')}</div>
+    <div class="panel" aria-hidden="true">${playsHead()}${bar('100%', ';height:12px;margin:6px 0 14px')}${bar('100%', ';height:12px;margin-bottom:8px')}${lines(3)}</div>
+    <div class="panel" aria-hidden="true">${sidesHead()}<h4 class="pside">Ahead</h4>${lines(3)}<h4 class="pside">Behind</h4>${lines(3)}</div>`;
+}
+function styleBody() {
+  if (INS.state !== 'done') return styleLoading();
+  const d = INS.d;
+  if (!d?.available || !d.skills) return styleFallback();
+  return skillset(d) + (d.plays ? playsPanel(d.plays) : '') + (d.band ? sidesPanel(d) : '')
+    + (d.levels?.length >= 2 ? levelsPanel(d.levels) : '') + (d.misses ? missPanel(d.misses) : '');
+}
 function playstyle() {
-  const top = MODES[S.mode].top;
-  if (!top.length) return `<div class="empty"><b>No ${MODES[S.mode].label} scores yet</b>Playstyle needs ranked scores.</div>`;
-  const count = (f, keys) => keys.map(k => [k, top.filter(s => f(s) === k).length]);
-  const speeds = count(s => s.speedKey, Object.keys(SPEED)), grades = count(s => s.grade, GRADES);
-  const primary = speeds.slice().sort((a, b) => b[1] - a[1])[0];
-  const avgRp = top.reduce((a, s) => a + s.raw, 0) / top.length, floor = Math.min(...top.map(s => s.raw));
-  const best = f => top.reduce((a, b) => f(b) > f(a) ? b : a);
-  const bAcc = best(s => s.acc), bRp = best(s => s.raw), bNotes = best(s => s.beatmapNotes);
-  const of = `the top ${top.length}`, spd = k => k + '×', grd = k => k;
-  return `<div class="ps">
-      <div class="panel">
-        <div class="sigs">
-          ${sig('Main speed', primary[0] + '×', `${primary[1]} of ${of}`, `color:${SPEED[primary[0]]}`)}
-          ${sig('Average play', fmt(avgRp) + ' RP', `across ${of}`)}
-          ${sig('Lowest counted play', fmt(floor) + ' RP', 'anything above it raises the total')}
-        </div>
-      </div>
-      ${S.mode === 'normal' ? `<div class="panel"><div class="panel-head"><h3>Map types <span>· top ${top.length}</span></h3></div><div id="toptypes">${topTypes()}</div></div>` : ''}
-      <div class="panel"><div class="panel-head"><h3>Speed mix <span>· top ${top.length}</span></h3></div>${mix(speeds, k => SPEED[k], spd, of)}${legend(speeds, k => SPEED[k], spd)}</div>
-      <div class="panel"><div class="panel-head"><h3>Grades <span>· top ${top.length}</span></h3></div>${mix(grades, k => `var(--g-${k})`, grd, of)}${legend(grades, k => `var(--g-${k})`, grd)}</div>
-    </div>
-    <div class="best">${[['Best accuracy', bAcc, `<b>${fmt(bAcc.acc, 2)}%</b>`], ['Top RP play', bRp, `<b>${fmt(bRp.raw)} RP</b>`], ['Most notes', bNotes, `<b>${fmt(bNotes.beatmapNotes)}</b> notes`]].map(([l, s, v]) =>
-      `<a class="bcard" href="/score/${encodeURIComponent(s.id)}" style="background-image:${cssUrl(s.img || s.thumb)}"><span class="bg"></span><span class="lab">${l}</span>
-        <span class="txt"><strong title="${esc(s.beatmapTitle)}">${esc(s.beatmapTitle)}</strong><em class="num">${v} · ${s.speedKey}×</em></span></a>`).join('')}</div>`;
+  if (S.mode !== 'normal') return `<div class="empty"><b>Playstyle covers Lock only</b>See Rankings for ${MODES[S.mode].label}.</div>`;
+  if (!MODES.normal.top.length) return '<div class="empty"><b>No Lock scores yet</b>Playstyle needs ranked scores.</div>';
+  loadInsight();
+  return `<div class="ps" id="pstyle">${styleBody()}</div>`;
 }
 
 return {playstyle, lately, month, loadStyles, review, faq, KIND, BAR_KINDS, monthsOf};

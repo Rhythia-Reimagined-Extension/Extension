@@ -21,9 +21,9 @@ RhythiaX.VpsAccess = RhythiaX.VpsAccess || (function () {
   const KEY_URL = BASE + '/api/access/key';
   const STORE = 'rhythiaxVpsAccessKey';
   const HEADER = 'X-Reimagined-Key';
-  // The only requests carried: one player's history or compare, a page of players, the types or cards of up to 100 maps,
+  // The only requests carried: one player's history, compare, near maps, skills or plays of a day, a page of players, the types or cards of up to 100 maps,
   // how one map plays (the map and score pages), or the map search (what it filters by, and one page of results).
-  const ROUTES = [/^https:\/\/rhythia\.shuriel\.com\/api\/player\/\d{1,7}\/history$/, /^https:\/\/rhythia\.shuriel\.com\/api\/player\/\d{1,7}\/compare\?mode=(lock|spin|vr)$/, /^https:\/\/rhythia\.shuriel\.com\/api\/player\/\d{1,7}\/near-maps$/, /^https:\/\/rhythia\.shuriel\.com\/api\/players\/history$/, /^https:\/\/rhythia\.shuriel\.com\/api\/maps\/(kinds|cards|types|search|plays)$/];
+  const ROUTES = [/^https:\/\/rhythia\.shuriel\.com\/api\/player\/\d{1,7}\/history$/, /^https:\/\/rhythia\.shuriel\.com\/api\/player\/\d{1,7}\/compare\?mode=(lock|spin|vr)$/, /^https:\/\/rhythia\.shuriel\.com\/api\/player\/\d{1,7}\/(near-maps|insight|plays\?day=\d{4}-\d{2}-\d{2})$/, /^https:\/\/rhythia\.shuriel\.com\/api\/players\/history$/, /^https:\/\/rhythia\.shuriel\.com\/api\/maps\/(kinds|cards|types|search|plays)$/];
   // POST routes and the largest body each may carry (map keys are song names, up to ~150 characters).
   const POST_BODY = { '/api/players/history': 2048, '/api/maps/kinds': 16384, '/api/maps/cards': 16384, '/api/maps/search': 2048, '/api/maps/plays': 4096 };
   const KEY_PATTERN = /^rk1\.[A-Za-z0-9_-]{48}$/;

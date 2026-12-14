@@ -6,9 +6,7 @@
 var RhythiaX = RhythiaX || {};
 
 (function () {
-  const domain = (typeof RhythiaX !== 'undefined' && RhythiaX.PlaystyleDomain)
-    ? RhythiaX.PlaystyleDomain
-    : (typeof require !== 'undefined' ? require('./domain.js') : null);
+  const domain = RhythiaX.PlaystyleDomain;
 
   const DAY_MS = 86400000;
 
@@ -145,40 +143,16 @@ var RhythiaX = RhythiaX || {};
       .map(p => ({ ...p, timestamp: timestamp(p.timestamp ?? p.date), avgAccuracy: domain.parseNumber(p.avgAccuracy ?? p.accuracy) }))
       .filter(p => Number.isFinite(p.timestamp) && p.timestamp <= now && p.avgAccuracy > 0 && p.avgAccuracy <= 100);
     const reference = historyWindow(points, 30, now) || historyWindow(points, 7, now);
-    if (!currentAvg || !reference) return { delta: 0, formatted: '—', sub: 'No accuracy history yet', isPositive: true, hasHistory: false };
+    if (!currentAvg || !reference) return { delta: 0, hasHistory: false };
     const days = Math.round((now - reference.timestamp) / DAY_MS);
     const rawDelta = currentAvg - reference.avgAccuracy;
-    const delta = Math.abs(rawDelta) <= 0.05 ? 0 : rawDelta;
-    return {
-      delta, formatted: (delta > 0 ? '+' : '') + delta.toFixed(2) + ' pp',
-      sub: 'Average accuracy vs ' + days + 'd ago', isPositive: delta >= 0, hasHistory: true, days,
-    };
+    return { delta: Math.abs(rawDelta) <= 0.05 ? 0 : rawDelta, hasHistory: true, days };
   }
 
-  function evaluateSpeedSummary(scores = []) {
-    const buckets = domain ? domain.getSpeedBuckets(scores) : {};
-    let dominantSpeed = '1.00';
-    let maxCount = -1;
-    for (const [key, count] of Object.entries(buckets)) {
-      if (count > maxCount) {
-        maxCount = count;
-        dominantSpeed = key;
-      }
-    }
-
-    const total = scores.length || 0;
-    const pct = total > 0 ? Math.round((maxCount / total) * 100) : 0;
-    const value = `${dominantSpeed}x`;
-    const sub = total > 0 ? `Primary • ${pct}% of plays` : 'Standard tempo';
-
-    const color = domain?.SPEED_COLORS?.[dominantSpeed] || '#B6AFC5';
-
-    return {
-      dominantSpeed,
-      value,
-      sub,
-      color,
-    };
+  // The speed most of the scores use ('1.00x'; the faster one on a tie) and their share in percent.
+  function evaluateSpeedSummary(scores) {
+    const [speed, count] = Object.entries(domain.getSpeedBuckets(scores)).reduce((best, entry) => (entry[1] > best[1] ? entry : best));
+    return { value: `${speed}x`, share: scores.length ? Math.round((count / scores.length) * 100) : 0 };
   }
 
   function generateScoutingSummary({ player = {}, scores = [], momentum = {}, now = Date.now() }) {
@@ -294,7 +268,9 @@ var RhythiaX = RhythiaX || {};
   // ─────────────────────────────────────────────
   const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-  function buildStory({ now = Date.now(), history = [], recent = [], top = [], rank = null, rp = null, label = '' } = {}) {
+  // own: written to the player on their own profile (you, your), otherwise about them (they, their).
+  function buildStory({ now = Date.now(), history = [], recent = [], top = [], rank = null, rp = null, label = '', own = true } = {}) {
+    const you = own ? 'you' : 'they', them = own ? 'you' : 'them', your = own ? 'your' : 'their', Your = own ? 'Your' : 'Their';
     const em = value => '<em>' + RhythiaX.escapeHtml(value) + '</em>';
     const fmt = n => Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 });
     const rpText = n => (n > 0 ? '+' : n < 0 ? '−' : '±') + fmt(Math.abs(n)) + ' RP';
@@ -360,7 +336,7 @@ var RhythiaX = RhythiaX || {};
     const period = days14 >= 13 ? 'the last 14 days' : 'the last ' + plural(days14, 'day', 'days');
     const move14 = rankMove(r14), gain14 = rpMove(p14);
     const rankAfter = move14 === null ? '' : move14 < 0 ? 'others moved past: ' + rankPath(r14) + '.'
-      : move14 > 0 ? 'you climbed ' + rankPath(r14) + '.' : 'your rank held at ' + em('#' + fmt(nowRank)) + '.';
+      : move14 > 0 ? you + ' climbed ' + rankPath(r14) + '.' : your + ' rank held at ' + em('#' + fmt(nowRank)) + '.';
     let first = '';
     if (last14.n === 0) {
       first = 'No ranked plays in ' + period + (lastPlay ? '; the last one was on ' + em(dayText(lastPlay)) + ', ' + ago(lastPlay) + '.' : '.');
@@ -371,14 +347,14 @@ var RhythiaX = RhythiaX || {};
       first = (quiet ? 'Only ' + playsText.charAt(0).toLowerCase() + playsText.slice(1) : playsText) + ' in ' + period
         + (last14.n <= 4 && perDay.length ? ' (' + list(perDay.map(d => d.n + ' on ' + em(d.day))) + ')' : '')
         + (quiet ? ', after ' + em(fmt(before14.n)) + ' in the two weeks before' : '') + '.'
-        + (newTop14 ? ' ' + (newTop14 === last14.n && newTop14 > 1 ? 'All of them' : newTop14 === 1 && last14.n === 1 ? 'It' : fmt(newTop14) + ' of them') + ' made your top 100.' : '');
+        + (newTop14 ? ' ' + (newTop14 === last14.n && newTop14 > 1 ? 'All of them' : newTop14 === 1 && last14.n === 1 ? 'It' : fmt(newTop14) + ' of them') + ' made ' + your + ' top 100.' : '');
       if (gain14 !== null) {
         const gained = rpText(gain14);
         const pause = gap ? (gap.open ? 'With nothing since ' + em(dayText(gap.from - DAY_MS)) : 'With nothing from ' + em(range(gap.from, gap.to))) : 'With so few plays';
         if (quiet || last14.n <= 3) first += ' ' + pause + ', RP barely moved (' + em(gained) + ')' + (move14 !== null ? ' and ' + rankAfter : '.');
         else if (newTop14 === 0) first += ' None beat an existing top score, so RP barely moved (' + em(gained) + ')' + (move14 !== null ? ' and ' + rankAfter : '.');
-        else if (move14 !== null && move14 < 0 && gain14 > 0) first += ' They added ' + em(gained) + ', but players around you gained faster: ' + rankPath(r14) + '.';
-        else first += ' They added ' + em(gained) + (move14 !== null ? (move14 > 0 ? ' and took you ' + rankPath(r14) + '.' : ', and ' + rankAfter) : '.');
+        else if (move14 !== null && move14 < 0 && gain14 > 0) first += ' They added ' + em(gained) + ', but players around ' + them + ' gained faster: ' + rankPath(r14) + '.';
+        else first += ' They added ' + em(gained) + (move14 !== null ? (move14 > 0 ? ' and took ' + them + ' ' + rankPath(r14) + '.' : ', and ' + rankAfter) : '.');
       }
     }
     paragraphs.push(first);
@@ -391,7 +367,7 @@ var RhythiaX = RhythiaX || {};
       const parts = [];
       if (move30 !== null) parts.push(move30 === 0 ? 'stayed at ' + em('#' + fmt(nowRank)) : 'went from ' + em('#' + fmt(r30.rank)) + ' to ' + em('#' + fmt(nowRank)) + ' (' + (move30 > 0 ? '▲ ' : '▼ ') + fmt(Math.abs(move30)) + ')');
       if (gain30 !== null) parts.push(gain30 > 0 ? 'gained ' + em(fmt(gain30) + ' RP') : gain30 < 0 ? 'lost ' + em(fmt(-gain30) + ' RP') : 'kept the same RP');
-      let second = since + ' you ' + list(parts) + '.';
+      let second = since + ' ' + you + ' ' + list(parts) + '.';
       if (gain30 > 0 && gain14 !== null && p14 && p30 && p14.t < now - 7 * DAY_MS) {
         const earlier = gain30 - gain14;
         if (earlier >= gain30 * 0.75 && gain30 >= 10) second += ' Most of that RP (' + em(rpText(earlier)) + ') came before ' + dayText(p14.t) + '.';
@@ -403,10 +379,10 @@ var RhythiaX = RhythiaX || {};
           const n = plays.filter(p => p.t > now - start * DAY_MS && p.t <= now - (start - 7) * DAY_MS).length;
           if (!best || n > best.n) best = { n, from: now - start * DAY_MS };
         }
-        if (best && best.n >= 5) second += ' Your busiest week was ' + range(best.from + DAY_MS, best.from + 7 * DAY_MS) + ', with ' + em(fmt(best.n)) + ' ranked plays.';
+        if (best && best.n >= 5) second += ' ' + Your + ' busiest week was ' + range(best.from + DAY_MS, best.from + 7 * DAY_MS) + ', with ' + em(fmt(best.n)) + ' ranked plays.';
       }
       const new30 = top.filter(s => { const t = timestamp(s.date || s.created_at || s.createdAt); return Number.isFinite(t) && t <= now && now - t <= 30 * DAY_MS; }).length;
-      if (top.length >= 10) second += ' ' + (new30 ? em(fmt(new30)) + ' ' + (new30 === 1 ? 'score' : 'scores') + ' in your top ' + fmt(Math.min(top.length, 100)) + ' ' + (new30 === 1 ? 'is' : 'are') + ' from this time.' : 'None of your top scores are from this time.');
+      if (top.length >= 10) second += ' ' + (new30 ? em(fmt(new30)) + ' ' + (new30 === 1 ? 'score' : 'scores') + ' in ' + your + ' top ' + fmt(Math.min(top.length, 100)) + ' ' + (new30 === 1 ? 'is' : 'are') + ' from this time.' : 'None of ' + your + ' top scores are from this time.');
       paragraphs.push(second);
     }
 
@@ -417,14 +393,14 @@ var RhythiaX = RhythiaX || {};
       const best = measured.reduce((a, s) => (!a || domain.getScoreRawRp(s) > domain.getScoreRawRp(a) ? s : a), null);
       const bestTime = timestamp(best.date || best.created_at || best.createdAt);
       const title = domain.getScoreTitle(best);
-      let third = 'Your best play is ' + em(title.length > 60 ? title.slice(0, 57).trimEnd() + '…' : title) + ' at ' + em(fmt(domain.getScoreRawRp(best)) + ' RP')
+      let third = Your + ' best play is ' + em(title.length > 60 ? title.slice(0, 57).trimEnd() + '…' : title) + ' at ' + em(fmt(domain.getScoreRawRp(best)) + ' RP')
         + (Number.isFinite(bestTime) ? ', set ' + ago(bestTime) : '') + '.';
-      third += ' Your top ' + fmt(spread.count) + ' averages ' + em(fmt(spread.avgRp) + ' RP') + ' and its lowest score is ' + em(fmt(spread.bottomRp) + ' RP') + '.';
+      third += ' ' + Your + ' top ' + fmt(spread.count) + ' averages ' + em(fmt(spread.avgRp) + ' RP') + ' and its lowest score is ' + em(fmt(spread.bottomRp) + ' RP') + '.';
       const ratio = spread.bottomRp / spread.topRp;
       const goal = Math.min(spread.topRp, Math.ceil((ratio < 0.4 ? Math.max(spread.bottomRp * 1.1, spread.topRp * 0.25) : spread.bottomRp * 1.1) / 10) * 10);
-      if (spread.count < 25) third += ' The list is still short, so every new score above ' + em(fmt(spread.bottomRp) + ' RP') + ' adds to your total.';
-      else if (ratio < 0.9) third += ' New scores above ' + em(fmt(goal) + ' RP') + ' replace your weakest plays, which is the quickest way to add to your total.';
-      else third += ' The list is very even, so only new personal bests near the top will move your total much.';
+      if (spread.count < 25) third += ' The list is still short, so every new score above ' + em(fmt(spread.bottomRp) + ' RP') + ' adds to ' + your + ' total.';
+      else if (ratio < 0.9) third += ' New scores above ' + em(fmt(goal) + ' RP') + ' replace ' + your + ' weakest plays, which is the quickest way to add to ' + your + ' total.';
+      else third += ' The list is very even, so only new personal bests near the top will move ' + your + ' total much.';
       paragraphs.push(third);
     }
 
@@ -438,8 +414,4 @@ var RhythiaX = RhythiaX || {};
     evaluateSpeedSummary,
     generateScoutingSummary,
   };
-
-  if (typeof module !== 'undefined' && module.exports) {
-    module.exports = RhythiaX.PlaystyleScout;
-  }
 })();

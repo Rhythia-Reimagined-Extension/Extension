@@ -257,7 +257,6 @@ body[data-rhythiax-theme="rhythia-reimagined"] .rhythiax-official-stat-row.rhyth
 
 /* Reimagined theme component surfaces */
 body[data-rhythiax-theme="rhythia-reimagined"] .rhythiax-score-card,
-body[data-rhythiax-theme="rhythia-reimagined"] .rhythiax-profile-box,
 body[data-rhythiax-theme="rhythia-reimagined"] .rhythiax-stats-panel {
   background: var(--rhythiax-surface, #1b1a24) !important;
   border-color: rgba(184, 164, 235, 0.16) !important;

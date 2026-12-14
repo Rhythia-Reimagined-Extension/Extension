@@ -399,6 +399,8 @@ function turnOnline(btn, e, say, done, signal) {
 // The main map type of a top, in the same words everywhere (Playstyle, Near your rank, Compare): "Mostly" from
 // half of the maps on, "Most often" below. word: the type's plural, lower case.
 const typeLead = (word, n, of) => `${n * 2 >= of ? 'Mostly' : 'Most often'} <b>${word}</b> · ${fmt(n)} of ${fmt(of)}`;
+// The ranks whose top 100 the history server keeps (its daily and weekly reads): Near your rank and Playstyle's skills.
+const NEAR_TOP = 5000;
 const BASIC_TIP = 'Worked out in this browser from the map file, without online history. Online history tells Techs and how the map plays.';
 function basicTags(p) {
   const tags = tagsOf({kind: p.kind, quantum: p.quantum});
@@ -1000,6 +1002,22 @@ img[data-link]:hover{opacity:.75}
 .v-row small{font-size:11px;color:var(--muted);font-weight:600}
 .v-row .at{font-size:12.5px;color:var(--muted);text-align:right}
 .v-row .mods{justify-self:start}
+/* Every speed on the own score page: folded under its heading. */
+.v-spd > summary{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 14px;list-style:none;cursor:pointer}
+.v-spd > summary::-webkit-details-marker{display:none}
+.v-spd > summary h2::after{content:"";display:inline-block;width:7px;height:7px;margin-left:12px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:translateY(-4px) rotate(45deg);transition:transform .2s var(--ease)}
+.v-spd[open] > summary h2::after{transform:translateY(0) rotate(-135deg)}
+.v-spd[open] > summary{margin-bottom:18px}
+.v-spd .v-cols,.v-spd .v-row{grid-template-columns:64px minmax(0,1fr) 150px 84px 64px 64px}
+.v-spd .v-cols span:nth-child(n+4),.v-spd .v-row > :nth-child(n+4){text-align:right}
+.v-spd .v-row.out{color:var(--muted)}
+.v-spd .v-row .dim{color:var(--muted)}
+.v-spd .v-row .gain{color:var(--good);font-weight:700}
+.v-hw{font-size:13px;font-weight:600;color:var(--text-2)}
+.v-hw.up{color:var(--good)}.v-hw.mid{color:var(--text)}.v-hw.even{color:var(--muted)}
+.v-chance{display:grid;grid-template-columns:minmax(0,1fr) 34px;align-items:center;gap:8px;text-align:right}
+.v-chance > i{height:4px;border-radius:2px;background:rgba(var(--ink),.1);overflow:hidden}
+.v-chance > i > i{display:block;height:100%;background:var(--accent-fill,var(--accent))}
 /* Rhythia's mod art carries its own frame, so the icons sit bare: no pill, no tint, no dividers around them. */
 .mods{gap:4px;align-items:center;border-radius:0;background:none;overflow:visible}
 .mc{padding:0}
@@ -1113,14 +1131,14 @@ img[data-link]:hover{opacity:.75}
 .v-owner b{color:var(--text)}
 .v-owner .iconbtn{width:32px;height:32px}
 .v-mbar .v-bgp{margin-left:auto}
-@media (max-width:1000px){.v-cols,.v-row{grid-template-columns:40px minmax(0,1fr) 70px 76px 110px}.v-cols span:nth-child(5),.v-cols span:nth-child(7),.v-row .mi,.v-row .at{display:none}}
-@media (max-width:640px){.v-hero-in{flex-direction:column;align-items:flex-start;gap:20px}.v-ring,.v-cover{width:112px;height:112px}.v-ring b{font-size:34px}.v-kpis > div{padding:12px 14px}.v-kpis > div:nth-child(odd){border-left:0;padding-left:2px}.v-kpis{grid-template-columns:1fr 1fr}
-  .v-cols,.v-row{grid-template-columns:32px minmax(0,1fr) 62px 70px;gap:8px}.v-cols span:nth-child(6),.v-row .mods,.v-row .tag,.v-row .v-flag{display:none}.v-maps-links{width:100%}.v-mrow > *{max-width:100%}.v-buckets{width:100%}.v-buckets button{flex:1 1 auto}}
+@media (max-width:1000px){.v-cols,.v-row{grid-template-columns:40px minmax(0,1fr) 70px 76px 110px}.v-cols span:nth-child(5),.v-cols span:nth-child(7),.v-row .mi,.v-row .at{display:none}.v-spd .v-cols,.v-spd .v-row{grid-template-columns:56px minmax(0,1fr) 110px 56px 56px}.v-spd .v-cols .mi{display:none}.v-spd .v-cols span:nth-child(5){display:block}}
+@media (max-width:640px){.v-spd .v-cols,.v-spd .v-row{grid-template-columns:48px minmax(0,1fr) 40px 44px 48px;gap:8px}.v-spd .v-chance{display:block}.v-spd .v-chance > i{display:none}.v-hero-in{flex-direction:column;align-items:flex-start;gap:20px}.v-ring,.v-cover{width:112px;height:112px}.v-ring b{font-size:34px}.v-kpis > div{padding:12px 14px}.v-kpis > div:nth-child(odd){border-left:0;padding-left:2px}.v-kpis{grid-template-columns:1fr 1fr}
+  .v-cols,.v-row{grid-template-columns:32px minmax(0,1fr) 62px 70px;gap:8px}.v-cols span:nth-child(6),.v-row .mods,.v-row .tag,.v-row .v-flag{display:none}.v-spd .v-cols span:nth-child(6){display:block}.v-maps-links{width:100%}.v-mrow > *{max-width:100%}.v-buckets{width:100%}.v-buckets button{flex:1 1 auto}}
 @media (prefers-reduced-motion:reduce){.v-hero.enter *,.v-page.enter *,.v-mgrid.anim .h-map{animation:none!important}}
 `;
 
 // The small Atlas mark on buttons that talk to the Atlas app (map and collection pages).
 const ATLAS_MARK = '<svg class="v-atl-mark" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 .8 9.2 5 5 9.2.8 5z"/></svg>';
 
-return {failure, SITE, DISCORD, DISCORD_SVG, Data, ATLAS_MARK, esc, cssUrl, fillTip, fmt, pct, REDUCED, when, ago, fullDate, timeLeft, mmss, diff, status, grade, GRADE_C, TITLES, titleIndex, titleOf, aboutLinks, withoutLinks, SOCIAL_HOSTS, socialLink, MODES, mods, flag, countryName, countryPicker, menuSelect, av, accTxt, tips, toast, nativeEl, whenEl, shell, slot, playsHtml, playsNote, playsMissing, turnOnline, typeLead, BASIC_TIP, PREVIEW_SPEEDS, REPLAY_SPEEDS, speedLabel, ask, accountState, COMMENT_MAX, COMMENT_LINES, cleanComment, commentLines, commentThread, row, slugify, rhythiaCode, plainText, mapTile, pager, spreadHtml, hoursMin, dropBroken, avgStars, morph, page, pickCollection, selector, get css() { return css + selectCss + styles.join(''); }};
+return {failure, SITE, DISCORD, DISCORD_SVG, Data, ATLAS_MARK, esc, cssUrl, fillTip, fmt, pct, REDUCED, when, ago, fullDate, timeLeft, mmss, diff, status, grade, GRADE_C, TITLES, titleIndex, titleOf, aboutLinks, withoutLinks, SOCIAL_HOSTS, socialLink, MODES, mods, flag, countryName, countryPicker, menuSelect, av, accTxt, tips, toast, nativeEl, whenEl, shell, slot, playsHtml, playsNote, playsMissing, turnOnline, typeLead, NEAR_TOP, BASIC_TIP, PREVIEW_SPEEDS, REPLAY_SPEEDS, speedLabel, ask, accountState, COMMENT_MAX, COMMENT_LINES, cleanComment, commentLines, commentThread, row, slugify, rhythiaCode, plainText, mapTile, pager, spreadHtml, hoursMin, dropBroken, avgStars, morph, page, pickCollection, selector, get css() { return css + selectCss + styles.join(''); }};
 })();

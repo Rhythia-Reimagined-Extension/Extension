@@ -65,8 +65,6 @@ RhythiaX.Engines = (function () {
       'legacy/styles/components/profile-stats/profile-layout.css',
       'legacy/styles/components/profile-stats/responsive.css',
       'legacy/styles/components/profile-stats/history-v2.css',
-      'legacy/styles/components/profile-box.css',
-      'legacy/styles/components/profile-presets.css',
       'legacy/styles/components/rank-history.css',
       'legacy/styles/components/country-leaderboard.css',
       'legacy/styles/components/compare/base.css',
@@ -145,6 +143,8 @@ RhythiaX.Engines = (function () {
       'legacy/content/features/playstyle/domain.js',
       'legacy/content/features/playstyle/scout.js',
       'legacy/content/features/playstyle/loader.js',
+      'legacy/content/features/playstyle/ui.js',
+      'legacy/content/features/playstyle/summary.js',
       'legacy/content/features/playstyle/view.js',
       'legacy/content/features/statistics/history-view.js',
       'legacy/content/features/statistics/history-tables.js',
@@ -299,12 +299,12 @@ RhythiaX.Engines = (function () {
     },
   };
   // Each Legacy theme's rules apply only under body[data-rhythiax-theme="…"], yet every rule is still
-  // checked against every element on each style recalculation. Only the chosen theme's files load;
-  // they come last, as they always did, so the cascade order is unchanged.
+  // checked against every element on each style recalculation. Only the chosen theme's file loads;
+  // it comes last, as it always did, so the cascade order is unchanged.
   const THEME_CSS = {
-    reimagined: ['legacy/styles/built/themes/reimagined/theme.css', 'legacy/styles/built/themes/reimagined/pages/profile.css'],
-    dark: ['legacy/styles/built/themes/dark/theme.css', 'legacy/styles/built/themes/dark/pages/profile.css'],
-    white: ['legacy/styles/built/themes/white/theme.css', 'legacy/styles/built/themes/white/pages/profile.css'],
+    reimagined: ['legacy/styles/built/themes/reimagined/theme.css'],
+    dark: ['legacy/styles/built/themes/dark/theme.css'],
+    white: ['legacy/styles/built/themes/white/theme.css'],
   };
   // The stored theme is a name or a custom theme object with a preset (legacy/core/theme.js normalizes it the same way).
   function themeOf(value) {

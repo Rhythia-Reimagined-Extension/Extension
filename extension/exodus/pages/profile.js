@@ -53,17 +53,25 @@ function prepare(list, weighted) {
   });
 }
 const MODES = {
-  normal: {label:'Lock', icon:'lock.png', top: prepare(D.scores.top, true), recent: prepare(D.scores.lastDay).slice(0, 20), reign: prepare(D.scores.reign), rank: U.position, country: U.country_position, rp: U.skill_points, key: 'position'},
+  normal: {label:'Lock', icon:'lock.png', top: prepare(D.scores.top, true), recent: prepare(D.scores.lastDay), reign: prepare(D.scores.reign), rank: U.position, country: U.country_position, rp: U.skill_points, key: 'position'},
   spin: {label:'Spin', icon:'spincam.png', top: prepare(D.scores.spinTop, true), recent: prepare(D.scores.spinRecent), reign: [], rank: U.spin_position, country: U.spin_country_position, rp: U.spin_skill_points, key: 'spin_position'},
   vr: {label:'VR', icon:'vr.png', top: prepare(D.scores.vrTop, true), recent: prepare(D.scores.vrRecent), reign: [], rank: U.vr_position, country: U.vr_country_position, rp: U.vr_skill_points, key: 'vr_position'},
 };
-// Map art for Spin and VR is asked for only once that mode is opened (core/data.js loads Lock's at once).
+// Map art for Spin and VR is asked for once that mode is opened, and for the plays of a score list's page once it is
+// shown. core/data.js asks for the pins and Lock's lists itself, of Recent the first 20.
 const metaAsked = new Set(['normal']);
+const artAsked = new Set([...D.pinned, ...MODES.normal.top, ...MODES.normal.reign, ...MODES.normal.recent.slice(0, 20)].map(s => s.songId));
+// whole: a mode's lists, whose art the intro and the stats show too; else only a page of a score list.
+function wantArt(list, whole = false) {
+  const ids = [...new Set(list.filter(s => !s.img && !artAsked.has(s.songId)).map(s => s.songId))];
+  if (!ids.length || !ctx.moreMeta) return;
+  ids.forEach(id => artAsked.add(id));
+  ctx.moreMeta(ids).then(meta => { if (!ac.signal.aborted && meta && Object.keys(meta).length) updateMeta(meta, whole); }, () => {});
+}
 function wantMeta(mode) {
-  if (metaAsked.has(mode) || !ctx.moreMeta || !MODES[mode]) return;
+  if (metaAsked.has(mode) || !MODES[mode]) return;
   metaAsked.add(mode);
-  const ids = [...MODES[mode].top, ...MODES[mode].recent].filter(s => !s.img).map(s => s.songId);
-  if (ids.length) ctx.moreMeta(ids).then(meta => { if (!ac.signal.aborted && meta && Object.keys(meta).length) updateMeta(meta); }, () => {});
+  wantArt([...MODES[mode].top, ...MODES[mode].recent], true);
 }
 // Pinned scores can be older than every list above, so Rhythia's pin list is kept as well.
 const PIN_EXTRA = new Map();
@@ -100,11 +108,11 @@ let last7 = DAYS.slice(-7).reduce((a, d) => a + d.plays, 0);
 const PREFS = RhythiaX.ExodusPrefs || {}, ON = k => PREFS.modules?.[k] !== false;
 const STAT_TABS = [['progress','Progress'],['rankings','Rankings'],['playstyle','Playstyle'],['month','Month in review']].filter(([k]) => k === 'playstyle' ? ON('advancedStats') : ON('statHistory'));
 const S = {section:'profile', mode:'normal', stat: STAT_TABS[0]?.[0] || 'progress', range:30, metric:'skillPoints', rankMetric:'globalRank',
-  act:'plays', gran:'day', selDate: lastActive?.date || H.at(-1).date, cur: (lastActive?.date || H.at(-1).date).slice(0, 7), allScores:false, mod:'', tier:null, viewer: ctx.owner ? 'owner' : 'visitor', pins: (D.pinned || []).map(s => String(s.id)), friend: U.friend_state || (ctx.signedIn === null ? 'none' : ''), busy: false, items: D.showcase?.items || [], itemsRev: D.showcase?.revision || 0, pinAt:0, editing:false, list:'top', q:'', grade:'', speed:'', page:1, view: PREFS.exodus?.scoresView === 'grid' ? 'grid' : 'list'};
+  act:'plays', gran:'day', selDate: lastActive?.date || H.at(-1).date, cur: (lastActive?.date || H.at(-1).date).slice(0, 7), allScores:false, mod:'', tier:null, viewer: ctx.owner ? 'owner' : 'visitor', pins: (D.pinned || []).map(s => String(s.id)), friend: U.friend_state || (ctx.signedIn === null ? 'none' : ''), busy: false, items: D.showcase?.items || [], itemsRev: D.showcase?.revision || 0, pinAt:0, editing:false, list:'top', day:'', q:'', grade:'', speed:'', page:1, view: ['grid', 'compact'].includes(PREFS.exodus?.scoresView) ? PREFS.exodus.scoresView : 'list'};
 // Copy speaks to the owner as "you"; on anyone else's profile it names the player.
 const OWN = S.viewer === 'owner', WHO = OWN ? 'You' : esc(U.username), WHOSE = OWN ? 'Your' : `${WHO}’s`, whose = OWN ? 'your' : WHOSE;
 // A quiet refresh (fresh data replacing a saved snapshot) keeps where the viewer was (the tab and mode are in the address).
-const VIEW_KEYS = ['stat', 'range', 'metric', 'rankMetric', 'act', 'gran', 'list', 'view', 'rev', 'q', 'grade', 'mod', 'speed', 'sort', 'sortRev', 'kind', 'nearSet', 'page'];
+const VIEW_KEYS = ['stat', 'range', 'metric', 'rankMetric', 'act', 'gran', 'list', 'day', 'view', 'rev', 'q', 'grade', 'mod', 'speed', 'sort', 'sortRev', 'kind', 'nearSet', 'page'];
 for (const k of VIEW_KEYS) if (ctx.state?.[k] !== undefined) S[k] = ctx.state[k];
 if (S.list === 'pinned' && !S.pins.length) S.list = 'top';
 // The tab and the mode live in the address as on Rhythia (?tab=inventory&mode=spin), so its own links (the menu's
@@ -293,7 +301,7 @@ function setHistory(list) {
 // The Statistics section: its tabs and the pane of the open one (pages/profile-stats.js and profile-playstyle.js).
 function statistics(anim) {
   const pane = S.mode !== 'normal' && (S.stat === 'progress' || S.stat === 'month')
-    ? `<div class="empty"><b>Daily history covers Lock only</b>See Rankings or Playstyle for ${MODES[S.mode].label}.</div>`
+    ? `<div class="empty"><b>Daily history covers Lock only</b>See Rankings for ${MODES[S.mode].label}.</div>`
     : S.stat === 'progress' ? progress(anim) + lately() : S.stat === 'month' ? month() : {rankings, playstyle}[S.stat](anim);
   return `<div class="sec-head">
       <div><h2>Statistics</h2></div>
@@ -579,7 +587,7 @@ RhythiaX.ExodusData.historyAllowed().then(async ok => {
 const c = {R, D, ctx, ac, U, ICONS, SITE, esc, fmt, REDUCED, TITLES, COUNTRY, $, cssUrl, sgn, mv, tone, ico, ago, utc, dm, onlineOffer,
   dayName, SPEED, GRADES, prepare, MODES, MPW, ACCOUNT, ON, S, OWN, WHOSE, whose, rangeDays, win, toast, counter, pinnedScores,
   md, bioText, socialLinks, kpi, addDays, mondayOf, nextMonth, prevMonth, isoWeek, monthName, agg, TREND, momentum,
-  plural, playsIn, morph, SCORES_ALL, refreshIntro, redrawScores: () => renderScores(false), inks,
+  plural, playsIn, morph, SCORES_ALL, refreshIntro, redrawScores: () => renderScores(false), inks, wantArt,
   get H() { return H; }, get DAYS() { return DAYS; }, get last7() { return last7; }, get FIRST() { return FIRST; },
   get LAST() { return LAST; }, get DAY() { return DAY; }, get BREAKS() { return BREAKS; },
   get MONTHS() { return MONTHS; }};
@@ -733,17 +741,19 @@ R.addEventListener('load', e => { if (e.target?.closest?.('.bio')) foldBio(); },
 addEventListener('resize', foldBio, sig);
 R.addEventListener('focusout', e => { if (e.target.id === 'q') setTimeout(() => { const b = $('#suggest'); if (b && R.activeElement?.id !== 'q') b.hidden = true; }, 120); }, sig);
 R.addEventListener('focusin', e => { if (e.target.id === 'q' && e.target.value) suggest(e.target.value); }, sig);
-// Map art that arrived after the first paint: fill it into every score and redraw quietly.
-function updateMeta(meta) {
+// Map art that arrived after the first paint: fill it into every score and redraw quietly. A score list with the
+// focus on one of its plays waits for the next redraw, so the focus stays where it is.
+function updateMeta(meta, whole = true) {
   if (ac.signal.aborted) return;
   D.meta = {...D.meta, ...meta};
   for (const s of SCORES_ALL()) {
     const m = meta[s.songId];
     if (m) Object.assign(s, {img: m.img || '', thumb: m.thumb || m.img || '', mapper: m.mapper || '', stars: m.stars || 0});
   }
-  if (!S.editing) refreshIntro();
-  if (!R.querySelector('#stats .faq')) renderStats();
-  if (!R.activeElement?.closest?.('#scores')) renderScores(false);
+  if (whole && !S.editing) refreshIntro();
+  if (whole && !R.querySelector('#stats .faq')) renderStats();
+  const focus = R.activeElement;
+  if (!focus?.closest?.('#score-body')) renderScores(false, Boolean(focus?.closest?.('#scores')));
 }
 renderHero(!ctx.quiet); renderBody(); soft = false;
 if (!ctx.quiet) $('#hero .hero')?.classList.add('enter');

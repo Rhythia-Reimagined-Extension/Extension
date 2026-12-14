@@ -14,7 +14,7 @@ RhythiaX.MODULE_DEFAULTS = {
   easterEggs: true,
   // Install in Atlas (content/features/atlas-link/button.js), off until the player turns it on.
   atlasLinks: false,
-  // The players ranked near (playstyle/view.js, score-cards/hub-filters.js) and Reimagined Search (map-search/view.js).
+  // The players ranked near (score-cards/hub-filters.js) and Reimagined Search (map-search/view.js).
   nearRank: true,
   mapSearch: true,
   // The companion beside a profile's avatar (companions/), shown while a seasonal event runs (seasonal/season.js).
@@ -24,8 +24,8 @@ RhythiaX.MODULE_DEFAULTS = {
 RhythiaX.MODULE_SETTING_DEFAULTS = {
   appearance: { theme: 'reimagined', size: 'default', dateFormat: 'yyyy-mm-dd' },
   scoreCards: { cardLayout: 'variant_e', playerView: 'list', cardBackgrounds: true, dateFormat: 'yyyy-mm-dd', showModIcons: true, showModText: false },
-  advancedStats: { playstyleTab: true, scoutingSummary: true, performanceBreakdown: true, bestMaps: true },
-  statHistory: { layout: 'variant_b' },
+  advancedStats: { playstyleTab: true, scoutingSummary: true },
+  statHistory: { layout: 'variant_b', weeks: 'calendar' },
   titleProgression: { showProgression: true, showHistory: true },
   playerCompare: {},
   easterEggs: { frequency: 'normal' },
@@ -51,12 +51,6 @@ RhythiaX.applyModuleOptionSettings = function (settings) {
       const labelsOnly = stored.showModIcons === false && stored.showModText !== false;
       stored.showModIcons = !labelsOnly;
       stored.showModText = labelsOnly;
-    }
-    if (name === 'advancedStats') {
-      if (stored.performanceBreakdown == null && stored.performanceFilters != null) {
-        stored.performanceBreakdown = stored.performanceFilters;
-      }
-      delete stored.performanceFilters;
     }
     if (name === 'advancedStats' && stored.playstyleTab == null && stored.playstyleDeck != null) {
       stored.playstyleTab = stored.playstyleDeck;
@@ -226,7 +220,8 @@ RhythiaX.applyLiveUpdates = function () {
       }
     }
     RhythiaX.StatisticsView?.updateSubtabVisibility?.();
-    RhythiaX.PlaystyleView?.reRender?.();
+    RhythiaX.PlaystyleSummary?.reRender();
+    RhythiaX.PlaystyleView?.reRender();
   } catch (err) {
     RhythiaX.captureError?.(err, 'Live update stats failed');
   }

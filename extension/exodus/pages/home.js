@@ -98,10 +98,9 @@ function hero() {
 }
 
 /* ── Rhythia's events ── */
-// Community Votes shows from Rhythia's own answer (D.awards, core/data.js): only in the open phase and before it
-// closes; its button opens the voting window below (votes()). An event Rhythia runs without a place on its
-// site is written in NOTED_EVENTS with its last moment and goes by itself after it. None shows when the popup's
-// "Rhythia events on Home" is off or the player hid that one (kept in this browser).
+// An event Rhythia runs without a place on its site is written in NOTED_EVENTS with its last moment and goes by
+// itself after it. None shows when the popup's "Rhythia events on Home" is off or the player hid that one (kept in
+// this browser).
 const EVENTS_HIDDEN = 'rhythiax_exodus_events_hidden';
 const hiddenEvents = () => { try { const v = JSON.parse(localStorage.getItem(EVENTS_HIDDEN) || '[]'); return Array.isArray(v) ? v.map(String) : []; } catch (_) { return []; } };
 // Announced on Rhythia's Discord (2026-11-15): a map with a Christmas theme, tagged christmas and ranked before
@@ -149,15 +148,7 @@ const eventHide = (id, [label, more] = ['Hide this event', 'All events: Rhythia 
 function events() {
   const hidden = hiddenEvents(), xmas = christmasCard(hidden);
   if (RhythiaX.ExodusPrefs?.exodus?.events === false) return xmas ? `<section class="container section reveal h-sec h-event" aria-label="Christmas">${xmas}</section>` : '';
-  const a = D.awards, cards = xmas ? [xmas] : [];
-  if (a && a.phase === 'open' && Date.parse(a.closesAt) > Date.now() && !hidden.includes(`votes-${a.year}`)) {
-    cards.push(`<div class="h-ev">
-      <img class="h-ev-art" src="${SITE}/community-votes-${esc(a.year)}.png" alt="" loading="lazy" decoding="async">
-      <div class="h-ev-in"><small>Rhythia event · voting closes ${esc(dayTime(a.closesAt))}</small><h2>Community Votes ${esc(a.year)}</h2>
-        <p>Vote for map of the year and player of the year.</p>
-        <button class="btn primary" type="button" data-event-vote>${a.voted ? 'Your votes' : 'Vote'}</button></div>
-      ${eventHide(`votes-${a.year}`)}</div>`);
-  }
+  const cards = xmas ? [xmas] : [];
   for (const n of NOTED_EVENTS) {
     if (!(Date.parse(n.ends) > Date.now()) || hidden.includes(n.id)) continue;
     cards.push(`<div class="h-ev slim"><div class="h-ev-in"><small>Rhythia event · ${esc(n.when)}</small><h2>${esc(n.title)}</h2><p>${esc(n.text)}</p></div>
@@ -165,200 +156,6 @@ function events() {
   }
   return cards.length ? `<section class="container section reveal h-sec h-event" aria-label="${xmas ? (cards.length > 1 ? 'Events' : 'Christmas') : 'Rhythia events'}">${cards.join('')}</section>` : '';
 }
-// "10 December, 23:00" in the player's own time.
-const dayTime = iso => { const d = new Date(iso); return `${d.toLocaleDateString('en-GB', {day: 'numeric', month: 'long'})}, ${clock(d)}`; };
-
-/* ── Community Votes: the voting window ── */
-// What Rhythia's own window does (rhythia.com, 2026-11), in the shell's #cmp dialog: the event and the player's
-// ballot are read fresh when it opens (ExodusData.awards), both picks show at once, Change searches Rhythia's
-// eligible maps or players (awardsSearch: two letters or an ID, as Rhythia asks), and Save sends both with the
-// ballot's revision (saveAwards). As on Rhythia: no vote for yourself, Save only when a pick changed, voting past
-// closesAt (by Rhythia's clock) counts as closed, and a refused save says why, with Reload or Sign in where they help.
-const VOTE_KINDS = {map: ['Map of the year', 'Map title, mapper or ID', 'maps', '/maps/'], player: ['Player of the year', 'Player name or ID', 'players', '/player/']};
-const V = {ac: null, st: null, err: null, skew: 0, pick: {map: null, player: null}, edit: '', q: '', res: null, busy: false, searchErr: false, at: -1, saving: false, saveErr: null, seq: 0};
-const voteDlg = () => R.getElementById('cmp');
-const myId = () => String(D.me?.id || RhythiaX.ExodusData.cachedSelf()?.id || '');
-const voteOpen = () => {
-  const ev = V.st?.event;
-  return Boolean(ev && V.st.canVote && ev.phase === 'open' && Date.now() + V.skew < Date.parse(ev.closesAt));
-};
-const votePhase = () => { const ev = V.st?.event; return !ev ? '' : ev.phase === 'open' && Date.now() + V.skew >= Date.parse(ev.closesAt) ? 'closed' : ev.phase; };
-// Rhythia searches from two letters, or from one digit for an ID.
-const searchable = q => q.length >= 2 || /^\d+$/.test(q);
-const changed = () => ['map', 'player'].some(k => String(V.pick[k]?.id ?? '') !== String(V.st?.ballot?.[k]?.id ?? ''));
-const voteArt = (c, kind) => `<i class="hv-art ${kind === 'player' ? 'round' : ''}" ${c.image ? `style="background-image:${cssUrl(c.image)}"` : ''}></i>`;
-const voteSub = (c, kind) => kind === 'player' && /^[A-Z]{2}$/.test(c.subtitle || '') ? `${flag(c.subtitle)}${esc(RhythiaX.ExodusKit.countryName(c.subtitle))}` : esc(c.subtitle || `#${c.id}`);
-function votePart(kind) {
-  const [title, hint, many, path] = VOTE_KINDS[kind], c = V.pick[kind], can = voteOpen() && !V.saving;
-  let inner;
-  if (V.edit === kind && can) {
-    const ready = searchable(V.q.trim());
-    const list = !ready ? `<p class="cap hv-msg">Type two letters or an ID.</p>`
-      : V.busy ? '<div class="skeleton" style="margin:12px 8px;width:46%"></div><div class="skeleton" style="margin:10px 8px;width:32%"></div>'
-      : V.searchErr ? '<p class="cap hv-msg">Search failed. <button type="button" class="link" data-hv-retry>Try again</button></p>'
-      : !V.res?.length ? `<p class="cap hv-msg">No eligible ${many} match. Try another search.</p>`
-      : V.res.map((r, i) => `<button type="button" class="hv-row ${i === V.at ? 'on' : ''}" data-hv-pick="${i}">${voteArt(r, kind)}<span class="hv-who"><b>${esc(r.name)}</b><small>${voteSub(r, kind)}</small></span></button>`).join('');
-    inner = `<label class="field">${ico('search')}<span class="sr">Search ${many}</span><input id="hv-q" type="search" placeholder="${hint}" autocomplete="off" maxlength="80" value="${esc(V.q)}"></label>
-      <div class="hv-res" id="hv-res" aria-live="polite">${list}</div>${c ? '<button type="button" class="link hv-keep" data-hv-keep>Keep current pick</button>' : ''}`;
-  } else if (c) {
-    inner = `<div class="hv-pick">${voteArt(c, kind)}<span class="hv-who"><a href="${path}${esc(c.id)}" data-hv-link>${esc(c.name)}</a><small>${voteSub(c, kind)}</small></span>${can ? `<button type="button" class="btn" data-hv-change="${kind}">Change</button>` : ''}</div>`;
-  } else {
-    inner = can ? `<button type="button" class="hv-empty" data-hv-change="${kind}">${ico('search')}Choose a ${kind}</button>` : '<p class="cap hv-msg">Not chosen.</p>';
-  }
-  return `<section class="hv-part" aria-label="${title}"><h3>${title}</h3>${inner}</section>`;
-}
-function voteFoot() {
-  const ph = votePhase(), me = myId();
-  if (ph !== 'open') return `<p class="hv-note">${ph === 'closed' ? 'Voting has ended.' : 'Voting has not opened yet.'}</p>`;
-  if (!RhythiaX.ExodusData.session()) return `<p class="hv-note">Sign in to choose your map and player of the year.</p><button type="button" class="btn primary" data-hv-signin>Sign in to vote</button>`;
-  if (!V.st.canVote) return '<p class="hv-note">This account is not eligible to vote.</p>';
-  const e = V.saveErr, code = e?.code;
-  const note = e ? `<p class="hv-note bad" role="alert">${esc(e.text)}${code === 'conflict' || code === 'closed' ? ' <button type="button" class="link" data-hv-reload>Reload ballot</button>' : code === 'unauthorized' ? ' <button type="button" class="link" data-hv-signin>Sign in</button>' : ''}</p>`
-    : V.st.ballot ? `<p class="hv-note">Your votes, saved ${esc(dayTime(V.st.ballot.updatedAt))}.</p>`
-    : '<p class="hv-note">You can change your votes until voting closes.</p>';
-  const ok = V.pick.map && V.pick.player && String(V.pick.player.id) !== me && changed() && !V.saving;
-  return `${note}<button type="button" class="btn primary" data-hv-save ${ok ? '' : 'disabled'}>${V.saving ? 'Saving…' : V.st.ballot ? 'Update votes' : 'Save votes'}</button>`;
-}
-function voteHtml() {
-  const year = V.st?.event?.year || D.awards?.year || '', ev = V.st?.event, ph = votePhase();
-  const when = ev ? (ph === 'upcoming' ? `Voting opens ${esc(dayTime(ev.opensAt))}.` : `Voting ${ph === 'closed' ? 'closed' : 'closes'} ${esc(dayTime(ev.closesAt))}.`) : '';
-  const head = `<div class="cmp-head"><h2 id="cmp-title">Community Votes ${esc(year)}</h2><button class="iconbtn" type="button" data-hv-close aria-label="Close">${ico('x')}</button></div>`;
-  let body;
-  if (V.err) {
-    body = `<div class="hv-state" role="alert"><p>${esc(V.err.text)}</p><div class="hv-acts"><button type="button" class="btn" data-hv-reload>Try again</button>${V.err.code === 'unauthorized' ? '<button type="button" class="btn" data-hv-signin>Sign in</button>' : ''}</div></div>`;
-  } else if (!V.st) {
-    body = '<div class="hv-load" role="status" aria-label="Loading your ballot"><div class="skeleton" style="width:60%"></div><div class="skeleton" style="height:64px;margin-top:22px;border-radius:5px"></div><div class="skeleton" style="height:64px;margin-top:14px;border-radius:5px"></div></div>';
-  } else if (!ev) {
-    body = '<div class="hv-state"><p>The awards are not available yet. Check back soon.</p></div>';
-  } else {
-    // A guest sees no empty picks, only the way to sign in.
-    const parts = RhythiaX.ExodusData.session() || V.st.ballot ? votePart('map') + votePart('player') : '';
-    body = `<p class="cap hv-lead">Choose one map and one player. ${when}</p>${parts}<div class="hv-foot">${voteFoot()}</div>`;
-  }
-  return `${head}<div class="cmp-body hv-body">${body}</div>`;
-}
-const voteDraw = () => { const dlg = voteDlg(); if (dlg?.open && dlg.classList.contains('hv')) RhythiaX.ExodusKit.morph(dlg, voteHtml()); };
-// Why a vote request failed: Rhythia's own reason (data.js keeps it as err.reason) or a plain line.
-const voteError = (err, fallback) => ({text: err?.reason || (err?.status ? fallback : RhythiaX.ExodusKit.failure(err)), code: err?.code || (err?.status === 401 ? 'unauthorized' : '')});
-async function voteLoad() {
-  const seq = ++V.seq;
-  Object.assign(V, {st: null, err: null, saveErr: null, edit: '', res: null});
-  voteDraw();
-  try {
-    const st = await RhythiaX.ExodusData.awards(D.awards?.year || new Date().getUTCFullYear(), V.ac.signal);
-    if (seq !== V.seq) return;
-    const me = myId(), b = st.ballot;
-    V.skew = Date.parse(st.serverTime) - Date.now() || 0;
-    V.st = st;
-    V.pick = {map: b?.map || null, player: b?.player && String(b.player.id) !== me ? b.player : null};
-    if (voteOpen() && !V.pick.map) voteEdit('map', false);
-  } catch (err) {
-    if (seq !== V.seq || V.ac.signal.aborted) return;
-    V.err = voteError(err, 'Voting is unavailable. Please try again.');
-  }
-  voteDraw();
-  voteDlg()?.querySelector('#hv-q')?.focus();
-}
-function voteEdit(kind, draw = true) {
-  Object.assign(V, {edit: kind, q: '', res: null, busy: false, searchErr: false, at: -1});
-  V.seq++;
-  if (!draw) return;
-  voteDraw();
-  voteDlg()?.querySelector('#hv-q')?.focus();
-}
-let voteTimer = 0;
-function voteSearch() {
-  clearTimeout(voteTimer);
-  const kind = V.edit, q = V.q.trim(), seq = ++V.seq;
-  Object.assign(V, {res: null, searchErr: false, at: -1, busy: searchable(q)});
-  voteDraw();
-  if (!V.busy) return;
-  voteTimer = setTimeout(async () => {
-    try {
-      const list = await RhythiaX.ExodusData.awardsSearch(kind, q, V.ac.signal);
-      if (seq !== V.seq) return;
-      V.res = kind === 'player' ? list.filter(c => String(c.id) !== myId()) : list;
-    } catch (_) {
-      if (seq !== V.seq || V.ac.signal.aborted) return;
-      V.searchErr = true;
-    }
-    V.busy = false;
-    voteDraw();
-  }, 250);
-}
-function votePick(c) {
-  const kind = V.edit;
-  if (!c || !kind) return;
-  V.pick[kind] = c; V.saveErr = null;
-  // A first ballot goes on to the player once the map is chosen.
-  if (kind === 'map' && !V.pick.player) return voteEdit('player');
-  voteEdit('');
-  voteDlg()?.querySelector('[data-hv-save]:not([disabled])')?.focus();
-}
-async function voteSave() {
-  if (V.saving || !voteOpen()) return;
-  const {map, player} = V.pick;
-  if (!map || !player || String(player.id) === myId() || !changed()) return;
-  V.saving = true; V.saveErr = null; voteDraw();
-  try {
-    const ballot = await RhythiaX.ExodusData.saveAwards(V.st.event.year, map.id, player.id, V.st.ballot?.revision ?? 0);
-    V.saving = false;
-    V.st = {...V.st, ballot};
-    if (D.awards) D.awards.voted = true;
-    const btn = $('[data-event-vote]'); if (btn) btn.textContent = 'Your votes';
-    voteDlg()?.close();
-    toast('Your votes are saved.');
-  } catch (err) {
-    V.saving = false;
-    if (V.ac.signal.aborted) return;
-    V.saveErr = voteError(err, 'Could not save your ballot. Please try again.');
-    voteDraw();
-  }
-}
-function votes() {
-  const dlg = voteDlg();
-  if (!dlg || dlg.open) return;
-  V.ac = new AbortController();
-  const on = {signal: V.ac.signal};
-  ac.signal.addEventListener('abort', () => { if (dlg.open && dlg.classList.contains('hv')) dlg.close(); }, on);
-  dlg.addEventListener('click', e => {
-    const t = e.target.closest('button, a');
-    // Nothing closes the window or changes the picks while a save is on its way.
-    if (!t || V.saving) { if (t && 'hvLink' in t.dataset) e.preventDefault(); return; }
-    const d = t.dataset;
-    if ('hvClose' in d || 'hvLink' in d) dlg.close();
-    else if (d.hvChange) voteEdit(d.hvChange);
-    else if ('hvKeep' in d) voteEdit('');
-    else if (d.hvPick) votePick(V.res?.[Number(d.hvPick)]);
-    else if ('hvRetry' in d) voteSearch();
-    else if ('hvSave' in d) voteSave();
-    else if ('hvReload' in d) voteLoad();
-    else if ('hvSignin' in d) { dlg.close(); if (!ctx.clickNative('Sign in')) toast('Rhythia is still loading. Try again in a moment.'); }
-  }, on);
-  dlg.addEventListener('input', e => { if (e.target.id === 'hv-q') { V.q = e.target.value; voteSearch(); } }, on);
-  // The arrows mark a result and Enter picks it, or the first one.
-  dlg.addEventListener('keydown', e => {
-    if (e.target.id !== 'hv-q') return;
-    const n = V.res?.length || 0;
-    if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && n) {
-      e.preventDefault();
-      V.at = e.key === 'ArrowDown' ? (V.at + 1) % n : V.at <= 0 ? n - 1 : V.at - 1;
-      voteDraw();
-      dlg.querySelector('.hv-row.on')?.scrollIntoView({block: 'nearest'});
-    }
-    if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); if (n) votePick(V.res[Math.max(V.at, 0)]); }
-  }, on);
-  dlg.addEventListener('cancel', e => { if (V.saving) e.preventDefault(); }, on);
-  dlg.addEventListener('close', () => { clearTimeout(voteTimer); V.seq++; V.ac.abort(); dlg.classList.remove('hv'); }, on);
-  dlg.setAttribute('aria-labelledby', 'cmp-title');
-  dlg.classList.remove('closing');
-  dlg.classList.add('hv');
-  Object.assign(V, {st: null, err: null});
-  dlg.innerHTML = voteHtml();
-  dlg.showModal();
-  voteLoad();
-}
-
 /* ── Latest ranked maps: the same cards as Maps (kit.mapTile), with the mapper's link and Download ── */
 function maps() {
   if (!D.maps.length) return '';
@@ -510,9 +307,8 @@ function setMode(mode) {
 }
 
 R.addEventListener('click', e => {
-  const t = e.target.closest('[data-lb],[data-lb-retry],[data-online-all],[data-native-click],[data-event-vote],[data-event-hide]');
+  const t = e.target.closest('[data-lb],[data-lb-retry],[data-online-all],[data-native-click],[data-event-hide]');
   if (!t) return;
-  if (t.hasAttribute('data-event-vote')) { votes(); return; }
   if (t.dataset.eventHide) {
     try { localStorage.setItem(EVENTS_HIDDEN, JSON.stringify([...new Set([...hiddenEvents(), t.dataset.eventHide])])); } catch (_) {}
     hideTip();
@@ -540,7 +336,7 @@ return {
   idle: () => !R.querySelector('dialog[open]') && !R.activeElement?.matches?.('input, textarea, select'),
   relayout() {},
   page() {},
-  destroy() { ac.abort(); clearTimeout(voteTimer); io?.disconnect(); vio?.disconnect(); hideTip(); const v = $('.h-stage video'); if (v) { v.pause(); v.removeAttribute('src'); v.load(); } },
+  destroy() { ac.abort(); io?.disconnect(); vio?.disconnect(); hideTip(); const v = $('.h-stage video'); if (v) { v.pause(); v.removeAttribute('src'); v.load(); } },
 };
 };
 
@@ -599,13 +395,12 @@ RhythiaX.ExodusHome.css = `
 .h-sec{margin-top:80px}
 .h-numbers + .h-event,.h-numbers-gap + .h-event{margin-top:48px}
 .h-ev{position:relative;display:flex;align-items:center;min-height:176px;border-radius:6px;overflow:hidden;isolation:isolate;background:#0b0d12;box-shadow:inset 0 0 0 1px var(--line);color:#f4f5f7}
-.h-ev-art{position:absolute;inset:0;z-index:-2;width:100%;height:100%;object-fit:cover;object-position:right center}
+.h-ev-art{position:absolute;inset:0;z-index:-2;width:100%;height:100%}
 .h-ev::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(7,8,11,.9) 0%,rgba(7,8,11,.62) 42%,rgba(7,8,11,0) 82%)}
 .h-ev-in{display:flex;flex-direction:column;align-items:flex-start;gap:6px;max-width:min(560px,72%);padding:26px 32px}
 .h-ev-in small{font-size:12.5px;font-weight:650;color:#c9cfd8}
 .h-ev-in h2{margin:0;font-size:clamp(24px,3vw,34px);line-height:1.1;font-weight:800;letter-spacing:-.025em}
 .h-ev-in p{margin:0;font-size:15px;color:#c9cfd8}
-.h-ev-in .btn{margin-top:10px;height:42px;padding:0 22px}
 .h-ev-x{position:absolute;top:12px;right:12px;width:32px;height:32px;border-radius:4px;color:#e4e8ee;background:rgba(7,8,11,.55);box-shadow:inset 0 0 0 1px rgba(255,255,255,.16)}
 .h-ev-x:hover{background:rgba(7,8,11,.8);color:#fff}
 .h-ev + .h-ev{margin-top:12px}
@@ -621,38 +416,6 @@ RhythiaX.ExodusHome.css = `
 @media (max-width:700px){.h-ev.slim{flex-wrap:wrap;gap:0;padding:0 16px 16px 0}.h-ev.slim .btn{margin-left:24px}.h-ev.slim .h-ev-x{top:12px;transform:none}}
 @media (max-width:560px){.h-ev-in{max-width:100%;padding:22px 20px}.h-ev::before{background:rgba(7,8,11,.7)}}
 .h-numbers-gap{height:8px}
-dialog.cmp.hv{width:min(560px,calc(100vw - 32px))}
-.hv-body{display:grid;gap:20px}
-.hv-lead{margin:0}
-.hv-part h3{margin:0 0 10px;font-size:13px;font-weight:650;color:var(--text-2)}
-.hv-pick,.hv-row{display:flex;align-items:center;gap:12px;min-width:0}
-.hv-pick{padding:10px 12px;border-radius:5px;background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line)}
-.hv-art{flex:none;width:44px;height:44px;border-radius:4px;background:var(--panel-3) center/cover}
-.hv-art.round{border-radius:50%}
-.hv-who{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
-.hv-who a,.hv-who b{font-weight:650;overflow-wrap:anywhere}
-.hv-who a:hover{text-decoration:underline;text-underline-offset:3px}
-.hv-who small{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.hv-pick .btn{flex:none;height:34px;padding:0 14px}
-.hv-res{display:flex;flex-direction:column;gap:2px;max-height:236px;margin-top:8px;overflow:auto}
-.hv-row{width:100%;padding:8px;border:0;border-radius:4px;background:none;text-align:left;transition:background-color .12s}
-.hv-row:hover,.hv-row.on{background:var(--panel-2)}
-.hv-row b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.hv-row .hv-art{width:38px;height:38px}
-.hv-msg{margin:6px 2px}
-.hv-keep{margin-top:8px;font-size:13px}
-.hv-empty{display:flex;align-items:center;gap:8px;width:100%;height:64px;padding:0 14px;border:0;border-radius:5px;background:none;color:var(--text-2);font-weight:600;box-shadow:inset 0 0 0 1px var(--line-2)}
-.hv-empty:hover{color:var(--text);box-shadow:inset 0 0 0 1px var(--accent)}
-.hv-foot{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-top:18px;border-top:1px solid var(--line)}
-.hv-note{margin:0;font-size:13.5px;color:var(--text-2)}
-.hv-note.bad{color:var(--bad)}
-.hv-foot .btn{flex:none}
-.hv-foot .btn:disabled{opacity:.45;cursor:default;background:var(--accent)}
-.hv-state{padding:28px 0;text-align:center;color:var(--text-2)}
-.hv-state p{margin:0}
-.hv-acts{display:flex;justify-content:center;gap:10px;margin-top:16px}
-.hv-load{padding:4px 0}
-@media (max-width:560px){.hv-foot{flex-direction:column;align-items:stretch}}
 .h-more{color:var(--accent-2);font-weight:600;white-space:nowrap;font-size:14px}
 .h-more:hover{text-decoration:underline;text-underline-offset:3px}
 .reveal .h-map,.reveal .h-lb-row,.reveal .h-who,.reveal .h-com{opacity:0}

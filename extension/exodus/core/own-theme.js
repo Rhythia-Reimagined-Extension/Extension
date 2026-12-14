@@ -43,7 +43,7 @@ RhythiaX.ExodusOwnTheme = (function () {
   const FLOAT_BG = ['.panel', '.strip', '.ranks', '.kpi', '.tile', '.faq-item', '.faq-btn', '.sig', '.social', '.pages button[aria-current="page"]', '.ed-pins li',
     '.h-com', '.b-me', '.b-hls-row', '.v-com', '.hero .id-card', '.section:not(.h-sec) > .sec-head', '.hero-bar', '.sc-box', '.h-footer .container', '.v-vote', '.c-card', '.g-entry'];
   const OWN_BG = ['.site', '.tip', '.toast', '.menu', '.mn-pop', 'dialog', '.btn', '.iconbtn', '.pills', '.tabs.seg', '.field', 'input', 'textarea', 'select',
-    '.rtag', '.showcase', '.plate', '.faq', '.bcard', '.suggest', '.mods', '.grade', '.tile .art .pos', '.ach', '.duelist', '.clash', '.spill',
+    '.rtag', '.showcase', '.plate', '.faq', '.suggest', '.mods', '.grade', '.tile .art .pos', '.ach', '.duelist', '.clash', '.spill',
     '.item', '.online-offer', '.acct-note', '.try-card', '.try-tag', '.k-card', '.b-cp-pop', '.v-chip.plain', '.v-dock', '.fl-pop', '.fchip',
     '.v-zr', '.v-trophy', '.v-mine', '.v-form', '.v-notice', '.v-tnote', '.v-owner', '.v-skin', '.v-skbig',
     '.c-chips span', '.c-warn', '.w-res', '.w-entry.on', '.g-stream', '.g-chip', '.g-card', '.g-tag', '.g-v.on', '.s-hero',

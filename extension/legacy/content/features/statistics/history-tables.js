@@ -518,9 +518,10 @@ const INLINE_HISTORY_KINDS = {
 
 // This device: what online history adds, under the pane. With nothing to show, a line and a button; under
 // history from this browser, one quiet line, left out after Don't show again on the online card
-// (shared/community-consent.js). The button is that card's Turn on (Both, without visit reports).
+// (shared/community-consent.js). The button is that card's Turn on (Both, without visit reports). Playstyle's
+// Skillset offers it too, with its own words.
 const ONLINE_ICON = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>';
-async function appendOnlineOffer(container, empty) {
+async function appendOnlineOffer(container, empty, emptyText = 'Online history fills this with the daily history kept for the top 5,000 players.') {
   const consent = RhythiaX.CommunityConsentNotice;
   if (!consent?.turnOn || container.isConnected === false) return;
   if (!empty && await consent.offerHidden?.()) return;
@@ -528,9 +529,7 @@ async function appendOnlineOffer(container, empty) {
   const box = document.createElement('div');
   box.className = empty ? 'rhythiax-online-offer' : 'rhythiax-online-offer quiet';
   const text = document.createElement('span');
-  text.textContent = empty
-    ? 'Online history fills this with the daily history kept for the top 5,000 players.'
-    : 'History from this browser only.';
+  text.textContent = empty ? emptyText : 'History from this browser only.';
   const button = document.createElement('button');
   button.type = 'button';
   button.title = 'Turns it on everywhere. Only public player and map IDs, Reimagined Search filters and a random number for this copy of Reimagined go to Reimagined’s history service. More in the privacy policy.';
@@ -621,6 +620,8 @@ async function renderInlineHistory(container, playerId, kind, options = {}) {
   }
 }
 
+RhythiaX.appendOnlineOffer = appendOnlineOffer;
+
 RhythiaX.renderInlineRankHistory = function (container, playerId, options = {}) {
   return renderInlineHistory(container, playerId, 'rank', options);
 };
@@ -641,8 +642,8 @@ RhythiaX.updateAllHistoryTables = function () {
       const render = pane.classList.contains('rhythiax-pane-ranking') ? RhythiaX.renderInlineRankHistory : RhythiaX.renderInlineProgressHistory;
       Promise.resolve(render?.(pane, playerId)).catch(() => {});
     });
-    if ([...document.querySelectorAll('.rhythiax-playstyle-deck')].some(deck => deck.dataset.rhythiaxStatsVariant !== variant)) {
-      RhythiaX.PlaystyleView?.reRender?.();
+    if ([...document.querySelectorAll('.rhythiax-summary-deck')].some(deck => deck.dataset.rhythiaxStatsVariant !== variant)) {
+      RhythiaX.PlaystyleSummary.reRender();
     }
   }
 

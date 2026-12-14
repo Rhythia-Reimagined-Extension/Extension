@@ -77,9 +77,9 @@ var RhythiaX = RhythiaX || {};
     return element;
   }
 
-  function values(player, scores, playerRp, ratingScores) {
+  function values(player, scores) {
     const playCount = RhythiaX.parseStatNumber(player.playCount) || scores.length;
-    const weighted = RhythiaX.parseLocalizedNumber(playerRp) || RhythiaX.calcWeightedRp(scores);
+    const weighted = RhythiaX.parseLocalizedNumber(player.rp) || RhythiaX.calcWeightedRp(scores);
     const parsedSquaresHit = RhythiaX.parseStatNumber(player.squaresHit);
     const displayedSquaresHit = Number.isFinite(parsedSquaresHit) && parsedSquaresHit > 0
       ? parsedSquaresHit
@@ -202,7 +202,7 @@ var RhythiaX = RhythiaX || {};
       metricsGrid.className = 'rhythiax-reimagined-metrics-grid';
       statsPane.appendChild(metricsGrid);
     }
-    const metricItems = values(player, scores, player.rp, ratingScores);
+    const metricItems = values(player, scores);
     const effectivePlayCount = RhythiaX.parseStatNumber(player.playCount) || scores.length;
     const hereSince = player?.created_at != null ? new Date(player.created_at)
       : player?.id != null ? null : RhythiaX.extractHereSince();
@@ -242,6 +242,13 @@ var RhythiaX = RhythiaX || {};
       historyPane.classList.add('open');
     }
 
+    // 3. Momentum and the Summary under it (playstyle/summary.js, drawn by drawPlaystyle)
+    if (!statsPane.querySelector('.rhythiax-summary-slot')) {
+      const summarySlot = document.createElement('div');
+      summarySlot.className = 'rhythiax-summary-slot';
+      statsPane.appendChild(summarySlot);
+    }
+
     // Sub-tab switching logic
     const switchSubtab = (tabKey) => {
       subTabs.querySelectorAll('.rhythiax-subtab-btn').forEach(btn => {
@@ -278,9 +285,7 @@ var RhythiaX = RhythiaX || {};
         const playerId = player?.id || window.location.pathname.match(/\/player\/([^/]+)/)?.[1];
         if (performancePane.dataset.renderedPlayer !== String(playerId) || !performancePane.querySelector('.rhythiax-playstyle-deck')) {
           performancePane.dataset.renderedPlayer = String(playerId);
-          if (RhythiaX.PlaystyleView?.render) {
-            RhythiaX.PlaystyleView.render(performancePane, { player, scores: ratingScores || scores, ratingScores, playerId });
-          }
+          RhythiaX.PlaystyleView.render(performancePane, { player, scores: ratingScores || scores, playerId });
         }
       }
     };
@@ -373,39 +378,32 @@ var RhythiaX = RhythiaX || {};
     return true;
   }
 
-  function injectOfficial(scores, player, ratingScores) {
+  function buildPanel(player, scores, ratingScores) {
+    const panel = document.createElement('div');
+    panel.className = 'rhythiax-stats-panel';
+    if (!RhythiaX.isModuleEnabled('advancedStats')) return panel;
     const container = RhythiaX.findOfficialStatsContainer();
     if (!container) {
       RhythiaX.log('Official stats container not found');
-      return false;
+      return null;
     }
-    return injectSubTabs(container, scores, player, ratingScores);
-  }
-
-  function buildPanel(player, scores, playerRp, pageType, ratingScores, options = {}) {
-    if (!RhythiaX.isModuleEnabled('advancedStats')) {
-      const panel = document.createElement('div');
-      panel.className = 'rhythiax-stats-panel';
-      return panel;
-    }
-    if (!injectOfficial(scores, player, ratingScores)) return null;
-    if (!options.deferProfiles) deferredProfiles(scores, ratingScores, pageType);
-    const panel = document.createElement('div');
-    panel.className = 'rhythiax-stats-panel';
+    if (!injectSubTabs(container, scores, player, ratingScores)) return null;
+    drawPlaystyle(container, scores, ratingScores);
     return panel;
   }
 
-  function deferredProfiles(scores, ratingScores, pageType) {
-    if (!RhythiaX.isModuleEnabled('advancedStats')) return;
-    const container = RhythiaX.findOfficialStatsContainer();
-    if (!container) return;
+  // Momentum and the Summary under Progress, and Playstyle when its pane is showing. A hidden Playstyle pane is drawn
+  // when it is opened (switchSubtab), so a profile whose Playstyle is never opened asks the history service nothing.
+  function drawPlaystyle(container, scores, ratingScores) {
+    const player = RhythiaX.profileHistoryContext?.player || (typeof RhythiaX.extractPlayerData === 'function' ? RhythiaX.extractPlayerData() : null);
+    const playerId = RhythiaX.profileHistoryContext?.playerId || player?.id;
+    const context = { player, scores: ratingScores || scores, playerId };
+    const slot = container.querySelector('.rhythiax-summary-slot');
+    if (slot) RhythiaX.PlaystyleSummary.render(slot, context);
     const perfPane = container.querySelector('.rhythiax-pane-performance');
     if (!perfPane) return;
-    if (RhythiaX.PlaystyleView?.render) {
-      const player = RhythiaX.profileHistoryContext?.player || (typeof RhythiaX.extractPlayerData === 'function' ? RhythiaX.extractPlayerData() : null);
-      const playerId = RhythiaX.profileHistoryContext?.playerId || player?.id;
-      RhythiaX.PlaystyleView.render(perfPane, { player, scores: ratingScores || scores, ratingScores, playerId });
-    }
+    if (perfPane.style.display === 'none') delete perfPane.dataset.renderedPlayer;
+    else RhythiaX.PlaystyleView.render(perfPane, context);
   }
 
   function updateSubtabVisibility() {
@@ -433,7 +431,7 @@ var RhythiaX = RhythiaX || {};
     }
   }
 
-  RhythiaX.StatisticsView = { row, history, injectOfficial, buildPanel, deferredProfiles, updateSubtabVisibility };
+  RhythiaX.StatisticsView = { buildPanel, updateSubtabVisibility };
 })();
 
 // The entry points the profile page calls (pages/profile/composition.js), and the copy of Rhythia's own
@@ -458,5 +456,4 @@ RhythiaX.cleanupOfficialStats = function () {
   officialStatsSnapshots.clear();
 };
 
-RhythiaX.buildStatsPanel = function (player, scores, playerRp, pageType, ratingScores, options) { snapshotOfficialStats(); return RhythiaX.StatisticsView.buildPanel(player, scores, playerRp, pageType, ratingScores, options); };
-RhythiaX.injectDeferredStatsProfiles = function (scores, ratingScores, pageType) { return RhythiaX.StatisticsView.deferredProfiles(scores, ratingScores, pageType); };
+RhythiaX.buildStatsPanel = function (player, scores, ratingScores) { snapshotOfficialStats(); return RhythiaX.StatisticsView.buildPanel(player, scores, ratingScores); };

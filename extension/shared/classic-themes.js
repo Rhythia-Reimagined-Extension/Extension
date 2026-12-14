@@ -146,7 +146,7 @@ RhythiaX.ClassicThemes = (function () {
     const solid = { surface, inner: dark ? lift(surface, .04) : X.mix(surface, page, .45) };
     const frame = { fit: T.bgFit, zoom: T.bgZoom / 100, x: T.bgX, y: T.bgY, rot: 0, flip: false };
     // Classic's panels: Rhythia's cards and the extension's own boxes.
-    const PANELS = ['#root [class*="rounded-xl"][class*="border"]', '#root [class*="rounded-lg"][class*="border"]', '#root footer', '.rhythiax-score-card', '.rhythiax-profile-box', '.rhythiax-stats-panel']
+    const PANELS = ['#root [class*="rounded-xl"][class*="border"]', '#root [class*="rounded-lg"][class*="border"]', '#root footer', '.rhythiax-score-card', '.rhythiax-stats-panel']
       .map(s => `html body[data-rhythiax-theme] ${s}`).join(',');
     // The profile card without its banner: the banner's place is left empty (the picture, the badges and the
     // buttons over it stay where they are) and the card starts at its tabs.

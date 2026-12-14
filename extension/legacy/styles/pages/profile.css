@@ -1,5 +1,4 @@
 /* /player/:id */
-body[data-rhythiax-page="player"] .rhythiax-profile-box,
 body[data-rhythiax-page="player"] .rhythiax-stats-panel {
   min-width: 0;
 }

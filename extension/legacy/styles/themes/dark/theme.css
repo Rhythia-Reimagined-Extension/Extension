@@ -182,7 +182,6 @@ body[data-rhythiax-theme="dark"] .rhythiax-official-stat-row.rhythiax-stat-row-o
 
 /* Dark theme component surfaces */
 body[data-rhythiax-theme="dark"] .rhythiax-score-card,
-body[data-rhythiax-theme="dark"] .rhythiax-profile-box,
 body[data-rhythiax-theme="dark"] .rhythiax-stats-panel {
   background: var(--rhythiax-surface, #151618) !important;
   border-color: var(--rhythiax-border, rgba(255, 255, 255, 0.10)) !important;

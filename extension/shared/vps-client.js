@@ -2,7 +2,7 @@
 // Reimagined for Rhythia — the history service client both looks share
 // =============================================
 // The history service's map and comparison requests as both looks make them: map types in chunks, the map types
-// saved in Rhythia's site storage, how a player's top compares with the players ranked near them, how one map
+// saved in Rhythia's site storage, how a player's top and skills compare with the players ranked near them, how one map
 // plays, the cards of maps (Exodus' profile), and Reimagined Search. Each look passes its own request function (RhythiaX.Net.fetch, so the request
 // budgets stay the same) and signal, and keeps its own consent check, memo and wording around these; nothing here
 // reads the player's choice.
@@ -82,38 +82,43 @@ RhythiaX.VpsClient = RhythiaX.VpsClient || (function () {
     return entries;
   }
 
-  // How a player's current top compares with the players ranked near them (GET /api/player/:id/compare, mode lock,
-  // spin or vr): the service's answer, { available: false, reason: 'unknown' } for a player it has no top for, or
-  // null when it could not be read. keep(answer) runs only for an answer the service sent, for the look's memo.
-  async function compare(request, id, mode, signal, keep) {
+  // One player's answer from the service: how their current top compares with the players ranked near them (GET
+  // /api/player/:id/compare?mode=lock|spin|vr), the maps those players have in their Lock top and this player has not
+  // (near-maps), their skills against them (insight), or their Lock plays of one UTC day (plays?day=YYYY-MM-DD). The
+  // service's answer, { available: false, reason: 'unknown' } for a player it has no top for, or null when it could
+  // not be read. keep(answer) runs only for an answer the service sent, for the look's memo.
+  async function player(request, id, route, signal, keep, shape = body => body) {
     try {
-      const res = await request(`${API}player/${id}/compare?mode=${mode}`, { headers: { Accept: 'application/json' }, signal, maxWait: WAIT });
+      const res = await request(`${API}player/${id}/${route}`, { headers: { Accept: 'application/json' }, signal, maxWait: WAIT });
       if (res.status === 404) return { available: false, reason: 'unknown' };
       if (!res.ok) return null;
-      const body = await res.json();
-      if (!body || typeof body !== 'object') return null;
+      const json = await res.json();
+      if (!json || typeof json !== 'object') return null;
+      const body = shape(json);
       keep?.(body);
       return body;
     } catch (_) {
       return null;
     }
   }
-
-  // The maps the players ranked near a player have in their Lock top and that player has not (GET
-  // /api/player/:id/near-maps): the same kinds of answer as compare().
-  async function nearMaps(request, id, signal, keep) {
-    try {
-      const res = await request(`${API}player/${id}/near-maps`, { headers: { Accept: 'application/json' }, signal, maxWait: WAIT });
-      if (res.status === 404) return { available: false, reason: 'unknown' };
-      if (!res.ok) return null;
-      const body = await res.json();
-      if (!body || typeof body !== 'object') return null;
-      keep?.(body);
-      return body;
-    } catch (_) {
-      return null;
-    }
+  const compare = (request, id, mode, signal, keep) => player(request, id, `compare?mode=${mode}`, signal, keep);
+  const nearMaps = (request, id, signal, keep) => player(request, id, 'near-maps', signal, keep);
+  // The insight answer with only the skills and kinds of miss this version can name, and its figures as numbers, so a
+  // kind the service adds later never breaks Playstyle in an older copy.
+  function knownInsight(d) {
+    if (!d.available || !Array.isArray(d.skills)) return d;
+    const { SKILLS, MISSES } = RhythiaX.GameTerms, num = v => (v == null ? null : Number(v));
+    const shares = o => o && Object.fromEntries(Object.keys(SKILLS).map(k => [k, Number(o[k]) || 0]));
+    return {
+      ...d,
+      skills: d.skills.filter(s => SKILLS[s.key]).map(s => ({ ...s, stars: num(s.stars), maps: Number(s.maps) || 0, burstyStars: num(s.burstyStars) })),
+      example: SKILLS[d.example?.kind] ? { ...d.example, speed: Number(d.example.speed) } : null,
+      plays: d.plays && { ...d.plays, types: { you: shares(d.plays.types?.you) || {}, near: shares(d.plays.types?.near) } },
+      misses: d.misses && { ...d.misses, kinds: (d.misses.kinds || []).filter(k => MISSES[k.key]).map(k => ({ ...k, you: Number(k.you) || 0, near: num(k.near) })) },
+    };
   }
+  const insight = (request, id, signal, keep) => player(request, id, 'insight', signal, keep, knownInsight);
+  const dayPlays = (request, id, day, signal, keep) => player(request, id, `plays?day=${day}`, signal, keep);
 
   // How one map plays (POST /api/maps/plays with its key, and its number when there is one). Gives back the
   // response: each look reads its status in its own way.
@@ -147,5 +152,5 @@ RhythiaX.VpsClient = RhythiaX.VpsClient || (function () {
     return answer(await request(API + 'maps/search', { method: 'POST', headers: SEND_JSON, body: JSON.stringify(query), signal, maxWait: WAIT }));
   }
 
-  return { API, WAIT, KINDS, kinds, cards, readSaved, fresh, styleOf, save, compare, nearMaps, plays, answer, searchTypes, search };
+  return { API, WAIT, KINDS, kinds, cards, readSaved, fresh, styleOf, save, compare, nearMaps, insight, dayPlays, plays, answer, searchTypes, search };
 })();

@@ -27,17 +27,14 @@ RhythiaX.ExodusData = (function () {
       body: JSON.stringify(body),
       signal,
     });
-    // Rhythia's reason and code (a refused Community Votes ballot: conflict, closed) ride on the error as reason
-    // and code, also when they come with an HTTP error; the message stays "name: …".
-    const refused = (why, json, status) => Object.assign(new Error(`${name}: ${why}`), { status, reason: typeof json?.error === 'string' ? json.error : '', code: typeof json?.code === 'string' ? json.code : '' });
-    if (!res.ok) throw refused(`HTTP ${res.status}`, await res.json().catch(() => null), res.status);
+    if (!res.ok) throw new Error(`${name}: HTTP ${res.status}`);
     const json = await res.json();
-    if (json?.error) throw refused(json.error, json, res.status);
+    if (json?.error) throw new Error(`${name}: ${json.error}`);
     return json;
   }
 
-  // Rhythia keeps the signed-in session in a Supabase token (older builds used a plain key); both looks read it
-  // through shared/rhythia-session.js. Without that file nobody counts as signed in.
+  // Rhythia keeps the signed-in session in its own session key (a sign-in with a password, need not be a JWT) or
+  // a Supabase token; both looks read it through shared/rhythia-session.js. Without that file nobody counts as signed in.
   function session() {
     return RhythiaX.RhythiaSession?.token?.() || '';
   }
@@ -336,18 +333,18 @@ RhythiaX.ExodusData = (function () {
   // A copy that has not changed (its fetch time aside) is not written again: only its time in the index moves,
   // and the copy itself is rewritten at most every six hours, so its own fetch time stays close.
   // Saves from every Rhythia tab take turns through one Web Lock per shelf, so no tab writes the index from a
-  // read another tab has already overtaken.
+  // read another tab has already overtaken. In Firefox a lock ends when its callback returns, so there only the
+  // saves of one tab wait for each other.
   const REWRITE = 6 * 36e5;
   // chrome.storage may hand an object back with its keys in another order, so copies are compared key-sorted.
   const sorted = v => JSON.stringify(v, (_, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map(k => [k, x[k]])) : x));
   const sameCopy = (a, b) => { const plain = d => sorted(d && typeof d === 'object' && !Array.isArray(d) ? { ...d, fetchedAt: 0 } : d); return plain(a) === plain(b); };
-  const withLock = (name, fn) => (typeof navigator !== 'undefined' && navigator.locks?.request ? navigator.locks.request(name, fn) : fn());
   // fix(data) (optional) returns a cleaned copy of an entry saved by an earlier version, or null to keep it.
   function shelf(prefix, max, ttl, fix) {
     const INDEX = prefix + 'index', key = id => prefix + id;
     const live = at => Date.now() - at < ttl;
     let queue = Promise.resolve();
-    const turn = fn => (queue = queue.then(() => withLock(INDEX, fn)).catch(() => {}));
+    const turn = fn => (queue = queue.then(() => RhythiaX.Net.withLock(INDEX, fn)).catch(() => {}));
     // Several copies at once, each with the later of its own time and its index time.
     async function getMany(ids) {
       if (!ids.length) return {};
@@ -440,7 +437,7 @@ RhythiaX.ExodusData = (function () {
   const historyListeners = [];
   function dropHistory() {
     histGen++;
-    histMemo.clear(); cmpMemo.clear(); nearMemo.clear(); histLooked.clear(); histDirty.clear(); clearTimeout(histWrite);
+    histMemo.clear(); answerMemo.clear(); nearMemo.clear(); histLooked.clear(); histDirty.clear(); clearTimeout(histWrite);
   }
   try {
     chrome.storage.onChanged.addListener((changes, area) => {
@@ -479,17 +476,21 @@ RhythiaX.ExodusData = (function () {
     if (gen === histGen) remember(histMemo, Number(id), { at: Date.now(), list: body.history }, HIST_MEMO_MAX);
     return { list: body.history };
   }
-  // How a profile's current top compares with players ranked near it (same consent rule as the history):
-  // the server's answer, reused for half an hour, { reason: 'off' } without online history, { reason: 'unknown' }
-  // for a player it has no top for, or null when it could not be read.
-  const CMP_FRESH = 30 * 60 * 1000, cmpMemo = new Map();
-  async function compare(id, mode, signal) {
+  // One player's answer from the service (same consent rule as the history): reused for half an hour and shared while
+  // on its way (the profile's Scores and Playstyle can ask at once), { reason: 'off' } without online history,
+  // { reason: 'unknown' } for a player it has no top for, or null when it could not be read. send(keep) asks.
+  const CMP_FRESH = 30 * 60 * 1000, answerMemo = new Map(), answerAsked = new Map();
+  async function playerAnswer(key, send) {
     if (!(await historyAllowed())) return { available: false, reason: 'off' };
-    const key = `${Number(id)}:${mode}`, hit = cmpMemo.get(key);
+    const hit = answerMemo.get(key);
     if (hit && Date.now() - hit.at < CMP_FRESH) return hit.body;
-    const gen = histGen;
-    return Vps().compare(RhythiaX.Net.fetch, Number(id), mode, signal, body => { if (gen === histGen) remember(cmpMemo, key, { at: Date.now(), body }); });
+    if (answerAsked.has(key)) return answerAsked.get(key);
+    const gen = histGen, asked = send(body => { if (gen === histGen) remember(answerMemo, key, { at: Date.now(), body }, 3 * MEMO_MAX); });
+    answerAsked.set(key, asked);
+    try { return await asked; } finally { answerAsked.delete(key); }
   }
+  // How a profile's current top compares with players ranked near it.
+  const compare = (id, mode, signal) => playerAnswer(`compare:${Number(id)}:${mode}`, keep => Vps().compare(RhythiaX.Net.fetch, Number(id), mode, signal, keep));
   // Near your rank on the map list: the maps the players ranked near the signed-in player have in their Lock top
   // and that player has not, as the map list's cards with how many of them have each one. { reason: 'off' } without
   // online history, { reason: 'signed_out' } signed out, the service's { available: false, reason } otherwise, null
@@ -511,6 +512,10 @@ RhythiaX.ExodusData = (function () {
     if (body && gen === histGen) remember(nearMemo, id, { at: Date.now(), body });
     return body;
   }
+  // A Lock top's skills against the players ranked near it, as Playstyle shows them (Insight's numbers).
+  const insight = (id, signal) => playerAnswer(`insight:${Number(id)}`, keep => Vps().insight(RhythiaX.Net.fetch, Number(id), signal, keep));
+  // A player's Lock plays of one UTC day (YYYY-MM-DD) as the service kept them, for Recent ({ day, recorded, plays }).
+  const dayPlays = (id, day, signal) => playerAnswer(`day:${Number(id)}:${day}`, keep => Vps().dayPlays(RhythiaX.Net.fetch, Number(id), day, signal, keep));
   // A short answer fills in the days it covers; the older days stay as they were.
   const withRecent = (old, recent) => { const from = recent[0]?.date; return [...(old || []).filter(d => d?.date && (!from || d.date < from)), ...recent]; };
 
@@ -608,7 +613,8 @@ RhythiaX.ExodusData = (function () {
     const pinned = pins ? pins.pinnedScores || [] : saved?.pinned || [];
     const lost = (!pins && !saved?.pinned) || (!showcase && !saved?.showcase) || (!ach && !saved?.achievements);
     // What is on screen first comes first: pins, then the first page of top plays, then the rest of the Lock
-    // lists the profile shows (Recent shows 20). Spin and VR art is asked for when that mode is opened (mapMetaFor).
+    // lists the profile shows (of Recent the first 20; the profile asks for the rest page by page). Spin and VR art
+    // is asked for when that mode is opened (mapMetaFor).
     const ids = [];
     const add = list => { for (const sc of list || []) if (!ids.includes(sc.songId)) ids.push(sc.songId); };
     add(pinned); add((scores.top || []).slice(0, 10));
@@ -778,7 +784,7 @@ RhythiaX.ExodusData = (function () {
     const data = await storedHome();
     if (!data) return null;
     const tag = viewerTag();
-    return data.meTag === tag ? data : { ...data, me: tag ? undefined : null, friends: [], awards: data.awards ? { ...data.awards, voted: false } : null, meTag: tag };
+    return data.meTag === tag ? data : { ...data, me: tag ? undefined : null, friends: [], meTag: tag };
   }
 
   // The first leaderboard page of one mode (50 players), shared by the home page's top ten, Compare's suggestions
@@ -809,9 +815,12 @@ RhythiaX.ExodusData = (function () {
   // page with a failed part and nothing to keep in its place is shown but not saved.
   async function loadHome(signal) {
     const s = session(), tag = viewerTag();
-    // Rhythia's public stats can take a long time to answer; the page does not wait for them.
-    const [stats, online, lock, maps, log, me, friends, prev, votes] = await Promise.all([
-      timed(post('getPublicStats', {}, signal), 6000).catch(() => null),
+    // Rhythia's public stats can take a long time to answer, and Rhythia refuses the second of two asked at the same
+    // moment (HTTP 400; its own page asks too): one more try once the other is answered, and the page does not wait
+    // for them past 6 s.
+    const askStats = () => post('getPublicStats', {}, signal);
+    const [stats, online, lock, maps, log, me, friends, prev] = await Promise.all([
+      timed(askStats().catch(() => RhythiaX.Net.sleep(1500, signal).then(askStats)), 6000).catch(() => null),
       post('getOnlinePlayers', {}, signal).catch(() => null),
       leaderboard('normal', signal).catch(() => null),
       post('getBeatmaps', { session: '', page: 1, status: 'RANKED' }, signal).catch(() => null),
@@ -819,9 +828,6 @@ RhythiaX.ExodusData = (function () {
       signedIn(signal),
       s ? post('getFriends', { session: s }, signal).catch(() => null) : { friends: [] },
       storedHome().catch(() => null),
-      // Rhythia's yearly Community Votes (awards()). A year without an event answers with event null or an error;
-      // Home then shows no event.
-      awards(new Date().getUTCFullYear(), signal).catch(() => null),
     ]);
     const mine = prev && tag && prev.meTag === tag ? prev : null;
     // As on Rhythia: default "user…" names are left out and the first 70 are listed.
@@ -843,9 +849,6 @@ RhythiaX.ExodusData = (function () {
       // undefined: signed in, but who could not be read.
       me: me ? slimPlayer({ ...me, rank_change: 0 }) : me === null ? null : mine?.me,
       friends: friends ? (friends.friends || []).map(f => ({ id: f.id, username: f.username, avatar: f.avatar_url })) : mine?.friends || [],
-      // The event on Home (pages/home.js shows it only while its voting is open); voted is the signed-in player's.
-      awards: votes ? (votes.event ? { year: votes.event.year, closesAt: votes.event.closesAt, phase: votes.event.phase, voted: Boolean(votes.ballot) } : null)
-        : prev?.awards ? { ...prev.awards, voted: Boolean(mine?.awards?.voted) } : null,
       meTag: tag,
     };
     if (me) Object.assign(data.me, { countryPosition: me.country_position, plays: me.play_count });
@@ -1062,17 +1065,6 @@ RhythiaX.ExodusData = (function () {
     const r = await post('getBeatmapVotes', { page: Number(mapId), session: session() }, signal);
     if (!r.votes) throw new Error('Votes unavailable.');
     return slimVotes(r.votes);
-  }
-  // Rhythia's yearly Community Votes, as its own window asks (pages/home.js votes()): the event and the signed-in
-  // player's ballot ({event: {year, opensAt, closesAt, phase} | null, ballot: {map, player, revision, updatedAt} | null,
-  // canVote, serverTime}; a guest sends an empty session), the eligible maps or players for a search (no session;
-  // [{id, name, image, subtitle}]), and a ballot saved over the revision it was read at (0 for a first one).
-  const awards = (year, signal) => post('yearlyAwards', { action: 'get', year, session: session() }, signal);
-  const awardsSearch = async (category, query, signal) => (await post('yearlyAwards', { action: 'search', category, query }, signal)).candidates || [];
-  async function saveAwards(year, mapId, playerId, revision) {
-    const r = await post('yearlyAwards', { action: 'vote', year, session: needSession(), mapId: Number(mapId), playerId: Number(playerId), revision: Number(revision) || 0 });
-    if (!r.ballot) throw new Error('Could not save your ballot. Please try again.');
-    return r.ballot;
   }
   async function voteMap(mapId, vote) {
     const r = await post('setBeatmapVote', { session: needSession(), page: Number(mapId), vote: vote || null });
@@ -1429,5 +1421,5 @@ RhythiaX.ExodusData = (function () {
   const mapMetaFor = (ids, signal) => mapMetaAll([...new Set(ids)], signal);
   const onHistoryChange = fn => { historyListeners.push(fn); };
 
-  return { load, stale, allAchievements, mapMetaFor, mapStyles, basicKindsOn, mapPlays, knownStyles, mapSearchTypes, mapSearch, myTopMaps, storedStyles, snapshot, forget, post, session, composeAboutMe, actions, account, notes, cachedSelf, knownSelf, forgetSelf, viewerTag, searchShowcase, loadHome, homeSnapshot, leaderboard, topPlaces, board, boardSnapshot, histories, historiesCached, historyAllowed, compare, nearMaps, onHistoryChange, signedIn, mapPage, qualifyMap, vetoMap, mapVotes, voteMap, awards, awardsSearch, saveAwards, tagMap, editMap, deleteMap, scorePage, pageSnapshot, historyOf, maps, mapsSnapshot, comments, postComment, skins, skinsSnapshot, skinCounts, deleteSkin, clans, clansSnapshot, clanPage, clanSnapshot, clanScores, clanRanks, inviteToClan, leaveClan, removeClanMember, setClanRelationship, deleteClanRelationship, searchClans, collections, collectionsSnapshot, collection, collectionSnapshot, removeFromCollection, ownCollections, addMapsToCollection, mapFiles, createCollection, editCollection, deleteCollection, changelog, badged, playerMaps, playerMapsSnapshot, playerSkins, playerSkinsSnapshot, inventory, equip };
+  return { load, stale, allAchievements, mapMetaFor, mapStyles, basicKindsOn, mapPlays, knownStyles, mapSearchTypes, mapSearch, myTopMaps, storedStyles, snapshot, forget, post, session, composeAboutMe, actions, account, notes, cachedSelf, knownSelf, forgetSelf, viewerTag, searchShowcase, loadHome, homeSnapshot, leaderboard, topPlaces, board, boardSnapshot, histories, historiesCached, historyAllowed, compare, nearMaps, insight, dayPlays, onHistoryChange, signedIn, mapPage, qualifyMap, vetoMap, mapVotes, voteMap, tagMap, editMap, deleteMap, scorePage, pageSnapshot, historyOf, maps, mapsSnapshot, comments, postComment, skins, skinsSnapshot, skinCounts, deleteSkin, clans, clansSnapshot, clanPage, clanSnapshot, clanScores, clanRanks, inviteToClan, leaveClan, removeClanMember, setClanRelationship, deleteClanRelationship, searchClans, collections, collectionsSnapshot, collection, collectionSnapshot, removeFromCollection, ownCollections, addMapsToCollection, mapFiles, createCollection, editCollection, deleteCollection, changelog, badged, playerMaps, playerMapsSnapshot, playerSkins, playerSkinsSnapshot, inventory, equip };
 })();

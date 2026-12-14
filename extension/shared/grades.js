@@ -15,7 +15,7 @@ var RhythiaX = RhythiaX || {};
 RhythiaX.Grades = RhythiaX.Grades || (function () {
   'use strict';
 
-  // Best first. legacy/core/constants.js keeps the same list as RhythiaX.GRADE_ORDER.
+  // Best first.
   const ORDER = Object.freeze(['SS', 'S', 'A', 'B', 'C', 'D', 'F']);
   // The lowest accuracy (percent) for each letter worked out from accuracy (Rhythia's scale); below MIN.D is F.
   const MIN = Object.freeze({ S: 98, A: 95, B: 93, C: 90, D: 80 });

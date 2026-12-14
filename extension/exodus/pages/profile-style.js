@@ -276,6 +276,58 @@ a.fr-row:hover{background:var(--panel-2)}
 /* Playstyle: bars draw left to right as one piece; Month in review */
 .exo{--k-stream:#38bdf8;--k-jump:#f59e0b;--k-tech:#f472b6;--k-varied:#a78bfa;--k-quantum:#34d399}
 .exo[data-theme="white"]{--k-stream:#0284c7;--k-jump:#d97706;--k-tech:#db2777;--k-varied:#7c3aed;--k-quantum:#059669}
+.exo{--s-jumps:var(--k-jump);--s-spinning:#a78bfa;--s-streams:var(--k-stream);--s-techs:var(--k-tech);--s-quantum:var(--k-quantum);--s-stamina:#94a3b8}
+.exo[data-theme="white"]{--s-spinning:#7c3aed;--s-stamina:#64748b}
+.sk{display:grid;grid-template-columns:110px minmax(0,1fr) 150px 120px;gap:18px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
+.sk-axis{border-top:0;padding:0 0 6px;font-size:12px;color:var(--muted);font-weight:550}
+.sk-scale{display:flex;justify-content:space-between}
+.sk-name{display:inline-flex;align-items:center;gap:8px;font-weight:650;justify-self:start;cursor:help}
+.sk-name::before{content:"";width:10px;height:10px;border-radius:2px;background:var(--c)}
+.sk-bar{position:relative;height:16px}
+.sk-bar i{position:absolute;top:50%}
+.sk-bar .mid{left:50%;width:1px;height:16px;margin-top:-8px;background:var(--line-2)}
+.sk-bar::before{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:var(--line)}
+.sk-bar .rg{height:6px;margin-top:-3px;border-radius:3px;background:var(--c);opacity:.35}
+.sk-bar .pt{width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:2px;background:var(--c)}
+.sk-bar.even .pt,.sk-bar.even .rg{background:var(--muted)}
+.sk-vd{font-size:13.5px;color:var(--muted)}
+.sk-vd.up,.sk-vd.down{font-weight:650}.sk-vd.up{color:var(--good)}.sk-vd.down{color:var(--bad)}
+.sk-lv{text-align:right}
+.sk-lv b{font-weight:700}
+.sk-lv small{display:block;font-size:12px;color:var(--muted)}
+.sk + .ps-lead{margin-top:14px}
+.ps-lead a{color:var(--text);font-weight:650}
+.ps-lead a:hover{color:var(--accent-2)}
+.pmix{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px 14px;align-items:center;margin-bottom:16px}
+.pmix small{font-size:12.5px;color:var(--muted);font-weight:550}
+.pmix .stack{margin:0}
+.pfig{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}
+.pfig small{display:block;font-size:12.5px;color:var(--muted);font-weight:550}
+.pfig b{display:block;font-size:18px;font-weight:700}
+.pfig span{display:block;font-size:12.5px;color:var(--text-2)}
+.pside{margin:0 0 8px;font-size:13px;font-weight:650;color:var(--muted)}
+.pside + .pmaps,.pside + .cap{margin-bottom:18px}
+.pmaps{margin:0;padding:0;list-style:none;display:flex;flex-direction:column}
+.pmaps li{display:flex;justify-content:space-between;gap:14px;padding:7px 0;border-top:1px solid var(--line);font-size:14px}
+.pmaps a{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.pmaps a:hover{color:var(--accent-2)}
+.pmaps span{flex:none;color:var(--text-2)}
+.pmaps b{font-weight:700}
+.ps-more{margin-top:14px}
+.ps-more a{color:var(--text-2);font-weight:600}
+.ps-more a:hover{color:var(--accent-2)}
+.lv-plot{position:relative}
+.lv-pt{position:absolute;width:9px;height:9px;margin:-4.5px 0 0 -4.5px;border-radius:50%;background:var(--c)}
+.ps .ps-lead + .chart-wrap{margin-top:14px}
+.chart-wrap + .xl + .legend{display:flex;flex-wrap:wrap;gap:9px 36px;margin-top:16px}
+.ms{display:grid;grid-template-columns:170px minmax(0,1fr) 150px 120px;gap:18px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
+.ms-name{font-weight:650}
+.ms-bar{position:relative;height:16px}
+.ms-bar::before{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:var(--line)}
+.ms-bar i{position:absolute;top:50%}
+.ms-bar .you{left:0;height:6px;margin-top:-3px;border-radius:3px;background:var(--accent)}
+.ms-bar .near{width:2px;height:14px;margin:-7px 0 0 -1px;background:var(--text-2)}
+@media (max-width:760px){.sk{grid-template-columns:92px minmax(0,1fr) 92px;gap:12px}.sk-vd{display:none}.pfig{grid-template-columns:repeat(2,minmax(0,1fr))}.ms{grid-template-columns:120px minmax(0,1fr) 92px;gap:12px}}
 .reveal.in .stack i{animation:none}
 .reveal.in .stack,.reveal.in .mcols{animation:sweep .9s var(--ease) both}
 @keyframes sweep{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
@@ -318,11 +370,13 @@ a.fr-row:hover{background:var(--panel-2)}
   .mfig{gap:10px 24px}
   .mfig b{font-size:17px}
 }
-/* Lines tells left and right panels apart by position; Month in review spans both, so the two after it swap back. */
+/* Lines tells left and right panels apart by position; a panel that spans both (Month in review, Skillset) puts the two after it back,
+   and everything after it is in a row of its own. */
 @media (min-width:1001px){
-  [data-variant="lines"] .ps > .wide{padding:26px 0 28px;border-left:0}
-  [data-variant="lines"] .ps > .wide + .panel{padding:26px 32px 28px 0;border-left:0}
-  [data-variant="lines"] .ps > .wide + .panel + .panel{padding:26px 0 28px 32px;border-left:1px solid var(--rule)}
+  [data-variant="lines"] .ps > .panel.wide{padding:26px 0 28px;border-left:0}
+  [data-variant="lines"] .ps > .wide ~ .panel{border-top:1px solid var(--rule)}
+  [data-variant="lines"] .ps > .wide + .panel:not(.wide){padding:26px 32px 28px 0;border-left:0}
+  [data-variant="lines"] .ps > .wide + .panel + .panel:not(.wide){padding:26px 0 28px 32px;border-left:1px solid var(--rule)}
 }
 @media (prefers-reduced-motion:reduce){.reveal.in .stack,.reveal.in .mcols,.mbody{animation:none}}
 /* Near this rank: players below (amber), this player (text), players above (accent), as in Compare. One bar

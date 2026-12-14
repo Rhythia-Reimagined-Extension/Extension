@@ -25,17 +25,13 @@ body[data-rhythiax-theme] #root footer,
 body[data-rhythiax-theme] #root [class*="rounded-xl"][class*="border"],
 body[data-rhythiax-theme] #root [class*="rounded-lg"][class*="border"],
 body[data-rhythiax-theme] .rhythiax-score-card,
-body[data-rhythiax-theme] .rhythiax-profile-box,
 body[data-rhythiax-theme] .rhythiax-stats-panel {
   transition: background-color 280ms ease, color 280ms ease, border-color 280ms ease, box-shadow 280ms ease !important;
 }
 
 body[data-rhythiax-theme] #root [class*="text-white"],
 body[data-rhythiax-theme] #root [class*="text-neutral-"],
-body[data-rhythiax-theme] #root [class*="text-blue-"],
-body[data-rhythiax-theme] .rhythiax-card-title,
-body[data-rhythiax-theme] .rhythiax-profile-box-title,
-body[data-rhythiax-theme] .rhythiax-profile-list-item {
+body[data-rhythiax-theme] #root [class*="text-blue-"] {
   transition: color 280ms ease, fill 280ms ease, stroke 280ms ease !important;
 }
 

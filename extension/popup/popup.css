@@ -318,6 +318,8 @@ p.alert { background: color-mix(in srgb, var(--bad) 14%, transparent); box-shado
    ========================================================================== */
 body[data-layout="sections"] { height: 600px; }
 body[data-page="tab"][data-layout="sections"] { height: 600px; }
+/* Every section folded: the popup is only as tall as the heads. */
+body[data-layout="sections"]:not(:has(.pr-sec.open, .searching)) { height: auto; }
 /* The search over every setting: a button in the header; open, its field takes the name's place. */
 .p-find { display: grid; place-items: center; flex: none; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 3px; background: none; box-shadow: inset 0 0 0 1px var(--line-2); color: var(--muted); transition: color .15s, box-shadow .15s; }
 .p-find:hover, .finding .p-find { color: var(--text); box-shadow: inset 0 0 0 1px var(--muted); }
@@ -337,7 +339,7 @@ body[data-page="tab"][data-layout="sections"] { height: 600px; }
 .pr-sec.open { flex-grow: 1; border-bottom-color: color-mix(in srgb, var(--accent-2) 40%, var(--line-2)); }
 .pr-head { flex: none; display: flex; align-items: center; gap: 9px; width: 100%; height: 27px; padding: 0 12px; border: 0; background: none; color: var(--text); text-align: left; transition: background-color .2s; }
 .pr-head:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
-.pr-sec.open > .pr-head { background: var(--accent-soft); cursor: default; }
+.pr-sec.open > .pr-head { background: var(--accent-soft); }
 .pr-head .pr-ic { display: grid; place-items: center; flex: none; width: 18px; height: 18px; color: var(--accent-2); }
 .pr-head .pr-ic svg, .pr-head .chev svg { width: 15px; height: 15px; }
 .pr-head b { flex: none; font-size: 13px; font-weight: 700; }

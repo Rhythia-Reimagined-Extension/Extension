@@ -17,11 +17,11 @@ function invalidateVisibleHistory(playerId) {
     node.classList.remove('rhythiax-stat-row-open', 'active');
     node.setAttribute('aria-expanded', 'false');
   });
-  document.querySelectorAll('.rhythiax-playstyle-deck').forEach(node => node._rhythiaxResetHistory?.());
+  document.querySelectorAll('.rhythiax-summary-deck').forEach(node => node._rhythiaxResetHistory?.());
 }
 
 // After invalidateVisibleHistory the open profile's history views are drawn again from what
-// storage now holds: the header and stat deltas, both history panes and the playstyle deck.
+// storage now holds: the header and stat deltas, both history panes, the Summary under Progress and Playstyle.
 // A short timer makes a burst of storage events draw once. Clear history writes its generation
 // first and removes the stored history a moment later, so after a clear the redraw waits for
 // that removal (HISTORY_CLEAR_SETTLE_MS at most). Within the cache TTL a redraw reads the stored
@@ -50,7 +50,8 @@ function redrawVisibleHistory() {
   document.querySelectorAll('.rhythiax-pane-stats .rhythiax-history-pane').forEach(pane => {
     Promise.resolve(RhythiaX.renderInlineProgressHistory?.(pane, playerId, { redraw: true })).catch(() => {});
   });
-  if (document.querySelector('.rhythiax-playstyle-deck')) RhythiaX.PlaystyleView?.reRender?.();
+  RhythiaX.PlaystyleSummary?.reRender();
+  RhythiaX.PlaystyleView?.reRender();
 }
 
 function scheduleVisibleHistoryRedraw(delay = HISTORY_REDRAW_DELAY_MS) {

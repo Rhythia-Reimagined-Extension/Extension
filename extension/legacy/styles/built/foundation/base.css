@@ -28,7 +28,6 @@ body[data-rhythiax-theme] #root .sm\:rounded-xl[class*="border"],
 body[data-rhythiax-theme] #root .rounded-lg[class*="border"],
 body[data-rhythiax-theme] #root .sm\:rounded-lg[class*="border"],
 body[data-rhythiax-theme] .rhythiax-score-card,
-body[data-rhythiax-theme] .rhythiax-profile-box,
 body[data-rhythiax-theme] .rhythiax-stats-panel {
   transition: background-color 280ms ease, color 280ms ease, border-color 280ms ease, box-shadow 280ms ease !important;
 }
@@ -75,10 +74,7 @@ body[data-rhythiax-theme] #root .text-blue-100,
 body[data-rhythiax-theme] #root .text-blue-200,
 body[data-rhythiax-theme] #root .text-blue-200\/70,
 body[data-rhythiax-theme] #root .text-blue-300,
-body[data-rhythiax-theme] #root .text-blue-400,
-body[data-rhythiax-theme] .rhythiax-card-title,
-body[data-rhythiax-theme] .rhythiax-profile-box-title,
-body[data-rhythiax-theme] .rhythiax-profile-list-item {
+body[data-rhythiax-theme] #root .text-blue-400 {
   transition: color 280ms ease, fill 280ms ease, stroke 280ms ease !important;
 }
 

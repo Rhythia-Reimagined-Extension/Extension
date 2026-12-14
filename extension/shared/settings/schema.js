@@ -49,6 +49,9 @@ RhythiaX.SettingsSchema = (function () {
       children: [
         { key: 'options.statHistory.layout', type: 'tiles', looks: CLASSIC, default: 'variant_b', title: 'Statistics',
           options: [['variant_a', 'A', 'Tables', 'tables'], ['variant_b', 'B', 'Chart', 'chart']] },
+        // The weeks under the chart of Statistics B (statistics/history-view.js weeksHtml).
+        { key: 'options.statHistory.weeks', type: 'tiles', looks: CLASSIC, default: 'calendar', title: 'Weeks', when: ['options.statHistory.layout', 'variant_b'],
+          options: [['calendar', 'Calendar', '', 'weeksCalendar'], ['months', 'Months', '', 'weeksMonths']] },
         // Exodus' charts of the profile's Statistics (pages/profile-stats.js chartPanel): Show or hide puts a switch on
         // them that folds the chart away, and the choice is kept in that browser.
         { key: 'exodus.chart', type: 'pills', looks: EXODUS, default: 'toggle', title: 'Chart',
@@ -65,12 +68,10 @@ RhythiaX.SettingsSchema = (function () {
           options: [['road', 'Road', '', 'tRoad'], ['ring', 'Ring', '', 'tRing'], ['track', 'Track', '', 'tTrack']] },
       ] },
     { key: 'modules.advancedStats', tab: 'features', group: 'Profiles', type: 'switch', looks: BOTH, default: true,
-      title: 'Statistics and playstyle', desc: 'Speed, accuracy and best maps from a player’s top plays.',
+      title: 'Statistics and playstyle', desc: 'Momentum, accuracy and skills from a player’s top plays.',
       children: [
         { key: 'options.advancedStats.playstyleTab', type: 'switch', looks: CLASSIC, default: true, title: 'Playstyle tab' },
         { key: 'options.advancedStats.scoutingSummary', type: 'switch', looks: CLASSIC, default: true, title: 'Summary card' },
-        { key: 'options.advancedStats.performanceBreakdown', type: 'switch', looks: CLASSIC, default: true, title: 'Speed and grades' },
-        { key: 'options.advancedStats.bestMaps', type: 'switch', looks: CLASSIC, default: true, title: 'Best maps' },
       ] },
     { key: 'modules.friendsList', tab: 'features', group: 'Profiles', type: 'switch', looks: BOTH, default: true,
       title: 'Friends list', desc: 'On your own profile, online friends first.' },
@@ -84,7 +85,7 @@ RhythiaX.SettingsSchema = (function () {
         { key: 'options.scoreCards.modDisplay', type: 'pills', looks: CLASSIC, default: 'icons', title: 'Mods as', options: [['icons', 'Icons'], ['labels', 'Labels']] },
         { key: 'options.scoreCards.cardBackgrounds', type: 'switch', looks: CLASSIC, default: true, title: 'Map art behind cards' },
       ] },
-    // Read by Exodus (pages/profile-scores.js, pages/maps.js) and Classic (playstyle/view.js, score-cards/hub-filters.js).
+    // Read by Exodus (pages/profile-scores.js, pages/maps.js, pages/score.js) and Classic (score-cards/hub-filters.js).
     // Off asks the history service nothing about the players ranked near.
     { key: 'modules.nearRank', tab: 'features', group: 'Scores', type: 'switch', looks: BOTH, default: true,
       title: 'Near your rank', desc: 'A player’s top against the players ranked just above and below. Online history, top 5,000.',
@@ -99,7 +100,7 @@ RhythiaX.SettingsSchema = (function () {
     { key: 'exodus.search', tab: 'features', group: 'Pages', type: 'switch', looks: EXODUS, default: true,
       title: 'Search with Ctrl K', desc: 'Players, maps and clans from any page.' },
     { key: 'exodus.events', tab: 'features', group: 'Pages', type: 'switch', looks: EXODUS, default: true,
-      title: 'Rhythia events on Home', desc: 'Events such as Community Votes, shown while they run.' },
+      title: 'Rhythia events on Home', desc: "Rhythia's events, shown while they run." },
     { key: 'modules.easterEggs', tab: 'features', group: 'Extras', type: 'switch', looks: BOTH, default: true,
       title: 'Easter eggs', desc: 'Small surprises here and there.',
       children: [
@@ -163,7 +164,7 @@ RhythiaX.SettingsSchema = (function () {
       options: [['default', 'Default'], ['inter', 'Inter'], ['ibm-plex-sans', 'IBM Plex Sans'], ['space-grotesk', 'Space Grotesk'],
         ['atkinson-hyperlegible-next', 'Atkinson Hyperlegible'], ['jetbrains-mono', 'JetBrains Mono']] },
     { key: 'exodus.scoresView', tab: 'look', group: 'Layout', type: 'tiles', looks: EXODUS, default: 'list',
-      title: 'Scores layout', desc: 'How a profile shows its scores first.', options: [['list', 'List', '', 'exoList'], ['grid', 'Grid', '', 'exoGrid']] },
+      title: 'Scores layout', desc: 'How a profile shows its scores first.', options: [['list', 'List', '', 'exoList'], ['grid', 'Grid', '', 'exoGrid'], ['compact', 'Compact', '', 'exoCompact']] },
     { key: 'exodus.homeVideo', tab: 'look', group: 'Motion', type: 'switch', looks: EXODUS, default: true,
       title: 'Moving background on Home', desc: 'Off saves battery and data.' },
     { key: 'options.appearance.dateFormat', tab: 'look', group: 'Formats', type: 'dates', looks: CLASSIC, default: 'yyyy-mm-dd',
@@ -252,7 +253,7 @@ RhythiaX.SettingsSchema = (function () {
         return ['variant_a', 'variant_b', 'variant_c', 'variant_d', 'variant_e', 'variant_f'].includes(v) ? v : def;
       }
       if (a === 'statHistory' && b === 'layout') return ['variant_a', 'variant_b'].includes(o.layout) ? o.layout : def;
-      if (a === 'advancedStats' && b === 'performanceBreakdown') return o.performanceBreakdown ?? o.performanceFilters ?? def;
+      if (a === 'statHistory' && b === 'weeks') return ['calendar', 'months'].includes(o.weeks) ? o.weeks : def;
       if (a === 'advancedStats' && b === 'playstyleTab') return o.playstyleTab ?? o.playstyleDeck ?? def;
       // As Classic reads it (legacy/core/modules.js getDateFormat): the first of the two saved copies with a format
       // other than the default; one the popup does not offer (an early build's 'relative' or slashes) is no choice.

@@ -18,7 +18,7 @@
 // numbers of the maps of a collection page they opened, on their own profile with online history the way their top
 // compares with players ranked near them (map hashes and numbers only),
 // a collection name the player typed, and the player's Rhythia name (to pick their scores in the game's
-// database). Nothing else about the player's Rhythia account: no session, token or password.
+// database). Nothing else about the player's Rhythia account, except its sign-in when Atlas asks for it (session()).
 
 var RhythiaX = RhythiaX || {};
 
@@ -391,7 +391,8 @@ RhythiaX.AtlasBridge = (function () {
         const [got] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: () => (typeof RhythiaX !== 'undefined' && RhythiaX.RhythiaSession?.token?.()) || '' });
         value = typeof got?.result === 'string' ? got.result : '';
       } catch (_) { continue; }
-      if (value.length < 40 || value.length > 2560 || value.split('.').length !== 3) continue;
+      // Any shape (Atlas account.rs usable): a sign-in with a password need not be a JWT, and Atlas checks it with Rhythia.
+      if (!/^[\x21-\x7e]{10,2560}$/.test(value)) continue;
       const m = await request({ t: 'session', session: value }, ANSWER_MS * 2, true);
       value = '';
       if (m?.t === 'signed-in') return { ok: true, name: short(m.name, 60) || '' };

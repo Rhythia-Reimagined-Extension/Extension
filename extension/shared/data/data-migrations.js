@@ -92,8 +92,9 @@ async function migrationRemoveLegacyBackupState(all) {
 // follows them (legacy/core/data/data-history.js). A kind 1.1 did not collect turns its switch off, unless the
 // switch holds a choice of its own, and collect* go back to true. A stored scoreCards.customCards false has had no
 // control since 1.2: it kept Classic's score cards off while the popup showed them on, and since 1.5.0 Classic
-// no longer reads it, so it is only removed. Returns the values to write, or null when nothing is left to change,
-// so a second run changes nothing.
+// no longer reads it, so it is only removed. So are Playstyle's Speed and grades and Best maps switches
+// (advancedStats.performanceBreakdown, its 1.1 name performanceFilters, and bestMaps), whose parts left in 1.8.0.
+// Returns the values to write, or null when nothing is left to change, so a second run changes nothing.
 function migrationPreferenceUpdates(stored) {
   const values = {};
   const settings = stored[RhythiaX.DATA_SETTINGS_KEY];
@@ -106,10 +107,18 @@ function migrationPreferenceUpdates(stored) {
     values[RhythiaX.DATA_SETTINGS_KEY] = { ...settings, collectStats: true, collectRanking: true };
   }
   const options = stored.rhythiaxModuleOptions;
-  if (options && typeof options === 'object' && options.scoreCards?.customCards === false) {
-    const scoreCards = { ...options.scoreCards };
-    delete scoreCards.customCards;
-    values.rhythiaxModuleOptions = { ...options, scoreCards };
+  if (options && typeof options === 'object') {
+    const next = { ...options };
+    if (options.scoreCards?.customCards === false) {
+      next.scoreCards = { ...options.scoreCards };
+      delete next.scoreCards.customCards;
+    }
+    const gone = ['performanceBreakdown', 'performanceFilters', 'bestMaps'];
+    if (options.advancedStats && typeof options.advancedStats === 'object' && gone.some(k => k in options.advancedStats)) {
+      next.advancedStats = { ...options.advancedStats };
+      gone.forEach(k => delete next.advancedStats[k]);
+    }
+    if (next.scoreCards !== options.scoreCards || next.advancedStats !== options.advancedStats) values.rhythiaxModuleOptions = next;
   }
   return Object.keys(values).length ? values : null;
 }

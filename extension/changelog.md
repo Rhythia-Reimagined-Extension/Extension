@@ -3,6 +3,52 @@
 All notable user-facing changes are documented in this file.
 
 ---
+version: 1.8.0
+date: 2026-12-13
+title: Insight
+listed: yes
+---
+
+## 1.8.0 - Insight - 2026-12-13
+
+## Featured
+
+- Playstyle: Rebuilt in both looks. With online history, a top 5,000 player's Lock top is set against the players ranked near them: stars for each map type, what they play, the maps where they are furthest ahead or behind, how they miss, and stars by month.
+
+## Changed
+
+- Popup: Clicking an open section's heading again folds it.
+
+## Fixed
+
+- Atlas: Sign in with Reimagined works with a Rhythia account that signs in with a password; Atlas said to sign in on rhythia.com even when you were.
+- Firefox: Pages that read a lot from Rhythia, such as a profile seen for the first time, load much faster.
+
+## Removed
+
+- Playstyle: Speed, grades and best plays, and Classic's switches for them.
+
+# Exodus
+
+## Added
+
+- Compare: Both players' stars for each map type in Who is better at what, with online history.
+- Play again: With online history, Most room to improve on Scores puts first the maps where another try can add the most RP, with the speed and the chance per try; your own score on one of them shows every speed.
+- Recent: The last 100 plays instead of 20, and with online history a top 5,000 player's plays of any day since 30 November.
+- Scores: A Compact layout beside List and Grid, one line for each score.
+
+## Removed
+
+- Home: Community Votes, now that Rhythia has removed it.
+
+# Classic
+
+## Changed
+
+- Progress: Momentum and Summary moved here from Playstyle, and Summary on another player's profile speaks of them, not you.
+- Statistics: The weeks under the chart are rebuilt as a calendar or a list of months, picked under Weeks in the popup.
+
+---
 version: 1.7.0
 date: 2026-11-30
 title: Christmas

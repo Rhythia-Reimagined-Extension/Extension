@@ -42,10 +42,10 @@
   const TAB_KEY = 'rhythiaxPopupTab';
   let tab = 'features';
   try { const t = localStorage.getItem(TAB_KEY); if (t && document.querySelector(`#tabs [data-tab="${CSS.escape(t)}"]`)) tab = t; } catch (_) {}
-  // The Sections layout opens on the section it was closed on, the same way.
+  // The Sections layout opens on the section it was closed on, the same way; '' is every section folded.
   const SECTION_KEY = 'rhythiaxPopupSection';
   let section = 'look';
-  try { section = localStorage.getItem(SECTION_KEY) || section; } catch (_) {}
+  try { section = localStorage.getItem(SECTION_KEY) ?? section; } catch (_) {}
   // Opened as a browser tab (popup.html?tab=data, see pickFile): that tab (or section) first, the panel centred on the page.
   const PAGE_TAB = new URLSearchParams(location.search).get('tab');
   if ([...document.querySelectorAll('#tabs [data-tab]')].some(b => b.dataset.tab === PAGE_TAB)) { tab = PAGE_TAB; section = PAGE_TAB; document.body.dataset.page = 'tab'; }
@@ -218,7 +218,7 @@
       if (a === 'scoreCards' && b === 'modDisplay') { mod.showModIcons = value === 'icons'; mod.showModText = value !== 'icons'; }
       else if (a === 'appearance' && b === 'dateFormat') { mod.dateFormat = value; options.scoreCards = { ...(options.scoreCards || {}), dateFormat: value }; }
       else mod[b] = value;
-      if (a === 'advancedStats') { delete mod.performanceFilters; delete mod.playstyleDeck; }
+      if (a === 'advancedStats') delete mod.playstyleDeck;
       next = { rhythiaxModuleOptions: options };
     } else if (head === 'exodus') next = { [X.EXODUS_KEY]: { ...(vals[X.EXODUS_KEY] || {}), [a]: value } };
     if (next) Object.assign(vals, next);
@@ -315,6 +315,14 @@
     chart: R(1.5, 1.5, 17, 10.5, 'pick', 1.5) + rows([3, 21, 39, 57, 75], x => R(x + 0.5, 3, 10, 1.2, 'm') + R(x + 0.5, 5.6, 12, 2.6, 't') + R(x + 0.5, 9.4, 8, 1.2, x === 3 ? 'g' : 'm'))
       + '<path class="aarea" d="M4 40 L4 37 L22 35 L30 35 L34 28 L48 27 L54 21 L62 19 L94 18 L94 40 Z"/><path class="aline" d="M4 37 L22 35 L30 35 L34 28 L48 27 L54 21 L62 19 L94 18"/>'
       + R(4, 41.4, 90, 0.4, 'm', 0),
+    // Statistics B's weeks as a calendar: a month a row, its weeks side by side, the month's total on the right.
+    weeksCalendar: rows([3, 17, 31], (y, i) => R(2, y + 4, 9, 2, 't') + rows([15, 30, 45, 60, 75], (x, n) => R(x - 2, y, 0.3, 11, 'm', 0)
+      + (i === 0 && n > 1 ? R(x, y + 1.5, 8, 1.2, 'm') : R(x, y + 1.5, 8, 1.2, 'm') + R(x, y + 4.5, 6, 2.2, (n + i) % 3 ? 'g' : 'r') + R(x, y + 8.2, 9, 1.2, 'm')))
+      + R(88, y + 3.5, 5, 2.2, i === 1 ? 'r' : 'g') + R(86, y + 7, 7, 1.2, 'm') + (y < 31 ? R(1, y + 12.5, 94, 0.3, 'm', 0) : '')),
+    // Statistics B's weeks as months: a row a month with the maps played as a bar, the value and the change.
+    weeksMonths: R(3, 3, 9, 1.2, 'm') + R(28, 3, 12, 1.2, 'm') + R(70, 3, 10, 1.2, 'm') + R(86, 3, 7, 1.2, 'm')
+      + rows([10, 18, 26, 34], (y, i) => R(3, y, 14, 2, 't') + R(28, y + 0.4, 34, 1.2, 'm') + R(28, y + 0.4, [32, 22, 6, 14][i], 1.2, 'b') + R(71, y, 9, 2, 't')
+        + R(86, y, 7, 2, i === 1 ? 'r' : 'g') + (y < 34 ? R(1, y + 4.6, 94, 0.3, 'm', 0) : '')),
     // Exodus profile scores as a list.
     exoList: rows([2, 16, 30], (y, i) => R(2, y + 5.5, 2, 2, 'm', 0.3) + R(7, y + 2, 9, 9, 'art', 1.2) + R(19, y + 3, 27, 2.4, 't') + R(19, y + 7.6, 3, 3, 'bx', 0.5)
       + R(24, y + 8.4, 14, 1.4, 'm') + G(56.6, y + 9, 6.5, third(i)) + R(62, y + 5.5, 7, 2.2, 't') + R(72, y + 5.5, 4, 2.2, 'r') + R(79, y + 5.5, 4.5, 2.2, 't')
@@ -323,6 +331,10 @@
     exoGrid: rows([1, 33, 65], x => R(x, 2, 30, 40, 'card', 2.5) + R(x + 0.3, 2.3, 29.4, 17, 'art', 2.3) + R(x + 2, 4, 3.6, 2.8, 'tag', 0.6) + R(x + 21, 4, 4.5, 3.6, 'gb', 0.8) + G(x + 23.25, 6.9, 3)
       + R(x + 3, 23, 22, 2.2, 't') + R(x + 3, 27.4, 14, 1.4, 'm')
       + R(x + 3, 33.5, 6, 1.1, 'm') + R(x + 3, 36.5, 6.5, 2.2, 't') + R(x + 12, 33.5, 5, 1.1, 'm') + R(x + 12, 36.5, 4, 2.2, 'r') + R(x + 21, 33.5, 6, 1.1, 'm') + R(x + 21, 36.5, 5, 2.2, 'a')),
+    // Exodus profile scores as compact rows, one line a score.
+    exoCompact: rows([2.5, 9, 15.5, 22, 28.5, 35], (y, i) => R(2, y + 1.6, 1.6, 1.6, 'm', 0.3) + G(7.2, y + 4, 4, third(i)) + R(10.5, y, 4.6, 4.6, 'art', 0.6)
+      + R(17.5, y + 1.3, 22, 2, 't') + R(42, y + 1.5, 8, 1.4, 'm') + R(53, y + 0.8, 3, 3, 'bx', 0.5) + R(61, y + 1.3, 7, 2, 't') + R(70.5, y + 1.3, 3.5, 2, 'r')
+      + R(76, y + 1.3, 4.5, 2, 't') + R(82.5, y + 1.3, 4.5, 2, 'a') + R(89, y + 1.5, 5, 1.4, 'm') + (y < 35 ? R(1, y + 5.8, 94, 0.3, 'm', 0) : '')),
     // Exodus style Lines: no panels, sections split by rules, grid cells share their lines.
     lines: R(2, 3, 20, 2.6, 't') + '<path class="aarea" d="M2 19 L2 16 L22 15 L30 10 L52 9 L94 8.5 L94 19 Z"/><path class="aline" d="M2 16 L22 15 L30 10 L52 9 L94 8.5"/>'
       + R(1, 21.5, 94, 0.5, 'm', 0) + R(2, 24.5, 12, 1.8, 't') + '<path class="grid" d="M2 28.5h55M2 35h55M2 41.5h55M2 28.5v13M10 28.5v13M18 28.5v13M26 28.5v13M34 28.5v13M42 28.5v13M50 28.5v13M57 28.5v13"/>'
@@ -352,8 +364,8 @@
   // A setting with `when` shows only while that setting has that value and shows itself (the companion's options go with
   // Christmas effects).
   const fits = s => s.looks.includes(look) && (!s.dev || dev || V[s.key] === true) && (!s.when || (V[s.when[0]] === s.when[1] && fits(X.find(s.when[0]))));
-  // Settings other settings show or hide (when): changing one draws the tab again.
-  const shapes = key => X.SETTINGS.some(s => s.when?.[0] === key);
+  // Settings other settings show or hide (when), a module's options too: changing one draws the tab again.
+  const shapes = key => { let hit = false; X.walk(X.SETTINGS, s => { hit = hit || s.when?.[0] === key; }); return hit; };
   // ─── The Sections layout ───
   // The popup's parts as sections, one open at a time with its own scroll; their heads stay where they are and say
   // what is set. Fewer settings than Tabs: the ones in HIDE stay saved and keep working, and Tabs shows them (Popup
@@ -373,7 +385,7 @@
   ];
   // Options of a module the Sections layout leaves out (Scores view moves to Look as its own row).
   const HIDE = new Set(['options.titleProgression.showProgression', 'options.titleProgression.showHistory', 'options.advancedStats.playstyleTab',
-    'options.advancedStats.scoutingSummary', 'options.advancedStats.performanceBreakdown', 'options.advancedStats.bestMaps', 'options.scoreCards.modDisplay',
+    'options.advancedStats.scoutingSummary', 'options.scoreCards.modDisplay',
     'options.scoreCards.cardBackgrounds', 'options.scoreCards.playerView', 'exodus.chart', 'data.inlineRankingReference', 'options.easterEggs.frequency']);
   // The companions and their sounds show with Christmas effects whether the companion is on or not: None is one of them.
   // Their sounds show once one is chosen.
@@ -724,7 +736,7 @@
       const html = rows.map((r, n) => (r[0] === '|' ? (rows[n + 1] && rows[n + 1][0] !== '|' ? `<h4 class="pr-sub">${esc(r.slice(1))}</h4>` : '') : r)).join('');
       return rows.some(r => r[0] !== '|') ? { ...sec, html } : null;
     }).filter(Boolean);
-    if (!parts.some(p => p.id === section)) section = parts[0].id;
+    if (section && !parts.some(p => p.id === section)) section = parts[0].id;
     body.innerHTML = `<div class="pr-stack">${parts.map(p => `<section class="pr-sec${p.id === section ? ' open' : ''}" data-sec="${p.id}">`
       + `<button type="button" class="pr-head" data-sec-head="${p.id}" aria-expanded="${p.id === section}"><span class="pr-ic">${svg(p.icon)}</span><b>${esc(p.name)}</b><small></small><span class="chev">${svg('chev')}</span></button>`
       + `<div class="pr-in"><div class="items">${p.html}</div></div></section>`).join('')}<p class="pr-empty" hidden>Nothing matches.</p></div>`;
@@ -740,8 +752,9 @@
     if (section === 'data') loadStorageStats();
     if (section === 'extras') loadAtlas();
   }
+  // '' folds the open section.
   function openSection(id) {
-    if (id === section || ![...body.querySelectorAll('.pr-sec')].some(x => x.dataset.sec === id)) return;
+    if (id === section || (id && ![...body.querySelectorAll('.pr-sec')].some(x => x.dataset.sec === id))) return;
     section = id;
     try { localStorage.setItem(SECTION_KEY, id); } catch (_) {}
     body.querySelectorAll('.pr-sec').forEach(x => {
@@ -980,7 +993,7 @@
       if (note) note.innerHTML = syncNote(s);
       // A built-in theme in place of an own one brings back the built-in Exodus style (write(), readAll()).
       if (key === 'popupLayout') { swap(() => {}); return; }
-      if (key === 'data.syncMode' || key.startsWith('companion.') || V['exodus.style'] !== style) render(false);
+      if (shapes(key) || key === 'data.syncMode' || key.startsWith('companion.') || V['exodus.style'] !== style) render(false);
     } else if (s.type === 'checks') {
       const on = V[key].includes(t.dataset.val);
       if (on && V[key].length === 1) { toast('Keep at least one page, or switch to Classic.'); return; }
@@ -997,7 +1010,7 @@
     if (t.dataset.look) return setLook(t.dataset.look);
     if (t.dataset.tab) return setTab(t.dataset.tab);
     if (t.dataset.jump) return jumpTo(+t.dataset.jump);
-    if (t.dataset.secHead) return openSection(t.dataset.secHead);
+    if (t.dataset.secHead) return openSection(t.dataset.secHead === section ? '' : t.dataset.secHead);
     if (t.id === 'find') return toggleSearch(!root.classList.contains('finding'));
     if (t.dataset.egg) return onEggs(t);
     if ('petNone' in t.dataset) return set('modules.companion', false).then(ok => ok && render(false));

@@ -130,28 +130,41 @@ var RhythiaX = RhythiaX || {};
     Vps().save(answered);
   }
 
-  // How a player's current top compares with the players ranked near them (GET /api/player/:id/compare, mode
-  // lock, spin or vr), with online history only: the service's answer, kept for half an hour; { reason: 'off' }
-  // without online history, { reason: 'unknown' } for a player it has no top for, null when it could not be read.
-  // A request on its way is shared (Playstyle and the Scores page can ask for the same player at once).
-  const compareMemo = new Map();
-  const comparePending = new Map();
-  const COMPARE_FRESH_MS = 30 * 60 * 1000;
+  // Answers about one player from the history service, with online history only: the service's answer, kept for half
+  // an hour; { reason: 'off' } without online history, { reason: 'unknown' } for a player it has no top for, null when
+  // it could not be read. A request on its way is shared (the Scores page and Playstyle can ask at once).
+  const playerMemo = new Map();
+  const playerPending = new Map();
+  const PLAYER_FRESH_MS = 30 * 60 * 1000;
+  async function playerAnswer(name, id, ask) {
+    if ((await getSyncMode()) === 'local-only' || !RhythiaX.Net?.fetch || !Vps()) return { available: false, reason: 'off' };
+    const key = `${name}:${id}:${privacyRevision}`, hit = playerMemo.get(key);
+    if (hit && Date.now() - hit.at < PLAYER_FRESH_MS) return hit.body;
+    if (playerPending.has(key)) return playerPending.get(key);
+    const revision = privacyRevision;
+    const request = ask(body => {
+      if (revision !== privacyRevision) return;
+      const now = Date.now();
+      // Keeps only the last half hour's answers (an earlier history choice's keys are never read again).
+      for (const [k, v] of playerMemo) if (now - v.at >= PLAYER_FRESH_MS) playerMemo.delete(k);
+      playerMemo.set(key, { at: now, body });
+    });
+    playerPending.set(key, request);
+    try { return await request; } finally { playerPending.delete(key); }
+  }
+  // How a player's current top compares with the players ranked near them (GET /api/player/:id/compare, mode lock,
+  // spin or vr).
   RhythiaX.fetchVpsCompare = async function (playerId, mode, signal) {
     const id = parseInt(playerId, 10);
     if (!(id > 0) || !['lock', 'spin', 'vr'].includes(mode)) return null;
-    if ((await getSyncMode()) === 'local-only' || !RhythiaX.Net?.fetch || !Vps()) return { available: false, reason: 'off' };
-    const key = `${id}:${mode}:${privacyRevision}`, hit = compareMemo.get(key);
-    if (hit && Date.now() - hit.at < COMPARE_FRESH_MS) return hit.body;
-    if (comparePending.has(key)) return comparePending.get(key);
-    const ask = askCompare(id, mode, key, signal);
-    comparePending.set(key, ask);
-    try { return await ask; } finally { comparePending.delete(key); }
+    return playerAnswer(mode, id, keep => Vps().compare(RhythiaX.Net.fetch, id, mode, signal, keep));
   };
-  function askCompare(id, mode, key, signal) {
-    const revision = privacyRevision;
-    return Vps().compare(RhythiaX.Net.fetch, id, mode, signal, body => { if (revision === privacyRevision) compareMemo.set(key, { at: Date.now(), body }); });
-  }
+  // The Lock top's skills against the players ranked near it (GET /api/player/:id/insight), for Playstyle.
+  RhythiaX.fetchVpsInsight = async function (playerId, signal) {
+    const id = parseInt(playerId, 10);
+    if (!(id > 0)) return null;
+    return playerAnswer('insight', id, keep => Vps().insight(RhythiaX.Net.fetch, id, signal, keep));
+  };
 
   // How one map plays (POST /api/maps/plays with its hash and id, with the key), as Exodus' map page shows it:
   // { state, kind, quantum, tags, stream, jump, tech, nps, peakNps, longestStreamMs, plays: { share, fastestStream,

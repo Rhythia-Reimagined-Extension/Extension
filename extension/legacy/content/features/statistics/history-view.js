@@ -1,6 +1,6 @@
 // Statistics variant B: one value at a time.
 // The value row (Progress cards, or the Rankings row built here) shows the change over the chosen range
-// and picks what the chart shows. Under the chart, weeks are listed one month at a time.
+// and picks what the chart shows. Under the chart, the weeks by month: a calendar or a list of months (the popup's Weeks).
 // Variant A is the older tables in statistics/history-tables.js; the popup's "Statistics variant" picks one.
 var RhythiaX = RhythiaX || {};
 
@@ -304,6 +304,74 @@ RhythiaX.HistoryView = (function () {
     });
   }
 
+  // ---------- weeks and months under the chart ----------
+  const CHEV = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
+  const esc = text => RhythiaX.escapeHtml(text);
+  const mapsText = n => `${fmtNum(n)} ${n === 1 ? 'map' : 'maps'}`;
+  const changeSpan = (key, delta, cls) => `<span class="${cls} ${tone(key, delta)}">${delta === null ? '' : esc(fmtChange(key, delta))}</span>`;
+  const thursdayMonth = mon => { const t = new Date(mon); t.setDate(t.getDate() + 3); return t.getFullYear() * 12 + t.getMonth(); };
+
+  function monthSum(key, month) {
+    const end = month.weeks[0].end, start = month.weeks[month.weeks.length - 1].prev;
+    return {
+      end,
+      played: start ? change('playCount', end.v.playCount, start.v.playCount) : null,
+      delta: start && key !== 'mapsPerWeek' ? change(key, end.v[key], start.v[key]) : null,
+    };
+  }
+  function weekSum(key, week, weeks) {
+    const after = new Date(week.mon);
+    after.setDate(after.getDate() + 7);
+    const current = after > new Date() && week === weeks[0];
+    return { current, quiet: week.played === 0 && !current, delta: key === 'mapsPerWeek' || !week.prev ? null : change(key, week.end.v[key], week.prev.v[key]) };
+  }
+
+  // Months: one row a month under its year, a month opens into its weeks.
+  function monthsHtml(key, label, months, weeks, own) {
+    const sums = months.map(m => monthSum(key, m));
+    const mostMonth = Math.max(1, ...sums.map(x => x.played || 0)), mostWeek = Math.max(1, ...weeks.map(w => w.played || 0));
+    const bar = (n, most) => `<span class="rhythiax-hv2-maps"><span class="rhythiax-hv2-track"><i style="width:${n ? Math.max(2, Math.round(n / most * 100)) : 0}%"></i></span><b>${n === null ? '—' : esc(fmtNum(n))}</b></span>`;
+    let html = `<div class="rhythiax-hv2-cols"><span>Month</span><span>Maps played</span><span>${esc(label)}</span><span>Change</span></div>`, year = null;
+    months.forEach((month, i) => {
+      const sum = sums[i], y = month.d.getFullYear(), open = own.open.has(month.k);
+      if (y !== year) { html += `<div class="rhythiax-hv2-year">${y}</div>`; year = y; }
+      html += `<button type="button" class="rhythiax-hv2-month${open ? ' is-open' : ''}" data-month="${month.k}" aria-expanded="${open}"><span class="rhythiax-hv2-name">${CHEV}${MONTHS[month.d.getMonth()]}<small>${month.weeks.length} ${month.weeks.length === 1 ? 'week' : 'weeks'}</small></span>${bar(sum.played, mostMonth)}<span class="rhythiax-hv2-value">${esc(fmtValue(key, sum.end.v[key]))}</span>${changeSpan(key, sum.delta, 'rhythiax-hv2-change')}</button>`;
+      if (!open) return;
+      html += '<div class="rhythiax-hv2-weeks">' + month.weeks.map(week => {
+        const w = weekSum(key, week, weeks);
+        return `<div class="rhythiax-hv2-week${w.quiet ? ' is-quiet' : ''}"><span class="rhythiax-hv2-name">${esc(weekLabel(week))}${w.current ? '<small>this week</small>' : ''}</span>${bar(week.played, mostWeek)}<span class="rhythiax-hv2-value">${esc(fmtValue(key, week.end.v[key]))}</span>${changeSpan(key, w.delta, 'rhythiax-hv2-change')}</div>`;
+      }).join('') + '</div>';
+    });
+    return html;
+  }
+
+  // Calendar: a month is a row of its weeks, oldest first; weeks still to come stay empty.
+  function calendarHtml(key, months, weeks, own) {
+    const most = Math.max(1, ...weeks.map(w => w.played || 0)), now = new Date();
+    let html = '', year = null;
+    (own.all ? months : months.slice(0, 6)).forEach(month => {
+      const sum = monthSum(key, month), y = month.d.getFullYear();
+      if (y !== year) { html += `<div class="rhythiax-hv2-year">${y}</div>`; year = y; }
+      const first = new Date(month.d.getFullYear(), month.d.getMonth(), 1);
+      first.setDate(first.getDate() + ((4 - first.getDay() + 7) % 7) - 3);
+      const cells = [];
+      for (const mon = first; thursdayMonth(mon) === month.k; mon.setDate(mon.getDate() + 7)) {
+        const week = month.weeks.find(w => w.mon.getTime() === mon.getTime());
+        const when = `<small>${esc(weekLabel(week || { mon: new Date(mon) }))}</small>`;
+        if (!week) { cells.push(`<div class="rhythiax-hv2-cell ${mon > now ? 'is-ahead' : 'is-none'}">${when}${mon > now ? '' : '<span>No record</span>'}</div>`); continue; }
+        const w = weekSum(key, week, weeks);
+        const main = key === 'mapsPerWeek' ? (week.played === null ? '—' : mapsText(week.played)) : w.delta === null ? '—' : fmtChange(key, w.delta);
+        const sub = key === 'mapsPerWeek' ? (w.current ? 'this week' : '') : `${fmtValue(key, week.end.v[key])}${week.played === null ? '' : ` · ${mapsText(week.played)}`}`;
+        cells.push(`<div class="rhythiax-hv2-cell${w.quiet ? ' is-quiet' : ''}${w.current ? ' is-now' : ''}">${when}<b class="${key === 'mapsPerWeek' ? '' : tone(key, w.delta)}">${esc(main)}</b><span>${esc(sub)}</span><i style="--p:${(week.played || 0) / most}"></i></div>`);
+      }
+      while (cells.length < 5) cells.push('<div class="rhythiax-hv2-cell is-blank"></div>');
+      html += `<div class="rhythiax-hv2-row"><div class="rhythiax-hv2-mname">${MONTHS[month.d.getMonth()]}</div>${cells.join('')}<div class="rhythiax-hv2-msum">${changeSpan(key, sum.delta, 'rhythiax-hv2-change')}<small>${sum.played === null ? '' : esc(mapsText(sum.played))}</small></div></div>`;
+    });
+    if (months.length > 6) html += `<button type="button" class="rhythiax-hv2-more" data-all>${own.all ? 'Show the last 6 months' : `Show all ${months.length} months`}</button>`;
+    return html;
+  }
+  const weeksHtml = (look, key, label, months, weeks, own) => (look === 'months' ? monthsHtml(key, label, months, weeks, own) : calendarHtml(key, months, weeks, own));
+
   // ---------- pane ----------
   // recentOnly: the online part holds only the service's last days (history-tables.js HISTORY_RECENT_ONLY_NOTE).
   function render(container, { kind, history, grid, couldNotReachCloud = false, recentOnly = false }) {
@@ -312,7 +380,7 @@ RhythiaX.HistoryView = (function () {
     const days = toDays(history, keys);
     const weeks = toWeeks(days);
     const months = toMonths(weeks);
-    const own = container._rhythiaxHv2 || (container._rhythiaxHv2 = { months: 1 });
+    const own = container._rhythiaxHv2 || (container._rhythiaxHv2 = { open: new Set(months.length ? [months[0].k] : []), all: false });
 
     const wrap = document.createElement('div');
     wrap.className = `rhythiax-hv2 rhythiax-inline-${kind === 'rankings' ? 'rank' : 'progress'}-history`;
@@ -379,37 +447,7 @@ RhythiaX.HistoryView = (function () {
       chart.setAttribute('aria-label', `${metricOf(key).label}, ${state.range}`);
       drawChart(chart, points, key, labelFor);
 
-      const today = new Date();
-      const shown = Math.min(own.months, months.length);
-      let html = '';
-      months.slice(0, shown).forEach(month => {
-        const end = month.weeks[0].end;
-        const start = month.weeks[month.weeks.length - 1].prev;
-        let sum = '';
-        if (key === 'mapsPerWeek') {
-          const played = start ? change('playCount', end.v.playCount, start.v.playCount) : null;
-          if (played !== null) sum = `${fmtNum(played)} ${played === 1 ? 'map' : 'maps'} <span class="rhythiax-hv2-per">played</span>`;
-        } else if (start) {
-          const delta = change(key, end.v[key], start.v[key]);
-          sum = `<span class="${tone(key, delta)}">${RhythiaX.escapeHtml(fmtChange(key, delta))}</span> <span class="rhythiax-hv2-per">this month</span>`;
-        }
-        html += `<div class="rhythiax-hv2-month"><div class="rhythiax-hv2-month-head"><span class="rhythiax-hv2-month-name">${MONTHS[month.d.getMonth()]} ${month.d.getFullYear()}</span><span class="rhythiax-hv2-per">${month.weeks.length} ${month.weeks.length === 1 ? 'week' : 'weeks'}</span><span class="rhythiax-hv2-month-sum">${sum}</span></div>`;
-        month.weeks.forEach(week => {
-          const weekEnd = new Date(week.mon);
-          weekEnd.setDate(weekEnd.getDate() + 7);
-          const current = weekEnd > today && week === weeks[0];
-          const quiet = week.played === 0 && !current;
-          const note = week.played === null ? '' : current && !week.played ? 'this week' : quiet ? 'no plays' : `${fmtNum(week.played)} ${week.played === 1 ? 'map' : 'maps'}`;
-          const value = key === 'mapsPerWeek' ? (week.played === null ? '—' : fmtNum(week.played)) : fmtValue(key, week.end.v[key]);
-          const delta = key === 'mapsPerWeek' || !week.prev ? null : change(key, week.end.v[key], week.prev.v[key]);
-          html += `<div class="rhythiax-hv2-week${quiet ? ' is-quiet' : ''}"><span class="rhythiax-hv2-when"><b>${RhythiaX.escapeHtml(weekLabel(week))}</b>${RhythiaX.escapeHtml(note)}</span><span class="rhythiax-hv2-value">${RhythiaX.escapeHtml(value)}</span><span class="rhythiax-hv2-change ${tone(key, delta)}">${delta === null ? '' : RhythiaX.escapeHtml(fmtChange(key, delta))}</span></div>`;
-        });
-        html += '</div>';
-      });
-      const next = months[shown];
-      if (next) html += `<button type="button" class="rhythiax-hv2-more" data-more>Show ${MONTHS[next.d.getMonth()]} ${next.d.getFullYear()}</button>`;
-      else if (shown > 1) html += `<button type="button" class="rhythiax-hv2-more" data-less>Show only ${MONTHS[months[0].d.getMonth()]}</button>`;
-      RhythiaX.setMarkup(list, html);
+      RhythiaX.setMarkup(list, weeksHtml(RhythiaX.moduleOptionSettings.statHistory?.weeks, key, metricOf(key).label, months, weeks, own));
     }
 
     const select = key => {
@@ -428,8 +466,9 @@ RhythiaX.HistoryView = (function () {
       update();
     });
     list.addEventListener('click', event => {
-      if (event.target.closest('[data-more]')) own.months++;
-      else if (event.target.closest('[data-less]')) own.months = 1;
+      const month = event.target.closest('[data-month]');
+      if (month) { const k = Number(month.dataset.month); if (!own.open.delete(k)) own.open.add(k); }
+      else if (event.target.closest('[data-all]')) own.all = !own.all;
       else return;
       event.stopPropagation();
       update();
@@ -454,5 +493,5 @@ RhythiaX.HistoryView = (function () {
     container.replaceChildren(wrap);
   }
 
-  return { RANGES, KINDS, state, toDays, baseFor, change, tone, fmtValue, fmtChange, toWeeks, toMonths, render, clearCards };
+  return { RANGES, KINDS, state, toDays, baseFor, change, tone, fmtValue, fmtChange, toWeeks, toMonths, weeksHtml, render, clearCards };
 })();

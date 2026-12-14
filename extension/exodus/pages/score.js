@@ -2,7 +2,8 @@
 // Reimagined for Rhythia — Exodus score page
 // =============================================
 // /score/:id: the play, how it stands on its map, Rhythia's replay player (laid over a slot
-// by the shell) and how the map plays (from the history service).
+// by the shell), on the player's own play every speed of the map (Insight's model) and how the map plays (from the
+// history service).
 
 var RhythiaX = RhythiaX || {};
 
@@ -16,7 +17,7 @@ function score(host, ctx) {
   const R = host.shadowRoot, ac = new AbortController(), sig = {signal: ac.signal}, $ = s => R.querySelector(s);
   const ui = shell(R, sig);
   const id = ctx.id;
-  const S = {d: null, hist: undefined, allowed: false, plays: undefined, playsErr: '', enter: true, dock: null, live: false, speed: 0};
+  const S = {d: null, hist: undefined, allowed: false, plays: undefined, playsErr: '', enter: true, dock: null, live: false, speed: 0, again: null};
 
   function hero(d) {
     // The score as data.js keeps it carries no letter of Rhythia's own; a play marked as failed is F.
@@ -87,6 +88,24 @@ function score(host, ctx) {
       : p?.state === 'done' ? playsHtml(p, d.score.speed || 1) : playsMissing(p);
     return `<section class="container v-sec" id="v-plays-sec"><div class="sec-head"><div><h2>What the map asks</h2><p class="lede">${playsNote}${d.score.speed !== 1 ? ` Speeds are shown at this play’s ${fmt(d.score.speed, 2)}×.` : ''}</p></div>${d.map ? `<a class="v-more" href="/maps/${esc(d.map.id)}">Map page →</a>` : ''}</div>${body}</section>`;
   }
+  // Every speed: on the player's own Lock score, Insight's model of each speed of the map (ExodusData.insight), for
+  // the maps its Play again picks. Folded until opened.
+  function hard(p) {
+    return p >= 40 ? ['up', 'Within reach'] : p >= 20 ? ['mid', 'Hard'] : p >= 10 ? ['', 'Needs a good day'] : ['even', 'Out of reach'];
+  }
+  function againSec() {
+    const m = S.again;
+    if (!m) return '<div id="v-again" hidden></div>';
+    const rows = m.speeds.map(r => {
+      const mine = r.speed === m.best.speed, [cls, text] = hard(r.chance), out = !mine && (r.beyond || r.chance < 10);
+      const label = mine ? 'Your best' : r.beyond ? 'Nobody passes with that many misses' : text;
+      return `<div class="v-row ${mine ? 'me' : out ? 'out' : ''}"><b class="num">${fmt(r.speed, 2)}×</b><span class="v-hw ${mine ? '' : r.beyond ? 'even' : cls}">${label}</span>
+        <span class="v-chance num"><i><i style="width:${Number(r.chance)}%"></i></i><span>${fmt(r.chance)}%</span></span><span class="num mi">${fmt(r.misses[0])}-${fmt(r.misses[2])}</span>
+        <span class="num">${fmt(r.rp)}</span><span class="num ${r.gain > 0 && !out ? 'gain' : 'dim'}">${r.gain > 0 ? `+${fmt(r.gain)}` : '—'}</span></div>`;
+    }).join('');
+    return `<section class="container v-sec" id="v-again"><details class="v-spd"><summary><h2>Every speed</h2><span class="cap">Your best here: ${fmt(m.best.rp)} RP at ${fmt(m.best.speed, 2)}×, ${fmt(m.best.misses)} misses</span></summary>
+      <div class="panel v-table"><div class="v-cols"><span>Speed</span><span>How hard</span><span>Pass a try</span><span class="mi">Misses</span><span>RP</span><span>Total</span></div>${rows}</div></details></section>`;
+  }
   function topSec(d) {
     if (!d.top.length) return '';
     const s = d.score, rows = d.top.slice(0, 5);
@@ -100,7 +119,7 @@ function score(host, ctx) {
     morph($('#hero'), hero(d));
     morph($('#body'), `<div class="v-page ${S.enter ? 'enter' : ''}">
       <section class="container v-sec"><div class="sec-head"><div><h2>Replay</h2></div></div>${slot()}${speedBar()}</section>
-      ${playsSec(d)}${topSec(d)}<div style="height:96px"></div></div>`);
+      ${againSec()}${playsSec(d)}${topSec(d)}<div style="height:96px"></div></div>`);
     S.dock?.release();
     S.dock = ctx.dock($('#v-dock'));
     if (S.enter && !REDUCED) requestAnimationFrame(() => requestAnimationFrame(() => { const fg = R.querySelector('.v-ring .fg'); if (fg) fg.style.strokeDashoffset = fg.style.getPropertyValue('--off'); }));
@@ -139,6 +158,7 @@ function score(host, ctx) {
     S.enter = false;
     // The day around the play, from the community history, and how the map plays: neither waits for the other.
     const plays = loadPlays(d);
+    loadAgain(d);
     S.allowed = await Data().historyAllowed().catch(() => false);
     if (S.allowed) { S.hist = await Data().historyOf(d.score.userId, ac.signal).catch(() => null); }
     if (!ac.signal.aborted) morph($('#v-stand'), strip(d));
@@ -150,6 +170,15 @@ function score(host, ctx) {
     S.playsErr = '';
     try { S.plays = await Data().mapPlays(d.map?.hash || d.score.hash, d.map?.id, ac.signal, d.map?.file); } catch (err) { if (ac.signal.aborted) return; S.playsErr = err.message || 'The history service did not answer.'; }
     if (!ac.signal.aborted) redraw('#v-plays-sec', playsSec(d));
+  }
+  async function loadAgain(d) {
+    if (d.mode !== 'normal' || !d.map || RhythiaX.ExodusPrefs?.modules?.nearRank === false) return;
+    const me = await Data().signedIn(ac.signal);
+    if (ac.signal.aborted || !me || String(me.id) !== String(d.score.userId)) return;
+    const a = await Data().insight(me.id, ac.signal).catch(() => null);
+    if (ac.signal.aborted) return;
+    S.again = a?.again?.find(m => String(m.id) === String(d.map.id)) || null;
+    if (S.again) redraw('#v-again', againSec());
   }
   R.addEventListener('click', e => {
     if (e.target.closest('[data-native-x]')) return ctx.showNative();

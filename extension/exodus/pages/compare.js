@@ -20,7 +20,7 @@ const cssUrl = x => RhythiaX.ExodusKit.cssUrl(x);
 
 /* ── Compare (live Rhythia API) — duel, radar and shared-map clashes, as in the extension ── */
 // searchSeq and pickSeq: an answer counts only if no newer search or pick (or a close or reopen) came since.
-const cmp = {timer: 0, other: null, ref: 0, q: '', filter: 'all', sort: 'delta', shown: 20, sty: new Map(), styAc: null, styDone: 0, styTotal: 0, styOff: false, searchSeq: 0, pickSeq: 0};
+const cmp = {timer: 0, other: null, ref: 0, q: '', filter: 'all', sort: 'delta', shown: 20, sty: new Map(), styAc: null, styDone: 0, styTotal: 0, styOff: false, sk: null, searchSeq: 0, pickSeq: 0};
 const api = (name, body) => RhythiaX.ExodusData.post(name, body);
 const gone = () => sig.signal.aborted || !$('#cmp')?.open;
 // Leaving the profile stops the map types still being asked for the window.
@@ -109,9 +109,10 @@ async function pick(id) {
     const [p, sc] = await Promise.all([api('getProfile', {session: '', id: Number(id)}), api('getUserScores', {session: '', id: Number(id), limit: 100})]);
     // Closed, reopened or another player picked meanwhile: this answer is not drawn.
     if (seq !== cmp.pickSeq || gone()) return;
-    Object.assign(cmp, {other: {u: p.user, top: prepare(sc.top, true)}, ref: 0, q: '', filter: 'all', sort: 'delta', shown: 20});
+    Object.assign(cmp, {other: {u: p.user, top: prepare(sc.top, true)}, ref: 0, q: '', filter: 'all', sort: 'delta', shown: 20, sk: null});
     renderCompare(true);
     loadKinds();
+    loadStars(seq);
   } catch (e) { if (seq === cmp.pickSeq && !gone()) body.innerHTML = `<div class="empty"><b>Could not load this player</b>${esc(e.message)}</div>`; }
 }
 function battle() {
@@ -156,6 +157,26 @@ function loadKinds() {
   RhythiaX.ExodusData.mapStyles(ids, ac.signal, (done, total) => { cmp.styDone = done; cmp.styTotal = total; later(); })
     .then(map => { if (ac.signal.aborted) return; cmp.sty = map; cmp.styTotal = 0; paintKinds(); })
     .catch(() => { if (!ac.signal.aborted) { cmp.styTotal = 0; paintKinds(); } });
+}
+// Both players' star rating per kind from the history service's insight answer (ExodusData.insight: online history,
+// top 5,000; the profile's own is usually kept from Playstyle), for Who is better at what.
+const SKILL = RhythiaX.GameTerms.SKILLS;
+function loadStars(seq) {
+  Promise.all([U.id, cmp.other.u.id].map(id => RhythiaX.ExodusData.insight(id, sig.signal).catch(() => null))).then(sk => {
+    if (seq !== cmp.pickSeq || gone() || !sk.some(d => d?.skills)) return;
+    cmp.sk = sk;
+    const sum = $('#cmp-sum'), m = model();
+    if (sum) sum.outerHTML = summary(m, kinds(m));
+  });
+}
+function starsBlock(m) {
+  const order = [m.me, m.them], of = i => Object.fromEntries((cmp.sk[i]?.skills || []).map(s => [s.key, s.stars]));
+  const v = order.map(of), keys = Object.keys(SKILL).filter(k => v.some(x => x[k] != null));
+  if (!keys.length) return '';
+  const cell = (x, y, i) => { const hi = x != null && y != null && x - y >= .05, p = m.P[order[i]];
+    return `<em class="num ${hi ? 'lead' : ''}" style="${hi ? `color:${p.t}` : ''}">${x != null ? `★ ${fmt(x, 2)}` : '—'}</em>`; };
+  return `<div class="k-grid sum-stars"><span class="h">Star rating</span>${order.map(i => `<span class="h" style="color:${m.P[i].t}">${esc(m.P[i].u.username)}</span>`).join('')}
+    ${keys.map(k => `<small data-tip="<b>${SKILL[k][0]}</b><small>${SKILL[k][1]}</small>">${SKILL[k][0]}</small>${cell(v[0][k], v[1][k], 0)}${cell(v[1][k], v[0][k], 1)}`).join('')}</div>`;
 }
 function paintKinds() {
   const sum = $('#cmp-sum'), sty = $('#cmp-style');
@@ -219,6 +240,7 @@ function summary(m, K) {
     ${items.length ? `<ul class="sum-list">${items.map(x => { const p = m.P[x.who];
       return `<li style="--pc:${p.c};--pt:${p.t}"><header><b>${x.title}</b><em>${esc(p.u.username)}</em></header><span>${x.why}</span></li>`; }).join('')}</ul>`
       : '<p class="cap">No clear lead either way.</p>'}
+    ${cmp.sk ? starsBlock(m) : ''}
     ${cmp.styTotal ? '<p class="cap">Map types are still loading.</p>' : ''}</div>`;
 }
 function styleBlock(m, K) {
@@ -384,6 +406,9 @@ dialog.cmp.picking{width:min(620px,calc(100vw - 32px))}
 .sum-list header em{flex:none;font-style:normal;font-size:12px;font-weight:700;color:var(--pt)}
 .sum-list span b{color:var(--text);font-weight:650}
 .cmp-sum > .cap,.cmp-style > .cap{margin:14px 0 0}
+.sum-stars{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
+.sum-stars .h:first-child{max-width:none;text-align:left;color:var(--muted)}
+.sum-stars .h{max-width:120px}
 /* Compare: playstyle, map types in each top 100 */
 .ps-rows{display:flex;flex-direction:column;gap:10px}
 .ps-row{display:grid;grid-template-columns:120px minmax(0,1fr) 190px;gap:14px;align-items:center}

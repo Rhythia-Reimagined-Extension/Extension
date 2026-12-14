@@ -31,7 +31,7 @@ const NEAR_SORTS = [['players', 'Most players'], ['stars', 'Difficulty'], ['rp',
 const NEAR_BY = {players: m => m.players, stars: m => m.stars || 0, rp: m => m.rp || 0, length: m => m.length || 0};
 const NEAR_PER_PAGE = 30;
 const NEAR_KINDS = ['jump', 'stream', 'tech', 'varied'];
-const NEAR_TOP = 5000;
+const NEAR_TOP = RhythiaX.ExodusKit.NEAR_TOP;
 const ON = k => RhythiaX.ExodusPrefs?.modules?.[k] !== false;
 const VIEWS = () => [['all', 'All maps'], ...(ON('mapSearch') ? [['type', 'Reimagined Search']] : []), ...(ON('nearRank') ? [['near', 'Near your rank']] : [])];
 const defaultSort = view => (view === 'near' ? 'players' : 'newest');

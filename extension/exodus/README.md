@@ -99,10 +99,8 @@ Rhythia's `window.scrollTo` calls are left out. On Back and Forward `core/shell.
 for that history entry (`keepPlace`, `goToPlace`: it waits up to 4 s for the page to be tall enough, and anything
 the player does ends the wait) and stamps again; an entry with no place kept loses the stamp and is left to Rhythia.
 
-Rhythia's events on Home (`events()` in `pages/home.js`): Community Votes shows from Rhythia's own answer while
-its voting is open, and its button opens Exodus' voting window (`votes()`, Rhythia's `yearlyAwards` through
-`awards`, `awardsSearch` and `saveAwards` in `core/data.js`). An event Rhythia runs without a place on its site
-is one entry in `NOTED_EVENTS` with its last moment; delete the entry once that has passed. None shows when the
+Rhythia's events on Home (`events()` in `pages/home.js`): an event Rhythia runs without a place on its site is
+one entry in `NOTED_EVENTS` with its last moment; delete the entry once that has passed. None shows when the
 popup's "Rhythia events on Home" (`exodus.events`) is off or the player hid that event
 (`rhythiax_exodus_events_hidden` in localStorage).
 
@@ -115,7 +113,7 @@ popup's "Rhythia events on Home" (`exodus.events`) is off or the player hid that
 | `pages/profile-hero.js` | The profile's top and intro: hero, About and its editor, showcase, friends; the intro draws the Title panel. |
 | `pages/profile-title.js` | The profile's Title panel beside About: the title, what the next one or Grandmaster needs, and the way there in the popup's Title look (Road, Ring or Track). |
 | `pages/profile-stats.js` | The profile's Progress and Rankings panes and the activity calendar. |
-| `pages/profile-playstyle.js` | The profile's Playstyle pane (the top 100: figures, map types, speed and grades, best plays) and what Progress shows under Activity: momentum and its status guide, the 14-day figures, Month in review, In your game. |
+| `pages/profile-playstyle.js` | The profile's Playstyle pane (the Lock top's skills against the players ranked near it, from the history service; without it, the map types of the top 100) and what Progress shows under Activity: momentum and its status guide, the 14-day figures, Month in review, In your game. |
 | `pages/profile-scores.js` | The profile's score lists, their search, filters and menu, and the Scores page's chart. |
 | `pages/profile-tabs.js` | The profile's Maps, Skins and Inventory tabs (the owner equips items and tints a name colour there). |
 | `pages/profile-style.js` | The profile's CSS, loaded right after the part files. |

@@ -7,7 +7,7 @@ A fresh look and more useful player profiles for [Rhythia](https://rhythia.com),
 - Compare players and customize score cards.
 - Turn individual features on or off in the extension popup.
 - Choose Classic, which adds to Rhythia's own pages, or the experimental Exodus look with its own pages.
-- Connect to Atlas for Rhythia, a desktop app (alpha) for your maps, to install maps from Rhythia's pages.
+- Connect to Atlas for Rhythia, a desktop app for your maps, to install maps from Rhythia's pages.
 
 ## Get started
 

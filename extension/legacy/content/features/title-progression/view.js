@@ -122,9 +122,9 @@ RhythiaX.TitleProgression = RhythiaX.TitleProgression || {};
   const { percent } = RhythiaX.GameTerms;
   const NEED = ['0 RP', '1,500 RP', '2,500 RP', '5,000 RP', 'Above 10,000 RP', 'Top 30'];
   const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
-  const fmt = (n, d = 0) => Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+  const fmt = RhythiaX.formatFixed;
   const fmtUp = n => fmt(Math.max(0, Math.ceil(n)));
-  const esc = s => (RhythiaX.escapeHtml ? RhythiaX.escapeHtml(String(s)) : String(s));
+  const esc = s => RhythiaX.escapeHtml(String(s));
   const ink = t => (t.id === 'grandmaster' ? 'var(--rhythiax-text-strong, #fff)' : t.c);
   const art = id => `/titles/${id}.png`;
   // The parts of the line, as in Exodus: the RP titles by what they need, then Grandmaster's part.
@@ -208,8 +208,7 @@ RhythiaX.TitleProgression = RhythiaX.TitleProgression || {};
   function renderBar(rp, rank, from, inactive, p30 = 0) {
     const st = standing(rp, rank, p30), t = TITLES[st.i], g = goal(rp, rank, st, p30, inactive);
     const start = from ? { rp: from.rp, rank: from.rank ?? rank } : { rp: 0, rank: st.i === 5 ? 31 : rank };
-    const slots = st.i === 5 ? Math.min(27, 31 - rank) : 0;
-    return `<div class="rhythiax-track rhythiax-tbar${!rank && st.i === 4 ? ' is-out' : ''}" data-rp="${rp}" data-rank="${rank || 0}" data-from-rp="${start.rp}" data-from-rank="${start.rank || 0}" data-p30="${p30 || ''}" data-inactive="${inactive ? 1 : 0}" data-slots="${slots}">
+    return `<div class="rhythiax-track rhythiax-tbar${!rank && st.i === 4 ? ' is-out' : ''}" data-rp="${rp}" data-rank="${rank || 0}" data-from-rp="${start.rp}" data-from-rank="${start.rank || 0}" data-p30="${p30 || ''}" data-inactive="${inactive ? 1 : 0}">
         <div class="rhythiax-track-head">
           <img class="rhythiax-track-icon" src="${art(t.id)}" alt="">
           <div class="rhythiax-track-who"><b class="rhythiax-track-name" style="color:${ink(t)}">${esc(t.name)}</b>
@@ -258,7 +257,7 @@ RhythiaX.TitleProgression = RhythiaX.TitleProgression || {};
     if (q('.rhythiax-track-k')) q('.rhythiax-track-k').textContent = g.k;
     if (q('.rhythiax-track-big')) { q('.rhythiax-track-big').textContent = g.big; q('.rhythiax-track-big').style.color = g.c; }
     if (q('.rhythiax-track-sm')) q('.rhythiax-track-sm').textContent = g.sm;
-    if (q('.rhythiax-track-say')) RhythiaX.setMarkup ? RhythiaX.setMarkup(q('.rhythiax-track-say'), barLine(rp, rank, st, p30, inactive)) : (q('.rhythiax-track-say').innerHTML = barLine(rp, rank, st, p30, inactive));
+    if (q('.rhythiax-track-say')) RhythiaX.setMarkup(q('.rhythiax-track-say'), barLine(rp, rank, st, p30, inactive));
   }
 
   // 6. MAIN BUILDER: BUILDS THE COMPLETE HTML COMPONENT
@@ -267,8 +266,8 @@ RhythiaX.TitleProgression = RhythiaX.TitleProgression || {};
     const rank = Domain.parseRank(playerData?.globalRank);
     const summary = Domain.getStatusSummary(rp, rank);
 
-    const showProgression = RhythiaX.isModuleOptionEnabled ? RhythiaX.isModuleOptionEnabled('titleProgression', 'showProgression') : true;
-    const showHistory = RhythiaX.isModuleOptionEnabled ? RhythiaX.isModuleOptionEnabled('titleProgression', 'showHistory') : true;
+    const showProgression = RhythiaX.isModuleOptionEnabled('titleProgression', 'showProgression');
+    const showHistory = RhythiaX.isModuleOptionEnabled('titleProgression', 'showHistory');
 
     let effectiveView = activeView;
     if (!showProgression && showHistory) {
@@ -280,7 +279,7 @@ RhythiaX.TitleProgression = RhythiaX.TitleProgression || {};
     const isMapActive = effectiveView === 'map';
 
     return `
-      <div class="rhythiax-title-progression-component" data-view="${effectiveView}" data-rank-title="${RhythiaX.escapeHtml(summary.title)}">
+      <div class="rhythiax-title-progression-component" data-view="${effectiveView}">
         <!-- Card Header -->
         <div class="rhythiax-title-progression-header">
           <div class="rhythiax-header-title">
@@ -327,7 +326,6 @@ RhythiaX.TitleProgression = RhythiaX.TitleProgression || {};
   // Export View
   RhythiaX.TitleProgression.View = {
     renderHistoryView,
-    renderBar,
     paintTrack,
     words,
     buildTitleProgressionCard

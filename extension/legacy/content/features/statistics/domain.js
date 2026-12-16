@@ -2,26 +2,20 @@
 var RhythiaX = RhythiaX || {};
 
 (function () {
-  function number(value) {
-    const parsed = RhythiaX.parseLocalizedNumber
-      ? RhythiaX.parseLocalizedNumber(value)
-      : Number.parseFloat(String(value ?? '').replace(/,/g, '').replace('%', ''));
-    return Number.isFinite(parsed) ? parsed : 0;
-  }
   function averageAccuracy(scores, player) {
     const raw = String(player?.avgAccuracy ?? '').trim();
     if (raw) {
-      const parsed = number(raw);
-      const value = RhythiaX.normalizeDataMetricValue ? RhythiaX.normalizeDataMetricValue('avgAccuracy', parsed) : parsed;
+      const parsed = RhythiaX.parseLocalizedNumber(raw);
+      const value = RhythiaX.normalizeDataMetricValue('avgAccuracy', parsed);
       if (value !== null && value !== undefined) return value.toFixed(2);
     }
-    const values = scores.map(score => number(score.accuracy)).filter(value => value > 0);
+    const values = scores.map(score => RhythiaX.parseLocalizedNumber(score.accuracy)).filter(value => value > 0);
     return values.length ? (values.reduce((sum, value) => sum + value, 0) / values.length).toFixed(2) : '—';
   }
   function mapsPerWeek(playCount, hereSince) {
     const parsedPlay = Number(playCount);
-    const weeks = RhythiaX.weeksSince ? RhythiaX.weeksSince(hereSince) : 0;
+    const weeks = RhythiaX.weeksSince(hereSince);
     return weeks > 0 && parsedPlay > 0 ? (parsedPlay / weeks).toFixed(1) : '—';
   }
-  RhythiaX.StatisticsDomain = { number, averageAccuracy, mapsPerWeek };
+  RhythiaX.StatisticsDomain = { averageAccuracy, mapsPerWeek };
 })();

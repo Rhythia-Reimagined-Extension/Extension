@@ -37,11 +37,10 @@ RhythiaX.VpsHistoryCache = {
 
 function readVpsHistoryCache(id) {
   return new Promise(resolve => {
-    if (typeof chrome === 'undefined' || !chrome.storage?.local) return resolve(null);
     try {
       const key = `${VPS_HISTORY_CACHE_PREFIX}${id}`;
       chrome.storage.local.get(key, result => {
-        resolve(chrome.runtime?.lastError ? null : result?.[key] || null);
+        resolve(chrome.runtime.lastError ? null : result?.[key] || null);
       });
     } catch (_) { resolve(null); }
   });
@@ -54,13 +53,12 @@ function vpsHistoryCacheAge(entry, now) {
 }
 
 function writeVpsHistoryCache(id, data, fetchedAt, lastSuccessAt) {
-  if (typeof chrome === 'undefined' || !chrome.storage?.local) return Promise.resolve(false);
   const entry = { fetchedAt, lastSuccessAt, data };
   if (JSON.stringify(entry).length > VPS_HISTORY_CACHE_MAX_BYTES) return Promise.resolve(false);
   return new Promise(resolve => {
     try {
       chrome.storage.local.set({ [`${VPS_HISTORY_CACHE_PREFIX}${id}`]: entry }, () => {
-        if (chrome.runtime?.lastError) return resolve(false);
+        if (chrome.runtime.lastError) return resolve(false);
         resolve(true);
         const prune = all => {
           const entries = Object.entries(all || {})
@@ -71,17 +69,8 @@ function writeVpsHistoryCache(id, data, fetchedAt, lastSuccessAt) {
             .map(([key]) => key);
           if (obsolete.length) chrome.storage.local.remove([...new Set(obsolete)]);
         };
-        try {
-          // Only the cache's own keys are read where data-repository.js offers that lookup.
-          if (typeof RhythiaX.dataStorageGetPrefixed === 'function') {
-            Promise.resolve(RhythiaX.dataStorageGetPrefixed(VPS_HISTORY_CACHE_PREFIX)).then(prune).catch(() => {});
-          } else {
-            chrome.storage.local.get(null, all => {
-              if (chrome.runtime?.lastError) return;
-              prune(all);
-            });
-          }
-        } catch (_) {}
+        // Only the cache's own keys are read where the browser can list key names (shared/data/data-repository.js).
+        RhythiaX.dataStorageGetPrefixed(VPS_HISTORY_CACHE_PREFIX).then(prune).catch(() => {});
       });
     } catch (_) { resolve(false); }
   });
@@ -101,7 +90,7 @@ async function settleVpsHistory(id, data, cached, state, revision) {
   const now = Date.now();
   state.freshUntil = now + VPS_HISTORY_CACHE_TTL_MS;
   if (data?.unavailable) {
-    RhythiaX.PlaystyleLoader?.invalidatePlayer?.(id);
+    RhythiaX.PlaystyleLoader.invalidatePlayer(id);
     invalidateVisibleHistory(id);
     await writeVpsHistoryCache(id, null, now, 0);
     return null;
@@ -120,7 +109,7 @@ async function settleVpsHistory(id, data, cached, state, revision) {
   if (data) state.freshUntil = now + VPS_HISTORY_CACHE_FRESH_MS;
   await writeVpsHistoryCache(id, usableData, now, data ? now : cached?.lastSuccessAt || cached?.fetchedAt);
   if (revision !== historyCacheRevision) {
-    if (typeof chrome !== 'undefined') chrome.storage?.local?.remove(`${VPS_HISTORY_CACHE_PREFIX}${id}`);
+    chrome.storage.local.remove(`${VPS_HISTORY_CACHE_PREFIX}${id}`);
     return null;
   }
   return usableData;
@@ -136,20 +125,18 @@ async function keepLateVpsHistory(id, data, cached, revision) {
   if (!value || revision !== historyCacheRevision) return;
   state.promise = Promise.resolve(value);
   RhythiaX._vpsPlayerHistoryCache.set(id, state);
-  RhythiaX.PlaystyleLoader?.invalidatePlayer?.(id);
-  if (currentHistoryPlayerId() === String(id)) scheduleVisibleHistoryRedraw();
+  RhythiaX.PlaystyleLoader.invalidatePlayer(id);
+  if (RhythiaX.PageRouteContext.playerId() === String(id)) scheduleVisibleHistoryRedraw();
 }
 
 async function getCachedVpsHistory(playerId) {
   const id = Number(playerId);
   if (!Number.isSafeInteger(id) || id <= 0) return null;
   const revision = historyCacheRevision;
-  const mode = typeof RhythiaX.getVpsSyncMode === 'function' ? await RhythiaX.getVpsSyncMode()
-    : typeof RhythiaX.getDataSettings === 'function' ? (await RhythiaX.getDataSettings())?.syncMode : 'hybrid';
+  const mode = await RhythiaX.getVpsSyncMode();
   if (mode === 'local-only' || revision !== historyCacheRevision) return null;
   const existing = RhythiaX._vpsPlayerHistoryCache.get(id);
   if (existing && (existing.pending || Date.now() < existing.freshUntil)) return existing.promise;
-  if (typeof RhythiaX.fetchVpsPlayerHistory !== 'function') return null;
   const state = { pending: true, freshUntil: 0, promise: null };
   const promise = (async () => {
     const cached = await readVpsHistoryCache(id);
@@ -172,10 +159,6 @@ async function getCachedVpsHistory(playerId) {
   return promise;
 }
 
-function dataUiDateMinusDays(dateText, days) {
-  return RhythiaX.subtractDaysFromDate ? RhythiaX.subtractDaysFromDate(dateText, days) : '';
-}
-
 function buildMergedRankHistory(vpsHistory, localRecord) {
   const latestOpen = localRecord?.history?.openDay?.captures?.slice(-1)[0];
   const todayDate = latestOpen?.date || new Date().toISOString().slice(0, 10);
@@ -183,7 +166,7 @@ function buildMergedRankHistory(vpsHistory, localRecord) {
 
   const contextPlayer = RhythiaX.profileHistoryContext?.player;
   const hereSince = contextPlayer?.created_at != null ? new Date(contextPlayer.created_at)
-    : contextPlayer?.id != null ? null : RhythiaX.extractHereSince?.();
+    : contextPlayer?.id != null ? null : RhythiaX.extractHereSince();
   const hereSinceDate = hereSince ? new Date(hereSince) : null;
 
   // 1. Add closed daily history from local storage

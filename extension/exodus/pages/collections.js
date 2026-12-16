@@ -15,7 +15,7 @@ const {SITE, Data, ATLAS_MARK, esc, cssUrl, fmt, REDUCED, pager, spreadHtml, hou
 // name, description and Is List (a ranked list instead of a grid) for one's own; a confirm before removing.
 // done(result) runs after Rhythia saved it.
 function collectionDialog(R, sig, {kind, d = {}, toast, done}) {
-  const {esc} = RhythiaX.ExodusKit, dlg = R.getElementById('cmp');
+  const dlg = R.getElementById('cmp');
   const F = {title: d.title || '', description: d.description || '', isList: Boolean(d.isList), busy: false};
   const close = '<button class="iconbtn" type="button" data-cd-close aria-label="Close"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button>';
   const html = () => kind === 'remove'
@@ -27,8 +27,8 @@ function collectionDialog(R, sig, {kind, d = {}, toast, done}) {
       <label class="b-switch cd-switch"><input type="checkbox" id="cd-list" ${F.isList ? 'checked' : ''}><i aria-hidden="true"></i><span>Is List <small class="cap">A ranked list instead of a grid</small></span></label>` : ''}
       <div class="cd-acts"><button class="btn" type="button" data-cd-close>Cancel</button><button class="btn primary" type="submit" ${F.busy ? 'disabled' : ''}>${F.busy ? 'Saving…' : kind === 'create' ? 'Create' : 'Save'}</button></div></form>`;
   const ac = new AbortController(), on = {signal: ac.signal};
-  sig?.signal?.addEventListener('abort', () => ac.abort());
-  const redraw = () => RhythiaX.ExodusKit.morph(dlg, html());
+  sig.signal.addEventListener('abort', () => ac.abort());
+  const redraw = () => morph(dlg, html());
   async function save() {
     if (F.busy) return;
     if (kind !== 'remove' && !F.title.trim()) { toast('Give the collection a name.'); return; }
@@ -38,7 +38,7 @@ function collectionDialog(R, sig, {kind, d = {}, toast, done}) {
       const r = kind === 'create' ? await D.createCollection(F.title.trim())
         : kind === 'edit' ? await D.editCollection(d.id, {title: F.title.trim(), description: F.description, isList: F.isList})
         : await D.deleteCollection(d.id);
-      dlg.close(); done?.(r);
+      dlg.close(); done(r);
     } catch (err) {
       F.busy = false; redraw();
       toast(`Could not save: ${RhythiaX.ExodusKit.failure(err)}`);
@@ -115,7 +115,9 @@ function collections(host, ctx) {
     const seq = ++S.seq, q = {...S.q};
     if (own && !S.me) { refresh(); return; }
     S.loading = true;
-    if (!own) { const snap = await Data().collectionsSnapshot(q).catch(() => null); if (seq !== S.seq) return; if (snap) S.data = snap; }
+    const snap = own ? null : await Data().collectionsSnapshot(q).catch(() => null);
+    if (seq !== S.seq) return;
+    if (snap) S.data = snap;
     refresh();
     try {
       const d = await Data().collections(q, own ? S.me.id : 0, ac.signal);
@@ -124,7 +126,8 @@ function collections(host, ctx) {
     } catch (err) {
       if (seq !== S.seq || ac.signal.aborted) return;
       S.loading = false;
-      if (!S.data) { $('#c-grid').innerHTML = `<div class="empty" style="padding:72px 0"><b>Collections could not be loaded.</b>${esc(err.message)}</div>`; return; }
+      // A list saved for another search or page is not shown under this one; your own lists are never saved.
+      if (!snap) { S.data = null; refresh(); $('#c-grid').innerHTML = `<div class="empty" style="padding:72px 0"><b>Collections could not be loaded.</b>${esc(err.message)}</div>`; return; }
       ui.toast('Showing the saved list; Rhythia did not answer.');
     }
     S.loading = false;
@@ -192,9 +195,9 @@ function startDownload(id) {
 }
 // Before a big collection: Cancel, or ok() to download anyway.
 function downloadDialog(R, sig, {count, ok}) {
-  const dlg = R.getElementById('cmp'), {fmt} = RhythiaX.ExodusKit;
+  const dlg = R.getElementById('cmp');
   const ac = new AbortController(), on = {signal: ac.signal};
-  sig?.signal?.addEventListener('abort', () => ac.abort());
+  sig.signal.addEventListener('abort', () => ac.abort());
   dlg.innerHTML = `<div class="cmp-head"><h2 id="cmp-title">Download ${fmt(count)} maps?</h2><button class="iconbtn" type="button" data-cd-close aria-label="Close"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button></div>
     <div class="cmp-body cd-body"><p>That is about ${sizeOf(count)}${count * MB_PER_MAP > PART_MB ? `, saved in about ${Math.ceil(count * MB_PER_MAP / PART_MB)} .zip files of up to 1.5 GB` : ''}. It takes a while${count * MB_PER_MAP > PART_MB ? ', and your browser may ask whether this site may download several files' : ''}.</p>
     <div class="cd-acts"><button class="btn" type="button" data-cd-close>Cancel</button><button class="btn primary" type="button" data-cd-ok>Download anyway</button></div></div>`;
@@ -237,7 +240,7 @@ function collection(host, ctx) {
     // Install in Atlas (popup, off by default; shared/atlas-link.js): a plain atlas:// link, the browser asks first.
     // Paired and running, Atlas says how many of the maps are in the game, and the link opens the collection there
     // to install the missing ones.
-    const atlas = RhythiaX.ExodusPrefs?.modules?.atlasLinks === true && RhythiaX.AtlasLink?.href('collection', id);
+    const atlas = RhythiaX.ExodusPrefs?.modules?.atlasLinks === true && RhythiaX.AtlasLink.href('collection', id);
     const A = S.atlas, have = A?.ids ? maps.filter(m => A.ids.has(m.id)).length : null;
     if (atlas && have != null) {
       acts.push(have < maps.length
@@ -411,7 +414,7 @@ function collection(host, ctx) {
 
   return {
     state: () => ({}), idle: () => !S.removing, relayout() {}, page() {},
-    destroy() { ac.abort(); ui.hide(); const dl = R.getElementById('cmp'); if (dl?.open) dl.close(); },
+    destroy() { ac.abort(); ui.hide(); const dl = R.getElementById('cmp'); if (dl.open) dl.close(); },
   };
 }
 
@@ -465,7 +468,7 @@ const css = `
 .c-lrow .h-map .plate{left:auto;right:8px;bottom:8px;top:8px;width:min(60%,520px);justify-content:center}
 #c-maps .sec-head .right .pills{min-height:40px;align-items:stretch;flex-wrap:wrap;max-width:100%}
 #c-maps .sec-head .right .pills button{height:auto;min-height:34px}
-[data-variant="lines"] .c-card{background:none;box-shadow:none;border-radius:0;border-top:1px solid var(--rule)}
+[data-variant="lines"] .c-card{background:none;box-shadow:none;border-radius:0;border-top:var(--rule-w) solid var(--rule)}
 [data-variant="lines"] .c-grid{gap:0 28px}
 @media (max-width:860px){.c-grid{grid-template-columns:1fr}.c-hero{grid-template-columns:auto minmax(0,1fr)}.c-hspread{grid-column:1/-1}}
 @media (max-width:640px){.c-card{grid-template-columns:1fr}.c-spread{height:64px}.c-hero{grid-template-columns:1fr;gap:18px}.c-art{width:112px;height:112px}.c-lrow{grid-template-columns:32px minmax(0,1fr)}.c-lrow .h-map .plate{width:auto;left:8px;top:auto}}

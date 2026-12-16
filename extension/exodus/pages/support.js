@@ -25,7 +25,7 @@ const GIFT_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 // Rhythia's title next to the name, as on its leaderboard (core/kit.js titleOf).
 const titleImg = (rp = 0, pos = 0) => { const {id: k, name: l} = K().titleOf(rp, pos); return `<img class="s-ctt" src="${SITE}/titles/${k}.png" alt="${l}" data-tip="<b>${l}</b><small>Rhythia title</small>">`; };
 const SUP_NOTE = '<p class="s-note">Each payment adds one month of supporter status to your account or a recipient of your choice.</p>';
-function support(host, ctx) {
+function support(host) {
   const R = host.shadowRoot, ac = new AbortController(), sig = {signal: ac.signal}, $ = s => R.querySelector(s);
   const ui = K().shell(R, sig);
   const S = {me: undefined};
@@ -78,7 +78,7 @@ function support(host, ctx) {
   function reveal() {
     io?.disconnect();
     const els = [...R.querySelectorAll('.s-rv')];
-    if (REDUCED || !('IntersectionObserver' in window)) { els.forEach(el => el.classList.add('in')); return; }
+    if (REDUCED) { els.forEach(el => el.classList.add('in')); return; }
     io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), {rootMargin: '0px 0px -8% 0px'});
     els.forEach(el => io.observe(el));
   }
@@ -111,7 +111,7 @@ function support(host, ctx) {
 }
 
 const css = `
-.s-hero{position:relative;aspect-ratio:3797/785;max-height:460px;width:100%;overflow:hidden;isolation:isolate;border-bottom:1px solid var(--line);background:#1a0b24}
+.s-hero{position:relative;aspect-ratio:3797/785;max-height:460px;width:100%;overflow:hidden;isolation:isolate;border-bottom:var(--rule-w) solid var(--line);background:#1a0b24}
 .s-banner{position:absolute;inset:0;background:center bottom/cover no-repeat;will-change:transform;animation:sBan 1.1s var(--ease) both}
 @keyframes sBan{from{opacity:0;scale:1.06}to{opacity:1;scale:1}}
 .s-fls{position:absolute;inset:0;pointer-events:none;overflow:hidden}

@@ -17,21 +17,17 @@ var RhythiaX = RhythiaX || {};
 
   function getSavedPageSize() {
     try {
-      if (typeof localStorage !== 'undefined') {
-        const val = localStorage.getItem('rhythiax_scores_pagesize');
-        if (val === 'all') return 'all';
-        const num = Number(val);
-        if (num === 10 || num === 20 || num === 50) return num;
-      }
+      const val = localStorage.getItem('rhythiax_scores_pagesize');
+      if (val === 'all') return 'all';
+      const num = Number(val);
+      if (num === 10 || num === 20 || num === 50) return num;
     } catch (_) {}
     return DEFAULT_PAGE_SIZE;
   }
 
   function savePageSize(val) {
     try {
-      if (typeof localStorage !== 'undefined') {
-        localStorage.setItem('rhythiax_scores_pagesize', String(val));
-      }
+      localStorage.setItem('rhythiax_scores_pagesize', String(val));
     } catch (_) {}
   }
 
@@ -74,7 +70,7 @@ var RhythiaX = RhythiaX || {};
 
   function getActiveProfileMode() {
     // A player's scores page has its own switch and no mode in the address.
-    if (RhythiaX.PageRouteContext?.type?.() === 'scores') return RhythiaX.ScoresPage?.pageMode?.() || 'normal';
+    if (RhythiaX.PageRouteContext.type() === 'scores') return RhythiaX.ScoresPage.pageMode() || 'normal';
     // The SPA can retain the previous mode button while replacing the profile.
     const urlMode = new URLSearchParams(window.location.search).get('mode');
     if (urlMode === 'spin' || urlMode === 'vr') return urlMode;
@@ -107,7 +103,7 @@ var RhythiaX = RhythiaX || {};
       const artist = String(s.artist || s.songArtist || '').toLowerCase();
       const diff = String(s.difficulty || '').toLowerCase();
       const mods = String(s.mods || '').toLowerCase();
-      const mapper = String(s.mapper || s.ownerUsername || s.author || (RhythiaX.ScoreCardDomain?.extractMapper ? RhythiaX.ScoreCardDomain.extractMapper(s) : '')).toLowerCase();
+      const mapper = String(s.mapper || s.ownerUsername || s.author || RhythiaX.ScoreCardDomain.extractMapper(s)).toLowerCase();
       const hash = String(s.songId || s.beatmapHash || '').toLowerCase();
       return title.includes(q) || artist.includes(q) || diff.includes(q) || mods.includes(q) || mapper.includes(q) || hash.includes(q);
     };
@@ -123,7 +119,7 @@ var RhythiaX = RhythiaX || {};
       ...(allSets.allCardScores || []),
       ...(allSets.scores || []),
     ];
-    return RhythiaX.dedupeScores ? RhythiaX.dedupeScores(fallbackPool.filter(matchScore)) : fallbackPool.filter(matchScore);
+    return RhythiaX.dedupeScores(fallbackPool.filter(matchScore));
   }
 
   // --------------------------------------------------------------------------
@@ -132,7 +128,7 @@ var RhythiaX = RhythiaX || {};
   // options.page 'scores': a player's scores page (pages/scores/composition.js), where the hub takes the place of
   // Rhythia's Top Scores list and has no pinned section.
   function mountScoresHub(scoreSets, options = {}) {
-    if (!RhythiaX.isModuleEnabled || !RhythiaX.isModuleEnabled('scoreCards')) {
+    if (!RhythiaX.isModuleEnabled('scoreCards')) {
       document.querySelector('.rhythiax-scores-hub')?.remove();
       return null;
     }
@@ -203,7 +199,7 @@ var RhythiaX = RhythiaX || {};
   // --------------------------------------------------------------------------
   // Render Scores Hub Content
   // --------------------------------------------------------------------------
-  function renderScoresHub(container, sets, direction = 1) {
+  function renderScoresHub(container, sets) {
     // Search and pagination belong to this visit, not to the lifetime of the SPA.
     const path = window.location.pathname;
     if (container !== lastHubContainer || path !== lastHubPath) resetScoresHub();
@@ -224,8 +220,8 @@ var RhythiaX = RhythiaX || {};
     const searched = filterScores(allTabScores, state.searchQuery, state.scoreSets);
     // The order, the filters, map types and Nearby belong to the player's scores page; the profile keeps the
     // plain list and links there through Score report.
-    const extras = Filters && container.classList.contains('rhythiax-scores-hub-page') ? Filters : null;
-    if (Filters && !extras) Filters.strip(container);
+    const extras = container.classList.contains('rhythiax-scores-hub-page') ? Filters : null;
+    if (!extras) Filters.strip(container);
     const filtered = extras ? extras.apply(searched, state) : searched;
 
     const totalCount = filtered.length;
@@ -247,17 +243,14 @@ var RhythiaX = RhythiaX || {};
       container.prepend(sectionHeader);
     }
 
-    const playerId = RhythiaX.PageRouteContext?.playerId?.()
-      || RhythiaX.ProfilePageAdapter?.playerId?.()
-      || (typeof window !== 'undefined' ? window.location.pathname.match(/\/player\/(\d+)/)?.[1] : '')
-      || '';
+    const playerId = RhythiaX.PageRouteContext.playerId();
 
     const scoreReportHref = playerId ? `/player/${playerId}/scores` : '#';
     // Map types (for the plays on screen, or the whole list once a map type is chosen) and the players ranked near
     // come from the history service; each answer draws the hub again. Leaving the page stops what is on its way.
     const redraw = () => { if (container.isConnected && lastHubContainer === container) renderScoresHub(container, hubState.scoreSets); };
     if (extras && !state.scoreSets?.isLoading) {
-      const signal = RhythiaX.beatmapPageSignal?.();
+      const signal = RhythiaX.beatmapPageSignal();
       extras.loadKinds(state.scoreSets, state.filters?.kind ? searched : pageScores, redraw, signal);
       extras.loadNear(playerId, mode, redraw, signal);
     }
@@ -267,7 +260,7 @@ var RhythiaX = RhythiaX || {};
         <svg class="rhythiax-scores-section-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3z"/></svg>
         <span>Scores</span>
       </h2>
-      ${RhythiaX.PageRouteContext?.type?.() === 'scores' ? '' : `<a class="rhythiax-score-report-btn inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg border font-semibold transition-colors border-line bg-control text-white hover:bg-control-hover h-9 px-3 text-[13px] ml-auto" href="${scoreReportHref}">
+      ${RhythiaX.PageRouteContext.type() === 'scores' ? '' : `<a class="rhythiax-score-report-btn inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg border font-semibold transition-colors border-line bg-control text-white hover:bg-control-hover h-9 px-3 text-[13px] ml-auto" href="${scoreReportHref}">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/></svg>
         <span>Score report</span>
       </a>`}
@@ -293,9 +286,7 @@ var RhythiaX = RhythiaX || {};
         }
       },
       onView: nextMode => {
-        if (RhythiaX.ScoreCardStore?.setViewMode) {
-          RhythiaX.ScoreCardStore.setViewMode(nextMode);
-        }
+        RhythiaX.ScoreCardStore.setViewMode(nextMode);
         renderScoresHub(container, state.scoreSets);
       },
       onSearch: query => {
@@ -353,7 +344,7 @@ var RhythiaX = RhythiaX || {};
       if (!isSameList) {
         // A card for the same score, position, tab, card style and data is kept as it is (search, a
         // fresh answer that moved a few scores); only the others are drawn.
-        const variant = RhythiaX.ScoreCardStore?.getVariant?.() || 'variant_e';
+        const variant = RhythiaX.ScoreCardStore.getVariant();
         const reuseKey = (scoreData, position) => {
           let data = '';
           try { data = JSON.stringify(scoreData); } catch (_) { return ''; }
@@ -444,7 +435,7 @@ var RhythiaX = RhythiaX || {};
       }
     }
 
-    const currentViewMode = RhythiaX.ScoreCardStore?.getViewMode?.() || 'list';
+    const currentViewMode = RhythiaX.ScoreCardStore.getViewMode();
     section.setAttribute('data-scores-view', currentViewMode);
 
     let headerEl = section.querySelector('.rhythiax-pinned-header');
@@ -489,47 +480,42 @@ var RhythiaX = RhythiaX || {};
   }
 
   // Listen for pin/unpin events to update the pinned section dynamically
-  if (typeof window !== 'undefined') {
-    window.addEventListener('rhythiax:pinned-changed', (event) => {
-      const { scoreId, isPinned, pinnedScores } = event.detail || {};
-      // Cache invalidation does not update the snapshots already used by the UI.
-      // Apply the server's complete list after either pinning or unpinning.
-      if (Array.isArray(pinnedScores) || (scoreId != null && isPinned === false)) {
-        const snapshots = new Set([hubState.scoreSets, RhythiaX.profileHistoryContext?.scoreSets]);
-        snapshots.forEach(sets => {
-          if (sets) {
-            sets.pinnedScores = Array.isArray(pinnedScores) ? pinnedScores : (sets.pinnedScores || []).filter(score =>
-              String(score.scoreId || score.id || '') !== String(scoreId));
-          }
-        });
-      }
-      const activePinned = getEffectivePinnedScores();
-      const pinnedIds = new Set(activePinned.map(score => String(score.scoreId || score.id || '')));
-      (document.querySelectorAll?.('.rhythiax-score-card') || []).forEach(card => {
-        const data = card._rhythiaxScoreData;
-        const id = data?.scoreId || data?.id;
-        if (id != null) card.setAttribute('data-rhythiax-is-pinned', String(pinnedIds.has(String(id))));
+  window.addEventListener('rhythiax:pinned-changed', (event) => {
+    const { scoreId, isPinned, pinnedScores } = event.detail || {};
+    // Cache invalidation does not update the snapshots already used by the UI.
+    // Apply the server's complete list after either pinning or unpinning.
+    if (Array.isArray(pinnedScores) || (scoreId != null && isPinned === false)) {
+      const snapshots = new Set([hubState.scoreSets, RhythiaX.profileHistoryContext?.scoreSets]);
+      snapshots.forEach(sets => {
+        if (sets) {
+          sets.pinnedScores = Array.isArray(pinnedScores) ? pinnedScores : (sets.pinnedScores || []).filter(score =>
+            String(score.scoreId || score.id || '') !== String(scoreId));
+        }
       });
-      const hub = document.querySelector('.rhythiax-scores-hub');
-      const col = hub?.parentElement || Native.getProfileColumn();
-      renderPinnedScoresSection(col, hub, hubState.scoreSets);
+    }
+    const activePinned = getEffectivePinnedScores();
+    const pinnedIds = new Set(activePinned.map(score => String(score.scoreId || score.id || '')));
+    (document.querySelectorAll?.('.rhythiax-score-card') || []).forEach(card => {
+      const data = card._rhythiaxScoreData;
+      const id = data?.scoreId || data?.id;
+      if (id != null) card.setAttribute('data-rhythiax-is-pinned', String(pinnedIds.has(String(id))));
     });
+    const hub = document.querySelector('.rhythiax-scores-hub');
+    const col = hub?.parentElement || Native.getProfileColumn();
+    renderPinnedScoresSection(col, hub, hubState.scoreSets);
+  });
 
-    window.addEventListener('rhythiax:scorecard-viewmode-changed', () => {
-      const hub = document.querySelector('.rhythiax-scores-hub');
-      if (hub) renderScoresHub(hub, hubState.scoreSets);
-      const col = hub?.parentElement || Native.getProfileColumn();
-      renderPinnedScoresSection(col, hub, hubState.scoreSets);
-    });
-  }
+  window.addEventListener('rhythiax:scorecard-viewmode-changed', () => {
+    const hub = document.querySelector('.rhythiax-scores-hub');
+    if (hub) renderScoresHub(hub, hubState.scoreSets);
+    const col = hub?.parentElement || Native.getProfileColumn();
+    renderPinnedScoresSection(col, hub, hubState.scoreSets);
+  });
 
 
   RhythiaX.ScoreCardService = {
     getPinnedScores: () => getEffectivePinnedScores(),
-    mountScoresHub,
     resetScoresHub,
-    getScoresForTab,
-    getActiveProfileMode,
     getProfileColumn: Native.getProfileColumn,
     updateScoresHubVisibility: Native.updateScoresHubVisibility,
   };

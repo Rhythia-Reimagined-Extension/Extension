@@ -43,11 +43,5 @@ RhythiaX.Grades = RhythiaX.Grades || (function () {
     return supplied(letter) || (failed === true ? 'F' : fromAccuracy(accuracy, misses));
   }
 
-  // The colour role of a letter: 'ss', 's', 'a', 'b', 'c', 'd' or 'f'; 'none' for anything else.
-  function role(letter) {
-    const value = supplied(letter);
-    return value ? value.toLowerCase() : 'none';
-  }
-
-  return { ORDER, MIN, supplied, fromAccuracy, of, role };
+  return { ORDER, MIN, supplied, fromAccuracy, of };
 })();

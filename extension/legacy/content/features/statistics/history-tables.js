@@ -30,17 +30,13 @@ function dataUiGroupPointsByWeek(points) {
     const mondayDiff = d.getDate() - (day === 0 ? 6 : day - 1);
     const monday = new Date(d);
     monday.setDate(mondayDiff);
-    const mondayKey = typeof RhythiaX.localDateKey === 'function'
-      ? RhythiaX.localDateKey(monday)
-      : `${monday.getFullYear()}-${String(monday.getMonth() + 1).padStart(2, '0')}-${String(monday.getDate()).padStart(2, '0')}`;
+    const mondayKey = RhythiaX.localDateKey(monday);
 
     const sunday = new Date(monday);
     sunday.setDate(monday.getDate() + 6);
-    const sundayKey = typeof RhythiaX.localDateKey === 'function'
-      ? RhythiaX.localDateKey(sunday)
-      : `${sunday.getFullYear()}-${String(sunday.getMonth() + 1).padStart(2, '0')}-${String(sunday.getDate()).padStart(2, '0')}`;
+    const sundayKey = RhythiaX.localDateKey(sunday);
 
-    const format = (RhythiaX.getDateFormat ? RhythiaX.getDateFormat() : 'yyyy-mm-dd').toLowerCase();
+    const format = RhythiaX.getDateFormat().toLowerCase();
     const pad = v => String(v).padStart(2, '0');
     const mParts = mondayKey.split('-');
     const sParts = sundayKey.split('-');
@@ -76,7 +72,7 @@ function formatHistoryDateLabel(dateStr) {
     const d = new Date(Number(parts[0]), Number(parts[1]) - 1, dayNum);
     const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     const day = !isNaN(d.getTime()) ? days[d.getDay()] : null;
-    const format = String(RhythiaX.getDateFormat ? RhythiaX.getDateFormat() : 'yyyy-mm-dd').toLowerCase();
+    const format = RhythiaX.getDateFormat().toLowerCase();
     const pad = v => String(v).padStart(2, '0');
     let formatted = '';
     if (format === 'dd-mm-yyyy') {
@@ -316,8 +312,41 @@ function mountPeriodList(history, headerBar, inner, cfg) {
   return { render };
 }
 
+// A history table's row and header in wrap: its title, with the offline and recent-only badges.
+function historyFrame(wrap, rowClass, title, couldNotReachCloud, recentOnly) {
+  const historyRow = document.createElement('div');
+  historyRow.className = rowClass;
+
+  const historyInner = document.createElement('div');
+  historyInner.className = 'rhythiax-history-row-inner';
+
+  const tableHeaderBar = document.createElement('div');
+  tableHeaderBar.className = 'rhythiax-history-header';
+
+  const tableHeaderLeft = document.createElement('div');
+  tableHeaderLeft.className = 'rhythiax-history-header-left';
+  const cloudWarning = couldNotReachCloud
+    ? `<span class="rhythiax-cloud-badge rhythiax-cloud-error" style="display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 500; color: var(--rhythiax-accent-danger, #f87171); margin-left: 8px;" title="Showing this device’s history">
+         <svg style="width: 12px; height: 12px; stroke: currentColor; fill: none; stroke-width: 2;" viewBox="0 0 24 24"><path d="m2 2 20 20"/><path d="M16.72 11.06A5 5 0 0 0 6.54 13"/><path d="M5.66 17.66A7 7 0 0 1 9 5c2.3 0 4.3 1.1 5.5 2.8"/></svg>
+         Couldn't reach cloud
+       </span>`
+    : '';
+  tableHeaderLeft.innerHTML = `
+    <div class="rhythiax-history-title-group">
+      <span class="rhythiax-history-title">${title}</span>
+      ${cloudWarning}${historyRecentOnlyBadge(recentOnly)}
+    </div>
+  `;
+
+  tableHeaderBar.append(tableHeaderLeft);
+  historyInner.appendChild(tableHeaderBar);
+  historyRow.appendChild(historyInner);
+  wrap.appendChild(historyRow);
+  return { tableHeaderBar, historyInner };
+}
+
 function renderRankHistoryTable(container, history, couldNotReachCloud = false, recentOnly = false) {
-  if (RhythiaX.getStatsVariant?.() === 'variant_b' && RhythiaX.HistoryView) {
+  if (RhythiaX.getStatsVariant() === 'variant_b') {
     RhythiaX.HistoryView.render(container, { kind: 'rankings', history, couldNotReachCloud, recentOnly });
     return;
   }
@@ -329,8 +358,8 @@ function renderRankHistoryTable(container, history, couldNotReachCloud = false, 
   weekly.className = 'rhythiax-rank-history-weekly';
   const latest = history[0];
   const previousWeek = latest ? (
-    history.find(point => point.date === dataUiDateMinusDays(latest.date, 7)) ||
-    history.find(point => point.date <= dataUiDateMinusDays(latest.date, 5) && point.date >= dataUiDateMinusDays(latest.date, 9)) ||
+    history.find(point => point.date === RhythiaX.subtractDaysFromDate(latest.date, 7)) ||
+    history.find(point => point.date <= RhythiaX.subtractDaysFromDate(latest.date, 5) && point.date >= RhythiaX.subtractDaysFromDate(latest.date, 9)) ||
     (history.length > 1 ? history[history.length - 1] : null)
   ) : null;
   [['Global Rank', 'globalRank', true], ['Country Rank', 'countryRank', true], ['Rhythm Points', 'rhythmPoints', false]].forEach(([label, key, rank]) => {
@@ -354,35 +383,7 @@ function renderRankHistoryTable(container, history, couldNotReachCloud = false, 
   });
   wrap.appendChild(weekly);
 
-  const historyRow = document.createElement('div');
-  historyRow.className = 'rhythiax-history-row';
-
-  const historyInner = document.createElement('div');
-  historyInner.className = 'rhythiax-history-row-inner';
-
-  // Table header bar with title and horizon selector
-  const tableHeaderBar = document.createElement('div');
-  tableHeaderBar.className = 'rhythiax-history-header';
-
-  const tableHeaderLeft = document.createElement('div');
-  tableHeaderLeft.className = 'rhythiax-history-header-left';
-  const cloudWarning = couldNotReachCloud
-    ? `<span class="rhythiax-cloud-badge rhythiax-cloud-error" style="display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 500; color: var(--rhythiax-accent-danger, #f87171); margin-left: 8px;" title="Showing this device’s history">
-         <svg style="width: 12px; height: 12px; stroke: currentColor; fill: none; stroke-width: 2;" viewBox="0 0 24 24"><path d="m2 2 20 20"/><path d="M16.72 11.06A5 5 0 0 0 6.54 13"/><path d="M5.66 17.66A7 7 0 0 1 9 5c2.3 0 4.3 1.1 5.5 2.8"/></svg>
-         Couldn't reach cloud
-       </span>`
-    : '';
-  tableHeaderLeft.innerHTML = `
-    <div class="rhythiax-history-title-group">
-      <span class="rhythiax-history-title">Rank history</span>
-      ${cloudWarning}${historyRecentOnlyBadge(recentOnly)}
-    </div>
-  `;
-
-  tableHeaderBar.append(tableHeaderLeft);
-  historyInner.appendChild(tableHeaderBar);
-  historyRow.appendChild(historyInner);
-  wrap.appendChild(historyRow);
+  const { tableHeaderBar, historyInner } = historyFrame(wrap, 'rhythiax-history-row', 'Rank history', couldNotReachCloud, recentOnly);
   // The same list as Progress history: ranks by their value with the places won or lost under them, RP by what
   // it changed; the bar is the places climbed.
   const list = mountPeriodList(history, tableHeaderBar, historyInner, {
@@ -410,11 +411,11 @@ const PROGRESS_METRIC_CONFIG = [
 
 function renderProgressHistoryTable(container, history, couldNotReachCloud = false, recentOnly = false) {
   const metricsGrid = container.closest?.('.rhythiax-pane-stats')?.querySelector('.rhythiax-reimagined-metrics-grid');
-  if (RhythiaX.getStatsVariant?.() === 'variant_b' && RhythiaX.HistoryView) {
+  if (RhythiaX.getStatsVariant() === 'variant_b') {
     RhythiaX.HistoryView.render(container, { kind: 'progress', history, grid: metricsGrid, couldNotReachCloud, recentOnly });
     return;
   }
-  RhythiaX.HistoryView?.clearCards(metricsGrid);
+  RhythiaX.HistoryView.clearCards(metricsGrid);
   container.dataset.rhythiaxHistoryVariant = 'variant_a';
   const wrap = document.createElement('div');
   wrap.className = 'rhythiax-inline-progress-history';
@@ -422,8 +423,8 @@ function renderProgressHistoryTable(container, history, couldNotReachCloud = fal
   // 1. Update top metric cards with weekly deltas if they are present in the DOM
   const latest = history[0];
   const previousWeek = latest ? (
-    history.find(point => point.date === dataUiDateMinusDays(latest.date, 7)) ||
-    history.find(point => point.date <= dataUiDateMinusDays(latest.date, 5) && point.date >= dataUiDateMinusDays(latest.date, 9)) ||
+    history.find(point => point.date === RhythiaX.subtractDaysFromDate(latest.date, 7)) ||
+    history.find(point => point.date <= RhythiaX.subtractDaysFromDate(latest.date, 5) && point.date >= RhythiaX.subtractDaysFromDate(latest.date, 9)) ||
     (history.length > 1 ? history[history.length - 1] : null)
   ) : null;
 
@@ -462,35 +463,7 @@ function renderProgressHistoryTable(container, history, couldNotReachCloud = fal
     }
   });
 
-  const historyRow = document.createElement('div');
-  historyRow.className = 'rhythiax-history-row rhythiax-progress-history-row';
-
-  const historyInner = document.createElement('div');
-  historyInner.className = 'rhythiax-history-row-inner';
-
-  // Table header bar with title and horizon selector
-  const tableHeaderBar = document.createElement('div');
-  tableHeaderBar.className = 'rhythiax-history-header';
-
-  const tableHeaderLeft = document.createElement('div');
-  tableHeaderLeft.className = 'rhythiax-history-header-left';
-  const cloudWarning = couldNotReachCloud
-    ? `<span class="rhythiax-cloud-badge rhythiax-cloud-error" style="display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 500; color: var(--rhythiax-accent-danger, #f87171); margin-left: 8px;" title="Showing this device’s history">
-         <svg style="width: 12px; height: 12px; stroke: currentColor; fill: none; stroke-width: 2;" viewBox="0 0 24 24"><path d="m2 2 20 20"/><path d="M16.72 11.06A5 5 0 0 0 6.54 13"/><path d="M5.66 17.66A7 7 0 0 1 9 5c2.3 0 4.3 1.1 5.5 2.8"/></svg>
-         Couldn't reach cloud
-       </span>`
-    : '';
-  tableHeaderLeft.innerHTML = `
-    <div class="rhythiax-history-title-group">
-      <span class="rhythiax-history-title">Progress history</span>
-      ${cloudWarning}${historyRecentOnlyBadge(recentOnly)}
-    </div>
-  `;
-
-  tableHeaderBar.append(tableHeaderLeft);
-  historyInner.appendChild(tableHeaderBar);
-  historyRow.appendChild(historyInner);
-  wrap.appendChild(historyRow);
+  const { tableHeaderBar, historyInner } = historyFrame(wrap, 'rhythiax-history-row rhythiax-progress-history-row', 'Progress history', couldNotReachCloud, recentOnly);
   const rpOf = point => {
     const v = point?.metrics?.weightedRp;
     return v === null || v === undefined || Number(v) === 0 ? (point?.metrics?.rhythmPoints ?? v) : v;
@@ -523,8 +496,8 @@ const INLINE_HISTORY_KINDS = {
 const ONLINE_ICON = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>';
 async function appendOnlineOffer(container, empty, emptyText = 'Online history fills this with the daily history kept for the top 5,000 players.') {
   const consent = RhythiaX.CommunityConsentNotice;
-  if (!consent?.turnOn || container.isConnected === false) return;
-  if (!empty && await consent.offerHidden?.()) return;
+  if (container.isConnected === false) return;
+  if (!empty && await consent.offerHidden()) return;
   container.querySelector(':scope > .rhythiax-online-offer')?.remove();
   const box = document.createElement('div');
   box.className = empty ? 'rhythiax-online-offer' : 'rhythiax-online-offer quiet';
@@ -545,11 +518,10 @@ async function appendOnlineOffer(container, empty, emptyText = 'Online history f
 async function renderInlineHistory(container, playerId, kind, options = {}) {
   const pane = INLINE_HISTORY_KINDS[kind];
   container.setAttribute('data-rhythiax-history-rendered', kind);
-  if (!container) return;
   const navigationToken = RhythiaX.navigationToken;
   const revision = RhythiaX.VpsHistoryCache.revision();
 
-  const id = playerId || window.location.pathname.match(/\/player\/([^/]+)/)?.[1];
+  const id = playerId || RhythiaX.PageRouteContext.playerId();
   if (!id) {
     container.innerHTML = '<div class="rhythiax-rank-history-empty" style="padding: 24px; text-align: center; color: var(--rhythiax-text-muted, #a1a1aa);">Player ID not found.</div>';
     return;
@@ -558,14 +530,12 @@ async function renderInlineHistory(container, playerId, kind, options = {}) {
   if (pane.open) container.classList.add('open');
 
   // 0. Resolve sync mode
-  const settings = typeof RhythiaX.getDataSettings === 'function'
-    ? await RhythiaX.getDataSettings().catch(() => null)
-    : null;
+  const settings = await RhythiaX.getDataSettings().catch(() => null);
   const syncMode = settings?.syncMode || 'hybrid';
 
   // 1. Auto-Discovery: Report profile visit to VPS in background (only if not local-only).
   // A redraw after a settings change is not a visit.
-  if (!options?.redraw && syncMode !== 'local-only' && typeof RhythiaX.reportVpsPlayerVisit === 'function') {
+  if (!options?.redraw && syncMode !== 'local-only') {
     RhythiaX.reportVpsPlayerVisit(id);
   }
 
@@ -606,9 +576,7 @@ async function renderInlineHistory(container, playerId, kind, options = {}) {
       pane.render(container, localHistory, true);
     }
   } catch (err) {
-    if (typeof RhythiaX.log === 'function') {
-      RhythiaX.log(pane.failure, err.message);
-    }
+    RhythiaX.log(pane.failure, err.message);
     if (hasRendered) {
       pane.render(container, localHistory, true);
     }
@@ -632,15 +600,15 @@ RhythiaX.renderInlineProgressHistory = function (container, playerId, options = 
 
 RhythiaX.updateAllHistoryTables = function () {
   // A changed Statistics variant draws the open panes again from their data.
-  const variant = RhythiaX.getStatsVariant?.() || 'variant_a';
-  const playerId = window.location.pathname.match(/^\/player\/(\d+)/)?.[1];
-  if (playerId && !RhythiaX.exodusShowing?.()) {
+  const variant = RhythiaX.getStatsVariant();
+  const playerId = RhythiaX.PageRouteContext.playerId();
+  if (playerId && !RhythiaX.exodusShowing()) {
     document.querySelectorAll('.rhythiax-pane-ranking, .rhythiax-pane-stats .rhythiax-history-pane').forEach(pane => {
       const drawn = pane.dataset.rhythiaxHistoryVariant;
       if (!drawn || drawn === variant) return;
       pane.dataset.rhythiaxHistoryVariant = variant;
       const render = pane.classList.contains('rhythiax-pane-ranking') ? RhythiaX.renderInlineRankHistory : RhythiaX.renderInlineProgressHistory;
-      Promise.resolve(render?.(pane, playerId)).catch(() => {});
+      render(pane, playerId, { redraw: true }).catch(() => {});
     });
     if ([...document.querySelectorAll('.rhythiax-summary-deck')].some(deck => deck.dataset.rhythiaxStatsVariant !== variant)) {
       RhythiaX.PlaystyleSummary.reRender();
@@ -654,9 +622,7 @@ RhythiaX.updateAllHistoryTables = function () {
       try {
         el._rhythiaxHistoryRerender();
       } catch (err) {
-        if (typeof RhythiaX.log === 'function') {
-          RhythiaX.log('Failed to rerender history table:', err);
-        }
+        RhythiaX.log('Failed to rerender history table:', err);
       }
     }
   });

@@ -65,7 +65,7 @@ var RhythiaX = RhythiaX || {};
       const cat = normalizeCategory(rawTag);
       if (!cat) return match;
       const icon = CHANGELOG_CATEGORY_ICONS[cat];
-      return `<span class="rhythiax-changelog-inline-badge" data-rhythiax-category="${cat}">${icon ? `<span class="rhythiax-changelog-inline-icon" aria-hidden="true">${icon}</span>` : ''}<span>${RhythiaX.escapeHtml(rawTag)}</span></span> `;
+      return `<span class="rhythiax-changelog-inline-badge">${icon ? `<span class="rhythiax-changelog-inline-icon" aria-hidden="true">${icon}</span>` : ''}<span>${RhythiaX.escapeHtml(rawTag)}</span></span> `;
     });
     html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
   // The text is escaped above, so a URL taken from it is already safe inside an attribute.
@@ -191,7 +191,6 @@ var RhythiaX = RhythiaX || {};
     const supportCard = document.querySelector('#root a[href="/support"]')
       ?.closest('div[class*="rounded-xl"][class*="bg-[#141116]"]');
     if (supportCard) {
-      supportCard.dataset.rhythiaxOfficialSupport = 'true';
       if (active) supportCard.style.setProperty('display', 'none', 'important');
       else supportCard.style.removeProperty('display');
     }
@@ -316,7 +315,7 @@ var RhythiaX = RhythiaX || {};
     const switchHtml = looks.length ? `<div class="rhythiax-changelog-looks" role="group" aria-label="Changes for">${[['legacy', 'Classic'], ['exodus', 'Exodus'], ['all', 'All']].map(([key, label]) =>
       `<button type="button" data-rhythiax-changelog-look="${key}" aria-pressed="${shownLook === key}">${label}</button>`).join('')}</div>` : '';
     const contentHtml = shown.length ? shown.map(section => `<section class="rhythiax-changelog-section" data-rhythiax-section="${RhythiaX.escapeHtml(section.cat)}">
-        <h3 class="rhythiax-changelog-category-heading" data-rhythiax-category="${RhythiaX.escapeHtml(section.cat)}">${CHANGELOG_CATEGORY_ICONS[section.cat] ? `<span class="rhythiax-changelog-category-icon" aria-hidden="true">${CHANGELOG_CATEGORY_ICONS[section.cat]}</span>` : ''}<span class="rhythiax-changelog-category-title">${RhythiaX.escapeHtml(section.label)}</span><span class="rhythiax-changelog-count">${section.items.length}</span></h3>
+        <h3 class="rhythiax-changelog-category-heading">${CHANGELOG_CATEGORY_ICONS[section.cat] ? `<span class="rhythiax-changelog-category-icon" aria-hidden="true">${CHANGELOG_CATEGORY_ICONS[section.cat]}</span>` : ''}<span class="rhythiax-changelog-category-title">${RhythiaX.escapeHtml(section.label)}</span><span class="rhythiax-changelog-count">${section.items.length}</span></h3>
         ${section.cat === 'featured' ? `<div class="rhythiax-changelog-cards">${section.items.map(cardHtml).join('')}</div>` : `<ul>${section.items.map(itemHtml).join('')}</ul>`}</section>`).join('')
       : `<div class="rhythiax-changelog-empty"><strong>Nothing changed in ${RhythiaX.escapeHtml(RhythiaX.Releases.LOOKS[shownLook]?.label || shownLook)} in this version.</strong><button type="button" class="rhythiax-changelog-retry-btn" data-rhythiax-changelog-look="all">Show all changes</button></div>`;
     return `<div class="rhythiax-changelog-reader">
@@ -381,7 +380,7 @@ var RhythiaX = RhythiaX || {};
 
   function scheduleRender() {
     // Nothing is drawn while Exodus shows the page; the reader starts again when it is handed back.
-    if (renderFrame || RhythiaX.ClassicIdle?.isSuspended?.()) return;
+    if (renderFrame || RhythiaX.ClassicIdle.isSuspended()) return;
     renderFrame = window.requestAnimationFrame(() => {
       renderFrame = null;
       if (!isChangelogRoute()) {
@@ -488,7 +487,7 @@ var RhythiaX = RhythiaX || {};
     releaseHeight();
     // Rhythia replaces the list itself, so the height is kept on the page column around it.
     const box = officialArticles()[0]?.parentElement?.parentElement;
-    if (!box || typeof MutationObserver === 'undefined') return;
+    if (!box) return;
     box.style.minHeight = `${box.offsetHeight}px`;
     const watch = new MutationObserver(() => {
       if (officialArticles().length && !box.querySelector('article [class*="animate-pulse"]')) releaseHeight();
@@ -516,7 +515,7 @@ var RhythiaX = RhythiaX || {};
   // rather than waiting for the page injector. Only on /changelog: injectChangelog starts it when the route is
   // reached, and it stops when the route is left.
   function observeTabs() {
-    if (tabObserver || !isChangelogRoute() || typeof MutationObserver === 'undefined') return;
+    if (tabObserver || !isChangelogRoute()) return;
     tabObserver = new MutationObserver(() => {
       if (!isChangelogRoute()) return unobserveTabs();
       const container = tabsContainer();
@@ -579,7 +578,7 @@ var RhythiaX = RhythiaX || {};
 
   RhythiaX.ChangelogPageComposition = {
     start() {
-      if (RhythiaX.ClassicIdle?.isSuspended?.()) return;
+      if (RhythiaX.ClassicIdle.isSuspended()) return;
       requestedReimagined = isReimaginedView();
       requestedEntry = requestedReimagined ? new URLSearchParams(window.location.search).get('entry') || '' : '';
       attachClickListener();
@@ -606,10 +605,9 @@ var RhythiaX = RhythiaX || {};
     },
     inject: RhythiaX.injectChangelog,
     cleanup: RhythiaX.cleanupChangelog,
-    parseChangelogEntries: markdown => RhythiaX.Releases.parse(markdown),
   };
 
   // Exodus took the page: the reader and its listeners stop. Handed back, they start as on a fresh visit.
-  RhythiaX.ClassicIdle?.onSuspend?.(() => RhythiaX.ChangelogPageComposition.stop());
-  RhythiaX.ClassicIdle?.onResume?.(() => RhythiaX.ChangelogPageComposition.start());
+  RhythiaX.ClassicIdle.onSuspend(() => RhythiaX.ChangelogPageComposition.stop());
+  RhythiaX.ClassicIdle.onResume(() => RhythiaX.ChangelogPageComposition.start());
 })();

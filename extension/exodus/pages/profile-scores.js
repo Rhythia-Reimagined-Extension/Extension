@@ -6,27 +6,16 @@
 // pages/profile.js makes this part at mount with its context c and draws what it returns.
 
 var RhythiaX = RhythiaX || {};
-RhythiaX.ExodusProfileParts = RhythiaX.ExodusProfileParts || {};
 
 RhythiaX.ExodusProfileParts.scores = function mountProfileScores(c) {
 'use strict';
 // What this part takes from pages/profile.js.
-const {R, D, U, SITE, ac, esc, fmt, onlineOffer, $, cssUrl, ico, ago, dayName, SPEED, GRADES, prepare, MODES, ACCOUNT, S, pinnedScores, SCORES_ALL, wantArt, plural} = c;
+const {R, D, U, ac, esc, fmt, onlineOffer, $, cssUrl, ico, ago, dayName, GRADES, prepare, MODES, ACCOUNT, S, pinnedScores, SCORES_ALL, wantArt, plural} = c;
 
 /* ── Scores ── */
-const MOD_LABEL = {mirrorxy:'Mirror XY', mirrorx:'Mirror X', mirrory:'Mirror Y', ghost:'Ghost', hardrock:'Hard Rock', nofail:'No Fail', suddendeath:'Sudden Death',
-  autorestart:'Auto Restart', chaos:'Chaos', hidden:'Hidden', flashlight:'Flashlight', spin:'Spin', fade:'Fade', vr:'VR', '360':'360', easy:'Easy', perfect:'Perfect'};
-const modKey = m => { const k = String(m).toLowerCase().replace(/^mod[_\s-]*/, '').replace(/[\s_-]+/g, ''); return k === 'mirror' ? 'mirrorx' : k; };
-// Mirror X + Mirror Y is shown as Mirror XY, as on Rhythia.
-const modsOf = s => { const ks = [...new Set((s.mods || []).map(modKey))], x = ks.indexOf('mirrorx'), y = ks.indexOf('mirrory');
-  if (x >= 0 && y >= 0) { ks.splice(Math.max(x, y), 1); ks.splice(Math.min(x, y), 1, 'mirrorxy'); } return ks; };
-const SPEED_ICON = {'1.45': 'plusplusplusplus', '1.35': 'plusplusplus', '1.25': 'plusplus', '1.15': 'plus', '0.87': 'minus', '0.80': 'minusminus', '0.75': 'minusminusminus'};
-const modChips = s => {
-  const out = [];
-  if (s.speedKey !== '1.00') out.push(`<span class="mc spdc" style="--c:${SPEED[s.speedKey] || 'var(--sp100)'}" data-tip="<b>Speed ${s.speedKey}×</b><small>Mod</small>">${SPEED_ICON[s.speedKey] ? `<img src="${SITE}/modspeed${SPEED_ICON[s.speedKey]}.png" alt="${s.speedKey}×">` : `${s.speedKey}×`}</span>`);
-  for (const k of modsOf(s)) { const l = MOD_LABEL[k] || k; out.push(`<span class="mc" data-tip="<b>${esc(l)}</b><small>Mod</small>"><img src="${SITE}/mod${k}.png" alt="${esc(l)}" data-fb="b"></span>`); }
-  return out.length ? `<span class="mods">${out.join('')}</span>` : '';
-};
+// A play's speed and mods (core/kit.js); nothing at all without any.
+const {modKeys, modName} = RhythiaX.ExodusKit;
+const modChips = s => RhythiaX.ExodusKit.mods(s, '');
 // The orders a list can be shown in, each with its words for both ways: choosing the order in use again turns it
 // round (S.sortRev). '' keeps Rhythia's (the top by weighted RP, recent plays newest first); 'near' needs the
 // players near the rank. SORT_BY holds each order's comparison one way and the other.
@@ -81,7 +70,7 @@ function loadNear() {
       CMP.key = key; CMP.busy = false; if (ac.signal.aborted) return;
       nearToAtlas();
       const el = $('#near'); if (el) { el.innerHTML = nearSection(); el.hidden = !el.innerHTML; el.classList.add('in'); }
-      c.redrawScores?.();
+      c.redrawScores();
     });
 }
 // With Install in Atlas on and Atlas connected, the player's own Lock top as compared here goes to Atlas (by map
@@ -107,7 +96,6 @@ const near = s => {
   if (nearById.key !== CMP.key || nearById.data !== CMP.data) nearById = {key: CMP.key, data: CMP.data, map: new Map((CMP.data.scores || []).map(x => [String(x.scoreId), x]))};
   return nearById.map.get(String(s.id));
 };
-const ordinal = n => { const t = n % 100, u = n % 10; return fmt(n) + (t > 10 && t < 14 ? 'th' : u === 1 ? 'st' : u === 2 ? 'nd' : u === 3 ? 'rd' : 'th'); };
 // The share of nearby players this play is ahead of, 0 to 1 (null without a place).
 const nearShare = x => (x?.place && x.of > 1 ? (x.of - x.place) / (x.of - 1) : null);
 const NEAR_SETS = {below: 'Players below score higher', at: 'Between the two groups', above: 'You beat players above', none: 'Not compared'};
@@ -150,7 +138,7 @@ function loadAgain() {
   AG.busy = true;
   RhythiaX.ExodusData.insight(U.id, ac.signal)
     .then(d => { AG.byMap = d?.available && d.again?.length ? new Map(d.again.map(m => [Number(m.id), m])) : null; }, () => { AG.byMap = null; })
-    .finally(() => { AG.key = key; AG.busy = false; if (!ac.signal.aborted && S.sort === 'near') c.redrawScores?.(); });
+    .finally(() => { AG.key = key; AG.busy = false; if (!ac.signal.aborted && S.sort === 'near') c.redrawScores(); });
 }
 const againOf = s => (S.mode === 'normal' && AG.byMap ? AG.byMap.get(Number((D.meta || {})[s.songId]?.mapId)) : undefined);
 const betOf = m => m.options.find(o => o.key === m.bet);
@@ -233,7 +221,7 @@ function row(s, kind, i) {
       ${top ? `<span class="v w num">${fmt(s.weighted)}<small>${s.weight}%</small></span>` : `<span class="v none">—</span>`}
       ${top && nearPlays() ? nearLine(s) : ''}
     </div>
-    <button class="iconbtn" type="button" aria-label="Score actions" aria-haspopup="menu" data-menu="${s.id}">${ico('more')}</button>
+    <button class="iconbtn" type="button" aria-label="Score actions" aria-haspopup="menu" data-menu="${esc(s.id)}">${ico('more')}</button>
   </div>`;
 }
 // Scores on one page in each layout: on the profile, then on the full Scores page.
@@ -253,12 +241,12 @@ function line(s, kind, i) {
     <span class="v raw num">${fmt(s.raw)}</span>
     <span class="v w num">${top ? `${fmt(s.weighted)}<small>${s.weight}%</small>` : ''}</span>
     <span class="ago">${ago(s.created_at)}</span>
-    <button class="iconbtn" type="button" aria-label="Score actions" aria-haspopup="menu" data-menu="${s.id}">${ico('more')}</button>
+    <button class="iconbtn" type="button" aria-label="Score actions" aria-haspopup="menu" data-menu="${esc(s.id)}">${ico('more')}</button>
   </div>`;
 }
 function tile(s, kind, i) {
   const nx = kind === 'top' && nearPlays() ? near(s) : null;
-  return `<article class="tile" style="--i:${i}"><div class="art" style="background-image:${cssUrl(s.img || s.thumb)}">${kind === 'top' ? `<span class="pos num">#${s.pos}</span>` : ''}<span class="grade" style="--c:var(--g-${s.grade})">${s.grade}</span><button class="iconbtn" type="button" aria-label="Score actions" aria-haspopup="menu" data-menu="${s.id}">${ico('more')}</button></div>
+  return `<article class="tile" style="--i:${i}"><div class="art" style="background-image:${cssUrl(s.img || s.thumb)}">${kind === 'top' ? `<span class="pos num">#${s.pos}</span>` : ''}<span class="grade" style="--c:var(--g-${s.grade})">${s.grade}</span><button class="iconbtn" type="button" aria-label="Score actions" aria-haspopup="menu" data-menu="${esc(s.id)}">${ico('more')}</button></div>
     <div class="body"><div class="map"><a href="/score/${encodeURIComponent(s.id)}" title="${esc(s.beatmapTitle)}">${esc(s.beatmapTitle)}</a>
       <div class="meta-line">${modChips(s)}${s.mapper ? `<span>by ${esc(s.mapper)}</span>` : ''}<span>${ago(s.created_at)}</span></div>${kind === 'top' ? whyLine(s) : ''}</div>
     <dl><div><dt>Accuracy</dt><dd class="v num">${fmt(s.acc, 2)}%${nx ? accDelta(s, nx) : ''}</dd></div><div><dt>Misses</dt><dd class="v ${s.fc ? 'fc' : 'miss'} num">${s.fc ? 'FC' : fmt(s.misses)}${nx ? missDelta(s, nx) : ''}</dd></div>
@@ -269,7 +257,7 @@ function tile(s, kind, i) {
 const TESTS = {
   grade: (s, v) => s.grade === v,
   speed: (s, v) => s.speedKey === v,
-  mod: (s, v) => (v === 'none' ? !(s.mods || []).length : (s.mods || []).some(m => modKey(m) === v)),
+  mod: (s, v) => (v === 'none' ? !modKeys(s).length : modKeys(s).includes(v)),
   kind: (s, v) => ofKind(s, v),
   nearSet: (s, v) => (v === 'none' ? !near(s)?.place : near(s)?.level === v),
 };
@@ -399,7 +387,7 @@ function scoreBody(anim) {
        <div class="crows ${anim ? 'anim' : ''}">${shown.map((s, i) => line(s, S.list, i)).join('')}</div></div>`
     : `${reading}<div class="list-panel panel ${nearPlays() ? 'near' : ''}"><div class="cols" aria-hidden="true"><span>#</span><span></span><span>Map</span><span>Grade</span><span>Accuracy</span><span>Misses</span><span>RP</span><span>${S.list === 'top' ? 'Weighted' : ''}</span>${nearPlays() ? `<span data-tip="<b>Nearby</b><small>The middle player of those ranked near ${S.viewer === 'owner' ? 'you' : 'this player'} who have the map in their top 100</small>">Nearby</span>` : ''}<span></span></div>
        <div class="rows ${anim ? 'anim' : ''}">${shown.map((s, i) => row(s, S.list, i)).join('')}</div></div>`;
-  return body + RhythiaX.ExodusKit.pager(S.page, pages, '', {perPage: per, total: list.length});
+  return body + RhythiaX.ExodusKit.pager(S.page, pages, {perPage: per, total: list.length});
 }
 // The filters: one Filters button opening a panel where each choice says how many plays it leaves (a choice is
 // cleared by choosing it again), and what is in use as chips under the bar, each with its own ×. Speed is one of
@@ -409,11 +397,11 @@ function filterGroups(lists) {
   const own = S.viewer === 'owner', whose = own ? 'your' : 'this player’s';
   // A filter in use always has its choice, so the panel never hides it (a restored view, fresh data).
   const speeds = [...new Set([...lists[S.list].map(s => s.speedKey), ...(S.speed ? [S.speed] : [])])].sort((a, b) => b - a);
-  const mods = [...new Set([...lists[S.list].flatMap(s => (s.mods || []).map(modKey)), ...(S.mod && S.mod !== 'none' ? [S.mod] : [])])].sort();
+  const mods = [...new Set([...lists[S.list].flatMap(modKeys), ...(S.mod && S.mod !== 'none' ? [S.mod] : [])])].sort();
   return [
     {key: 'grade', label: 'Grade', opts: GRADES.map(g => ({v: g, l: g}))},
     {key: 'speed', label: 'Mods', opts: speeds.map(k => ({v: k, l: `${k}×`}))},
-    {key: 'mod', label: '', opts: [{v: 'none', l: 'No mods'}, ...mods.map(k => ({v: k, l: MOD_LABEL[k] || k}))]},
+    {key: 'mod', label: '', opts: [{v: 'none', l: 'No mods'}, ...mods.map(k => ({v: k, l: modName(k)}))]},
     {key: 'kind', label: 'Map type', opts: KINDS.filter(([v]) => !(S.basic && v === 'tech')).map(([v, l]) => ({v, l})), counted: kindsKnown(lists)},
     ...(nearReady() ? [{key: 'nearSet', label: `Near ${whose} rank`, opts: Object.entries(NEAR_SETS).map(([v, l]) => ({v, l, tip: NEAR_HINTS[v](own)}))}] : []),
   ];
@@ -629,7 +617,7 @@ function openMenu(btn, id) {
   m.innerHTML = `${s ? `<header><strong>${esc(s.beatmapTitle)}</strong><small class="num">${fmt(s.acc, 2)}% · ${s.speedKey}× · ${ago(s.created_at)}</small></header>` : ''}
     <a role="menuitem" href="/score/${encodeURIComponent(id)}">${ico('ext')}Open score page</a>
     ${S.viewer === 'owner' ? `<button role="menuitem" type="button" data-pin="${esc(id)}">${ico('pin')}${S.pins.includes(String(id)) ? 'Unpin from profile' : 'Pin to profile'}</button>` : ''}
-    ${s?.replay_url ? `<a role="menuitem" href="${esc(s.replay_url)}" target="_blank" rel="noopener" download>${ico('dl')}Download replay</a>` : ''}`;
+    ${/^https:\/\//.test(s?.replay_url || '') ? `<a role="menuitem" href="${esc(s.replay_url)}" target="_blank" rel="noopener" download>${ico('dl')}Download replay</a>` : ''}`;
   m.style.top = `${r.bottom + scrollY + 6}px`; m.style.left = `${Math.max(12, r.right + scrollX - 250)}px`;
   $('.exo').appendChild(m); btn.setAttribute('aria-expanded', 'true');
   m.querySelector('a,button').focus({preventScroll: true});

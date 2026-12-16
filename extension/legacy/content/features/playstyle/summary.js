@@ -64,7 +64,7 @@ var RhythiaX = RhythiaX || {};
     const player = context.player || {};
     const variant = RhythiaX.getStatsVariant();
     const variantB = variant === 'variant_b';
-    const playerId = context.playerId || player.id || window.location.pathname.match(/\/player\/([^/]+)/)?.[1];
+    const playerId = context.playerId || player.id || RhythiaX.PageRouteContext.playerId();
     const historyContext = RhythiaX.profileHistoryContext;
     const scoreSets = playerId && String(historyContext?.playerId) === String(playerId) ? historyContext.scoreSets : null;
     const topScores = scoreSets?.topScores || scores;

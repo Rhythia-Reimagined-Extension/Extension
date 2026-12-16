@@ -11,15 +11,11 @@ RhythiaX.calcWeightedRp = function (scores) {
   if (!scores.length) return 0;
   const deduped = RhythiaX.dedupeScores(scores);
   if (!deduped.length) return 0;
-  return deduped.reduce((sum, s) => sum + (RhythiaX.parseLocalizedNumber
-    ? RhythiaX.parseLocalizedNumber(s.weightedRp)
-    : (Number.parseFloat(String(s.weightedRp ?? '').replace(/,/g, '')) || 0)), 0);
+  return deduped.reduce((sum, s) => sum + RhythiaX.parseLocalizedNumber(s.weightedRp), 0);
 };
 
 RhythiaX.calcRawUnweightedRp = function (scores) {
   if (!scores.length) return 0;
   const deduped = RhythiaX.dedupeScores(scores);
-  return deduped.reduce((sum, s) => sum + (RhythiaX.parseLocalizedNumber
-    ? RhythiaX.parseLocalizedNumber(s.rpEarned)
-    : (Number.parseFloat(String(s.rpEarned ?? '').replace(/,/g, '')) || 0)), 0);
+  return deduped.reduce((sum, s) => sum + RhythiaX.parseLocalizedNumber(s.rpEarned), 0);
 };

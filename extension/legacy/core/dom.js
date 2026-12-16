@@ -14,7 +14,6 @@ RhythiaX.qsa = (sel, ctx) => [...(ctx || document).querySelectorAll(sel)];
   const isExtensionContextInvalidated = error => /extension context invalidated|context invalidated/i.test(String(error?.message || error));
   RhythiaX.isExtensionContextInvalidated = isExtensionContextInvalidated;
   RhythiaX.log = () => {};
-  RhythiaX.warn = () => {};
   RhythiaX.error = () => {};
   RhythiaX.captureError = error => {
     if (!isExtensionContextInvalidated(error)) return;
@@ -26,11 +25,11 @@ RhythiaX.qsa = (sel, ctx) => [...(ctx || document).querySelectorAll(sel)];
 })();
 
 RhythiaX.isOwnProfile = function () {
-  if (typeof window === 'undefined' || !window.location?.pathname?.startsWith('/player/')) return false;
+  if (!window.location.pathname.startsWith('/player/')) return false;
 
   // 1. Check "my profile" navigation link in header / dropdown
   try {
-    const links = RhythiaX.qsa ? RhythiaX.qsa('a[href^="/player/"]') : Array.from(document.querySelectorAll('a[href^="/player/"]'));
+    const links = RhythiaX.qsa('a[href^="/player/"]');
     const myProfileLink = links.find(link => /my profile/i.test(link.textContent || '') || link.getAttribute('aria-label')?.toLowerCase()?.includes('my profile'));
     if (myProfileLink) {
       const ownHref = myProfileLink.getAttribute('href') || '';
@@ -72,24 +71,6 @@ RhythiaX.findScoreCards = function () {
       || style.includes('--difficulty-color')
       || Boolean(el.querySelector('a[href*="/score/"]'))
       || Boolean(el.querySelector('a[href*="/maps/"]'));
-  });
-};
-
-// The site exposes replay files as direct .rhr downloads. Older versions used
-// a /replay/ route, so accept both shapes when score cards are enhanced.
-RhythiaX.findReplayLink = function (card) {
-  return RhythiaX.qsa('a[href]', card).find(link => {
-    const href = link.getAttribute('href') || '';
-    const metadata = [
-      href,
-      link.getAttribute('aria-label') || '',
-      link.getAttribute('title') || '',
-      link.textContent || '',
-    ].join(' ');
-    return link.hasAttribute('download')
-      || /(?:^|\/)replay(?:\/|[?#]|$)/i.test(href)
-      || /\.rhr(?:[?#]|$)/i.test(href)
-      || /\breplay\b/i.test(metadata);
   });
 };
 

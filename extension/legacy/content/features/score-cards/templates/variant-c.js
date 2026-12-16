@@ -8,28 +8,11 @@ RhythiaX.ScoreCardTemplates = RhythiaX.ScoreCardTemplates || {};
 (function () {
   'use strict';
 
-  function render(scoreData, options = {}) {
-    const domain = RhythiaX.ScoreCardDomain;
-    const grade = domain.getGrade(scoreData);
-    const gradeColor = domain.getGradeColor(grade);
-    const gradeGlow = domain.getGradeGlow(grade);
-
-    const rankIdx = scoreData.rankIndex != null ? `#${scoreData.rankIndex}` : '';
-    const isReign = Boolean(scoreData.isReign || scoreData.reign);
-    const isFc = scoreData.fullCombo || (parseInt(scoreData.misses, 10) === 0);
-
-    const speed = RhythiaX.normalizeSpeed ? RhythiaX.normalizeSpeed(scoreData.speed) : parseFloat(scoreData.speed || 1);
-    const speedStr = speed && speed !== '1.00' ? `${speed}x` : '';
-    const durationStr = scoreData.lengthMs ? domain.formatDuration(scoreData.lengthMs, speed) : (scoreData.duration || '');
-
-    const card = document.createElement('div');
-    card.className = 'rhythiax-sc-card rhythiax-score-card rhythiax-redesigned rhythiax-sc-ribbon';
-    card.setAttribute('data-rhythiax-score-id', scoreData.scoreId || '');
-    if (scoreData.beatmapHash) card.setAttribute('data-rhythiax-beatmap-hash', scoreData.beatmapHash);
-    if (scoreData.beatmapId) card.setAttribute('data-rhythiax-beatmap-id', scoreData.beatmapId);
-
-    card.style.setProperty('--grade-color', gradeColor);
-    card.style.setProperty('--grade-glow', gradeGlow);
+  function render(scoreData) {
+    const domain = RhythiaX.ScoreCardDomain, parts = RhythiaX.ScoreCardParts;
+    const facts = parts.facts(scoreData);
+    const card = parts.card(facts, 'rhythiax-sc-ribbon');
+    const { grade, rankIdx, isReign, isFc, mapper, formattedDate, dateTooltip, accVal, hitsVal, rpLabel, rpVal, misses } = facts;
 
     // Left group: Rank & Grade box
     const leftGroup = document.createElement('div');
@@ -47,11 +30,6 @@ RhythiaX.ScoreCardTemplates = RhythiaX.ScoreCardTemplates || {};
     leftGroup.appendChild(gradeBox);
     card.appendChild(leftGroup);
 
-    const mapper = domain.extractMapper ? domain.extractMapper(scoreData) : (scoreData.mapper || '');
-    const formattedDate = domain.formatScoreDate ? domain.formatScoreDate(scoreData.date) : (scoreData.date || '');
-    const dateTooltip = domain.getScoreDateTooltip ? domain.getScoreDateTooltip(scoreData.date, formattedDate) : '';
-    const hitsInfo = domain.formatHits ? domain.formatHits(scoreData) : { hits: scoreData.hits || scoreData.notes, total: scoreData.notes, formatted: scoreData.notes };
-
     // Middle: Title & Meta
     const mainGroup = document.createElement('div');
     mainGroup.className = 'rhythiax-sc-ribbon-main';
@@ -65,58 +43,8 @@ RhythiaX.ScoreCardTemplates = RhythiaX.ScoreCardTemplates || {};
     titleLink.textContent = scoreData.songTitle || 'Unknown Beatmap';
     titleRow.appendChild(titleLink);
 
-    const showIcons = RhythiaX.isScoreCardModIconsEnabled();
-    const showText = RhythiaX.isScoreCardModTextEnabled();
-
-    const scoreMods = (showIcons || showText) && domain.getScoreMods ? domain.getScoreMods(scoreData) : [];
-    if (scoreMods.length > 0) {
-      const modsWrap = document.createElement('div');
-      modsWrap.className = 'rhythiax-sc-mods-wrap';
-      scoreMods.forEach(mod => {
-        const hasIcon = Boolean(showIcons && mod.iconUrl);
-        const pill = document.createElement('span');
-        pill.className = `rhythiax-sc-mod-pill ${mod.isSpeed ? 'rhythiax-sc-mod-speed' : 'rhythiax-sc-mod-badge'}${hasIcon ? ' has-icon' : ''}${!showText ? ' icon-only' : ''}`;
-        pill.title = mod.isSpeed ? `Speed: ${mod.label}` : mod.label;
-        if (hasIcon) {
-          const icon = document.createElement('img');
-          icon.src = mod.iconUrl;
-          icon.alt = mod.label;
-          icon.className = 'rhythiax-sc-mod-icon';
-          icon.onerror = () => domain.handleModIconError(icon, mod.label);
-          pill.appendChild(icon);
-        }
-        // A mod without a picture (score-cards/domain.js getModIconUrl) shows its name.
-        if (showText || !hasIcon) {
-          const labelSpan = document.createElement('span');
-          labelSpan.className = 'rhythiax-sc-mod-name';
-          labelSpan.textContent = mod.label;
-          pill.appendChild(labelSpan);
-        }
-        modsWrap.appendChild(pill);
-      });
-      titleRow.appendChild(modsWrap);
-    } else if (speedStr && (showIcons || showText)) {
-      const speedIcon = showIcons && domain.getSpeedIconUrl ? domain.getSpeedIconUrl(speedStr) : null;
-      const hasIcon = Boolean(speedIcon);
-      const modPill = document.createElement('span');
-      modPill.className = `rhythiax-sc-mod-pill rhythiax-sc-mod-speed${hasIcon ? ' has-icon' : ''}${!showText ? ' icon-only' : ''}`;
-      modPill.title = `Speed: ${speedStr}`;
-      if (hasIcon) {
-        const icon = document.createElement('img');
-        icon.src = speedIcon;
-        icon.alt = speedStr;
-        icon.className = 'rhythiax-sc-mod-icon';
-        icon.onerror = () => domain.handleModIconError(icon, speedStr);
-        modPill.appendChild(icon);
-      }
-      if (showText) {
-        const labelSpan = document.createElement('span');
-        labelSpan.className = 'rhythiax-sc-mod-name';
-        labelSpan.textContent = speedStr;
-        modPill.appendChild(labelSpan);
-      }
-      titleRow.appendChild(modPill);
-    }
+    const modsWrap = parts.mods(scoreData);
+    if (modsWrap.children.length) titleRow.appendChild(modsWrap);
     mainGroup.appendChild(titleRow);
 
     const metaLine = document.createElement('div');
@@ -133,24 +61,8 @@ RhythiaX.ScoreCardTemplates = RhythiaX.ScoreCardTemplates || {};
     const statsGroup = document.createElement('div');
     statsGroup.className = 'rhythiax-sc-ribbon-stats';
 
-    const accVal = domain.formatAccuracy(scoreData.accuracy);
-    const hitsVal = hitsInfo.total && hitsInfo.total !== '--'
-      ? `${hitsInfo.hits} <span class="rhythiax-sc-dock-sub">/ ${hitsInfo.total}</span>`
-      : hitsInfo.hits;
+    const missesMarkup = isFc ? `<span class="rhythiax-sc-ribbon-stat-val rhythiax-sc-fc">Full Combo</span>` : `<span class="rhythiax-sc-ribbon-stat-val rhythiax-sc-miss">${misses}</span>`;
 
-    let missesMarkup = '';
-    if (isFc) {
-      missesMarkup = `<span class="rhythiax-sc-ribbon-stat-val rhythiax-sc-fc">Full Combo</span>`;
-    } else {
-      missesMarkup = `<span class="rhythiax-sc-ribbon-stat-val rhythiax-sc-miss">${domain.formatNum(scoreData.misses || 0)}</span>`;
-    }
-
-    let rpLabel = 'Weighted RP';
-    let rpVal = scoreData.weightedRp != null ? `${domain.formatNum(scoreData.weightedRp)} WRP` : `${domain.formatNum(scoreData.rpEarned || 0)} RP`;
-    if (isReign) {
-      rpLabel = 'Rating';
-      rpVal = `${domain.formatNum(scoreData.rpEarned || scoreData.weightedRp || 0)} RP`;
-    }
 
     statsGroup.innerHTML = `
       <div class="rhythiax-sc-ribbon-stat-col stat-acc">
@@ -171,13 +83,7 @@ RhythiaX.ScoreCardTemplates = RhythiaX.ScoreCardTemplates || {};
       </div>
     `;
 
-    // Action button
-    const actionBtn = document.createElement('button');
-    actionBtn.type = 'button';
-    actionBtn.className = 'rhythiax-sc-action-btn rhythiax-card-btn rhythiax-card-btn-native-actions rhythiax-card-btn-actions';
-    actionBtn.title = 'Score options';
-    actionBtn.innerHTML = `<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><circle cx="12" cy="5" r="1.75"></circle><circle cx="12" cy="12" r="1.75"></circle><circle cx="12" cy="19" r="1.75"></circle></svg>`;
-    statsGroup.appendChild(actionBtn);
+    statsGroup.appendChild(parts.actionButton());
 
     card.appendChild(statsGroup);
     domain.placeModsBelowMapper(card);

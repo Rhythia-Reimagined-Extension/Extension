@@ -20,7 +20,7 @@ RhythiaX.reportVpsPlayerVisit = RhythiaX.reportVpsPlayerVisit || (function () {
   const HISTORY_CLEAR_KEY = 'rhythiax_history_clear_generation';
   let privacyRevision = 0;
   const visitRequests = new Set();
-  if (typeof chrome !== 'undefined') chrome.storage?.onChanged?.addListener((changes, area) => {
+  chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local') return;
     if (changes.rhythiaxDataSettings || changes[HISTORY_CLEAR_KEY]) {
       privacyRevision++;
@@ -30,16 +30,15 @@ RhythiaX.reportVpsPlayerVisit = RhythiaX.reportVpsPlayerVisit || (function () {
 
   // The player's explicit choice; an absent one never sends visits.
   async function isTelemetryEnabled() {
-    if (typeof chrome === 'undefined' || !chrome.storage?.local) return false;
     try {
       const res = await new Promise(resolve => {
         chrome.storage.local.get(['rhythiaxDataSettings'], result => {
-          resolve(chrome.runtime?.lastError ? null : result);
+          resolve(chrome.runtime.lastError ? null : result);
         });
       });
       if (!res) return false;
       // The choice lives in the data settings; the update from 1.1 copied the old separate switch there.
-      return RhythiaX.Consent?.reportsAllowed?.(res.rhythiaxDataSettings) === true;
+      return RhythiaX.Consent.reportsAllowed(res.rhythiaxDataSettings);
     } catch (_) {
       return false;
     }
@@ -54,7 +53,7 @@ RhythiaX.reportVpsPlayerVisit = RhythiaX.reportVpsPlayerVisit || (function () {
     return new Promise(resolve => {
       try {
         chrome.storage.local.get({ [VISIT_COOLDOWN_KEY]: {} }, result => {
-          const stored = chrome.runtime?.lastError ? null : result?.[VISIT_COOLDOWN_KEY];
+          const stored = chrome.runtime.lastError ? null : result?.[VISIT_COOLDOWN_KEY];
           if (!stored || Number(stored[id]) !== at) return resolve();
           const next = { ...stored };
           delete next[id];
@@ -82,10 +81,9 @@ RhythiaX.reportVpsPlayerVisit = RhythiaX.reportVpsPlayerVisit || (function () {
       const sessionAge = now - (reportedVisitsThisSession.get(id) || 0);
       if (sessionAge >= 0 && sessionAge < VISIT_COOLDOWN_MS) return;
       const stored = await new Promise(resolve => {
-        if (typeof chrome === 'undefined' || !chrome.storage?.local) return resolve(null);
         try {
           chrome.storage.local.get({ [VISIT_COOLDOWN_KEY]: {} }, result => {
-            resolve(chrome.runtime?.lastError ? null : result?.[VISIT_COOLDOWN_KEY] || {});
+            resolve(chrome.runtime.lastError ? null : result?.[VISIT_COOLDOWN_KEY] || {});
           });
         } catch (_) { resolve(null); }
       });
@@ -100,7 +98,7 @@ RhythiaX.reportVpsPlayerVisit = RhythiaX.reportVpsPlayerVisit || (function () {
       next[id] = now;
       const saved = await new Promise(resolve => {
         try {
-          chrome.storage.local.set({ [VISIT_COOLDOWN_KEY]: next }, () => resolve(!chrome.runtime?.lastError));
+          chrome.storage.local.set({ [VISIT_COOLDOWN_KEY]: next }, () => resolve(!chrome.runtime.lastError));
         } catch (_) { resolve(false); }
       });
       if (!saved || revision !== privacyRevision || !await isTelemetryEnabled() || revision !== privacyRevision) return;
@@ -109,7 +107,7 @@ RhythiaX.reportVpsPlayerVisit = RhythiaX.reportVpsPlayerVisit || (function () {
       visitRequests.add(controller);
       let turnedAway = false;
       try {
-        const response = await (RhythiaX.Net?.fetch || fetch)(URL, {
+        const response = await RhythiaX.Net.fetch(URL, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ playerId: id }),

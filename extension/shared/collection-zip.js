@@ -171,5 +171,5 @@ RhythiaX.CollectionZip = RhythiaX.CollectionZip || (function () {
     return { title, maps: maps.length, saved, failed, parts };
   }
 
-  return { download, extOf, safeName, crc32, zipPart };
+  return { download };
 })();

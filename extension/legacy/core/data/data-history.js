@@ -4,22 +4,13 @@
 
 var RhythiaX = RhythiaX || {};
 
-function dataHistoryClone(value) {
-  return RhythiaX.cloneDataValue ? RhythiaX.cloneDataValue(value) : JSON.parse(JSON.stringify(value));
-}
-
 function dataHistoryBytes(value) {
   const serialized = JSON.stringify(value || {});
-  if (typeof Blob === 'function') return new Blob([serialized]).size;
-  return serialized.length;
+  return new Blob([serialized]).size;
 }
 
 function dataHistoryLatest(openDay) {
   return openDay?.captures?.[openDay.captures.length - 1] || null;
-}
-
-function dataHistoryPreviousDate(dateText) {
-  return RhythiaX.previousDate ? RhythiaX.previousDate(dateText) : '';
 }
 
 function dataHistoryCloseOpenDay(record) {
@@ -30,7 +21,7 @@ function dataHistoryCloseOpenDay(record) {
     return false;
   }
   const daily = {
-    ...dataHistoryClone(latest),
+    ...RhythiaX.cloneDataValue(latest),
     id: `${openDay.date}:daily`,
     kind: 'daily',
     date: openDay.date,
@@ -279,7 +270,7 @@ RhythiaX.removeForeignProfileCaptures = function (record, records) {
 };
 
 RhythiaX.recordProfileDataCapture = function (profileId, player, scoreSets, options = {}) {
-  if (!profileId || typeof RhythiaX.collectDataSnapshot !== 'function') return Promise.resolve(null);
+  if (!profileId) return Promise.resolve(null);
   return dataHistoryWrite(async () => {
     if (options.isCurrentProfile && !options.isCurrentProfile()) return { saved: false, reason: 'stale-navigation' };
     if (player?.id != null && String(player.id) !== String(profileId)) return { saved: false, reason: 'profile-mismatch' };
@@ -292,14 +283,14 @@ RhythiaX.recordProfileDataCapture = function (profileId, player, scoreSets, opti
     // opt-out onto the switches.
     const settings = {
       ...stored,
-      collectStats: RhythiaX.isModuleEnabled?.('statHistory') !== false,
-      collectRanking: RhythiaX.isModuleEnabled?.('rankingHistory') !== false,
+      collectStats: RhythiaX.isModuleEnabled('statHistory'),
+      collectRanking: RhythiaX.isModuleEnabled('rankingHistory'),
     };
     if (!settings.collectStats && !settings.collectRanking) return { saved: false, reason: 'collection-disabled' };
     const now = Number(options.capturedAt) || Date.now();
     // The page's numbers are read once. A Clear history from here on drops the capture (since), and each
     // attempt below starts from a fresh listing, so what another tab saved in between is kept.
-    const since = RhythiaX.dataHistoryClearMark?.();
+    const since = RhythiaX.dataHistoryClearMark();
     const snapshot = RhythiaX.collectDataSnapshot({
       player,
       scoreSets,
@@ -317,7 +308,7 @@ RhythiaX.recordProfileDataCapture = function (profileId, player, scoreSets, opti
       let record = records.find(item => item.profileId === key);
       if (!record) {
         record = RhythiaX.createDataRecord(key, player, now);
-        RhythiaX.registerDataRecord?.(record, records);
+        RhythiaX.registerDataRecord(record, records);
       }
       if (options.verifiedProfile) {
         const repaired = RhythiaX.removeForeignProfileCaptures(record, records);
@@ -441,7 +432,7 @@ RhythiaX.getDataReferenceSnapshot = function (record, mode, currentSnapshot, met
     const captures = record?.history?.openDay?.captures || [];
     return captures.length > 1 ? captures[captures.length - 2] : null;
   }
-  const previousDate = dataHistoryPreviousDate(current.date);
+  const previousDate = RhythiaX.previousDate(current.date);
   return record?.history?.daily?.[previousDate] || null;
 };
 

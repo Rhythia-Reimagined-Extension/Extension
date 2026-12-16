@@ -36,6 +36,20 @@ var RhythiaX = RhythiaX || {};
     document.querySelectorAll('.rhythiax-compare-modal').forEach(el => el.remove());
   }
 
+  // A picture that does not load: an avatar becomes Rhythia's default one, a flag its country code. Error events do
+  // not bubble, so the tray and the window catch them on the way down.
+  function pictureFailed(event) {
+    const img = event.target, kind = img.dataset.rxFallback;
+    delete img.dataset.rxFallback;
+    if (kind === 'avatar') img.src = '/unkimg.png';
+    if (kind === 'flag') {
+      const code = document.createElement('span');
+      code.style.marginRight = '4px';
+      code.textContent = img.alt;
+      img.replaceWith(code);
+    }
+  }
+
   // --- Profile Page Compare Button Injection ---
 
   function compareButton(player) {
@@ -127,12 +141,13 @@ var RhythiaX = RhythiaX || {};
       return;
     }
     // Never over Exodus: the tray comes back when the page is handed back (below).
-    if (RhythiaX.ClassicIdle?.isSuspended?.()) return;
+    if (RhythiaX.ClassicIdle.isSuspended()) return;
 
     let tray = document.querySelector('.rhythiax-compare-tray');
     if (!tray) {
       tray = document.createElement('aside');
       tray.className = 'rhythiax-compare-tray';
+      tray.addEventListener('error', pictureFailed, true);
       tray.hidden = true;
       document.body.appendChild(tray);
     }
@@ -286,12 +301,12 @@ var RhythiaX = RhythiaX || {};
     const search = async q => {
       const mine = ++seq;
       asking?.abort();
-      asking = typeof AbortController === 'function' ? new AbortController() : null;
+      asking = new AbortController();
       head.textContent = 'Players';
       listEl.innerHTML = LOADING_ROWS;
       rows = [];
       try {
-        const found = (await RhythiaX.searchPlayers(q, asking?.signal)).filter(u => u?.id != null && String(u.id) !== String(item.id));
+        const found = (await RhythiaX.searchPlayers(q, asking.signal)).filter(u => u?.id != null && String(u.id) !== String(item.id));
         if (mine !== seq || !box.isConnected) return;
         draw('Players', found.map(u => ({ u, tag: '' })), 'No players found.');
       } catch (err) {
@@ -329,7 +344,7 @@ var RhythiaX = RhythiaX || {};
     if (!pos) pos = rankOf(await loader.hydrateProfileMeta(item).catch(() => null));
     if (!box.isConnected) return;
     const fresh = () => box.isConnected && input.value.trim().length < 2;
-    if (!pos || !RhythiaX.fetchLeaderboardPlaces) { near = []; if (fresh()) showNear(); return; }
+    if (!pos) { near = []; if (fresh()) showNear(); return; }
     if (fresh()) showNear();
     const tag = n => (n < pos ? `${n === pos - 1 ? 'Just' : pos - n} above` : `${n === pos + 1 ? 'Just' : n - pos} below`);
     RhythiaX.fetchLeaderboardPlaces([pos - 2, pos - 1, pos + 1, pos + 2]).then(list => {
@@ -354,7 +369,7 @@ var RhythiaX = RhythiaX || {};
       const p = await loader.load(item, generation);
       if (p) profiles.push(p);
     }
-    if (profiles.length < 2 || !loader.isGenerationCurrent(generation) || RhythiaX.ClassicIdle?.isSuspended?.()) return;
+    if (profiles.length < 2 || !loader.isGenerationCurrent(generation) || RhythiaX.ClassicIdle.isSuspended()) return;
     if (String(profiles[0].id) === String(profiles[1].id)) return;
 
     cleanupModal();
@@ -390,6 +405,7 @@ var RhythiaX = RhythiaX || {};
     dialog.className = 'rhythiax-compare-dialog';
     dialog.setAttribute('role', 'dialog');
     dialog.setAttribute('aria-modal', 'true');
+    dialog.addEventListener('error', pictureFailed, true);
 
     let activeRef = 0; // 0 for P1, 1 for P2
 
@@ -463,9 +479,9 @@ var RhythiaX = RhythiaX || {};
 
     // Map stars come from the maps' details (core/beatmap-meta.js): the ones not saved yet are asked for, and the
     // window is drawn again with the average and the shared maps' stars once they are in.
-    const starsLeft = typeof AbortController === 'function' ? new AbortController() : null;
-    if (starsLeft) overlay.addEventListener('rhythiax:compare-closed', () => starsLeft.abort(), { once: true });
-    Promise.resolve(RhythiaX.loadMapStars?.([...p1Scores, ...p2Scores], { signal: starsLeft?.signal })).then(asked => {
+    const starsLeft = new AbortController();
+    overlay.addEventListener('rhythiax:compare-closed', () => starsLeft.abort(), { once: true });
+    RhythiaX.loadMapStars([...p1Scores, ...p2Scores], { signal: starsLeft.signal }).then(asked => {
       if (!asked || !overlay.isConnected || overlay.classList.contains('is-closing')) return;
       battle = metrics.analyzeSharedMaps(p1Scores, p2Scores);
       Object.assign(model, { battle, p1More: metrics.moreStats(p1Scores), p2More: metrics.moreStats(p2Scores) });
@@ -481,36 +497,30 @@ var RhythiaX = RhythiaX || {};
         cleanup();
         return;
       }
+      if (player) activeProfilePlayer = player;
       compareButton(player);
       renderTray();
     },
-    updatePlayer(player) {
-      if (player) activeProfilePlayer = player;
-    },
     renderTray,
-    openComparison: openModal,
     cleanupModal,
     cleanup,
   };
 
   // The tray and the comparison sit on <body>, above everything: they leave when Exodus takes the page, and the
   // tray (its list is kept for the browser session) comes back when the page is handed back.
-  RhythiaX.ClassicIdle?.onSuspend?.(cleanup);
-  RhythiaX.ClassicIdle?.onResume?.(() => {
-    if (RhythiaX.isModuleEnabled?.('playerCompare')) renderTray();
+  RhythiaX.ClassicIdle.onSuspend(cleanup);
+  RhythiaX.ClassicIdle.onResume(() => {
+    if (RhythiaX.isModuleEnabled('playerCompare')) renderTray();
   });
 })();
 
 // The profile page's entry point (core/modules.js, bootstrap/route-observer.js, pages/profile/composition.js):
 // the compare button and the tray for this player, or none of Classic's compare elements while the module is off.
 RhythiaX.injectPlayerCompare = function (player) {
-  if (RhythiaX.isModuleEnabled && !RhythiaX.isModuleEnabled('playerCompare')) {
-    RhythiaX.CompareView?.cleanup?.();
+  if (!RhythiaX.isModuleEnabled('playerCompare')) {
+    RhythiaX.CompareView.cleanup();
     document.querySelectorAll('.rhythiax-compare-profile-button, .rhythiax-compare-tray, .rhythiax-compare-modal').forEach(el => el.remove());
     return;
   }
-  if (RhythiaX.CompareView?.updatePlayer && player) {
-    RhythiaX.CompareView.updatePlayer(player);
-  }
-  return RhythiaX.CompareView?.inject(player);
+  return RhythiaX.CompareView.inject(player);
 };

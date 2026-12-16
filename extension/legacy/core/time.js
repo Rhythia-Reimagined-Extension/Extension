@@ -26,57 +26,34 @@ RhythiaX.parseRelativeTime = function (text) {
   return d;
 };
 
+// A Date from a Date, a date text or Rhythia's "3 days ago"; null when it holds no date.
+RhythiaX.toScoreDate = function (value) {
+  let date = value;
+  if (typeof date === 'string') {
+    const text = date.trim();
+    date = /^\d+\s*(second|minute|hour|day|week|month|year)s?\s*ago/i.test(text) ? RhythiaX.parseRelativeTime(text) : new Date(text);
+  }
+  return date instanceof Date && !Number.isNaN(date.getTime()) ? date : null;
+};
+
 RhythiaX.formatDateWithPattern = function (d, pattern = 'yyyy-mm-dd') {
   if (!d) return '';
-  let dateObj = d;
-  if (typeof dateObj === 'string') {
-    const trimmed = dateObj.trim();
-    if (/^\d+\s*(second|minute|hour|day|week|month|year)s?\s*ago/i.test(trimmed)) {
-      dateObj = RhythiaX.parseRelativeTime ? RhythiaX.parseRelativeTime(trimmed) : null;
-    } else {
-      dateObj = new Date(trimmed);
-    }
-  }
-
-  if (!(dateObj instanceof Date) || Number.isNaN(dateObj.getTime())) {
-    return String(d || '');
-  }
-
-  const p = String(pattern || 'yyyy-mm-dd').toLowerCase();
-  const pad = val => String(val).padStart(2, '0');
-  const year = dateObj.getFullYear();
-  const month = pad(dateObj.getMonth() + 1);
-  const day = pad(dateObj.getDate());
-
-  switch (p) {
-    case 'mm-dd-yyyy':
-      return `${month}-${day}-${year}`;
-    case 'dd-mm-yyyy':
-      return `${day}-${month}-${year}`;
-    case 'yyyy-mm-dd':
-      return `${year}-${month}-${day}`;
-    default:
-      return `${year}-${month}-${day}`;
+  const date = RhythiaX.toScoreDate(d);
+  if (!date) return String(d || '');
+  const ymd = RhythiaX.localDateKey(date), [year, month, day] = ymd.split('-');
+  switch (String(pattern || 'yyyy-mm-dd').toLowerCase()) {
+    case 'mm-dd-yyyy': return `${month}-${day}-${year}`;
+    case 'dd-mm-yyyy': return `${day}-${month}-${year}`;
+    default: return ymd;
   }
 };
 
 RhythiaX.getScoreDateTooltip = function (rawDate, currentFormatted) {
   if (!rawDate) return '';
-  let dateObj = rawDate;
-  if (typeof dateObj === 'string') {
-    const trimmed = dateObj.trim();
-    if (/^\d+\s*(second|minute|hour|day|week|month|year)s?\s*ago/i.test(trimmed)) {
-      dateObj = RhythiaX.parseRelativeTime ? RhythiaX.parseRelativeTime(trimmed) : null;
-    } else {
-      dateObj = new Date(trimmed);
-    }
-  }
+  const dateObj = RhythiaX.toScoreDate(rawDate);
+  if (!dateObj) return '';
 
-  if (!(dateObj instanceof Date) || Number.isNaN(dateObj.getTime())) {
-    return '';
-  }
-
-  const relative = RhythiaX.formatRelativeDate ? RhythiaX.formatRelativeDate(dateObj) : '';
+  const relative = RhythiaX.formatRelativeDate(dateObj);
   const pad = val => String(val).padStart(2, '0');
   const isoWithTime = `${dateObj.getFullYear()}-${pad(dateObj.getMonth() + 1)}-${pad(dateObj.getDate())} ${pad(dateObj.getHours())}:${pad(dateObj.getMinutes())}`;
 
@@ -129,9 +106,9 @@ RhythiaX.formatNumber = function (n) {
 function cleanStatValueString(value) {
   if (value === null || value === undefined) return '';
   if (typeof value === 'object' && value.nodeType) {
-    if (value.querySelector && value.cloneNode && value.querySelector('.rhythiax-profile-history-delta, .rhythiax-history-kind, .rhythiax-history-delta, .rhythiax-history-edited-delta-marker')) {
+    if (value.querySelector && value.cloneNode && value.querySelector('.rhythiax-profile-history-delta, .rhythiax-history-kind, .rhythiax-history-delta')) {
       const clone = value.cloneNode(true);
-      clone.querySelectorAll('.rhythiax-profile-history-delta, .rhythiax-history-kind, .rhythiax-history-delta, .rhythiax-history-edited-delta-marker').forEach(item => item.remove());
+      clone.querySelectorAll('.rhythiax-profile-history-delta, .rhythiax-history-kind, .rhythiax-history-delta').forEach(item => item.remove());
       return clone.textContent?.trim() || '';
     }
     return value.textContent?.trim() || '';

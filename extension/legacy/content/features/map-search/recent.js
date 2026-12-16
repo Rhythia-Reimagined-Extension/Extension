@@ -35,7 +35,7 @@ var RhythiaX = RhythiaX || {};
   }
 
   function draw(root) {
-    if (RhythiaX.exodusShowing?.()) return;
+    if (RhythiaX.exodusShowing()) return;
     const input = root.querySelector('[cmdk-input]'), sizer = root.querySelector('[cmdk-list-sizer]');
     if (!input || !sizer) return;
     const list = input.value.trim() ? [] : read();
@@ -52,20 +52,24 @@ var RhythiaX = RhythiaX || {};
 
   // Rhythia's search opens as a popover added to the page; it is drawn into when it opens and as its box changes.
   const observer = new MutationObserver(() => {
-    if (RhythiaX.exodusShowing?.()) return;
+    if (RhythiaX.exodusShowing()) return;
     const root = document.querySelector('[cmdk-root]');
     if (root && !root.querySelector('.rhythiax-find-recent') && !root.querySelector('[cmdk-input]')?.value.trim()) draw(root);
   });
   function start() {
     if (!document.body) return void document.addEventListener('DOMContentLoaded', start, { once: true });
-    observer.observe(document.body, { childList: true, subtree: true });
+    const watch = () => observer.observe(document.body, { childList: true, subtree: true });
+    if (!RhythiaX.ClassicIdle.isSuspended()) watch();
+    // Idle while Exodus shows the page (legacy/core/state.js).
+    RhythiaX.ClassicIdle.onSuspend(() => observer.disconnect());
+    RhythiaX.ClassicIdle.onResume(watch);
     document.addEventListener('input', event => {
       const root = event.target.closest?.('[cmdk-root]');
       if (root && event.target.matches('[cmdk-input]')) draw(root);
     }, true);
     // A result opened with a click or with Enter is remembered.
     document.addEventListener('click', event => {
-      if (RhythiaX.exodusShowing?.()) return;
+      if (RhythiaX.exodusShowing()) return;
       if (event.target.closest('[data-find-recent-clear]')) {
         try { localStorage.removeItem(KEY); } catch (_) {}
         const root = event.target.closest('[cmdk-root]');
@@ -76,12 +80,12 @@ var RhythiaX = RhythiaX || {};
       if (item) remember(item);
     }, true);
     document.addEventListener('keydown', event => {
-      if (event.key !== 'Enter' || RhythiaX.exodusShowing?.() || !event.target.matches?.('[cmdk-input]')) return;
+      if (event.key !== 'Enter' || RhythiaX.exodusShowing() || !event.target.matches?.('[cmdk-input]')) return;
       const item = itemOf(event.target.closest('[cmdk-root]')?.querySelector('[cmdk-item][data-selected="true"]'));
       if (item) remember(item);
     }, true);
   }
   start();
 
-  RhythiaX.ClassicFindRecent = { read, KEY };
+  RhythiaX.ClassicFindRecent = true;
 })();

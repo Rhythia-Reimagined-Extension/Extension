@@ -152,5 +152,5 @@ RhythiaX.VpsClient = RhythiaX.VpsClient || (function () {
     return answer(await request(API + 'maps/search', { method: 'POST', headers: SEND_JSON, body: JSON.stringify(query), signal, maxWait: WAIT }));
   }
 
-  return { API, WAIT, KINDS, kinds, cards, readSaved, fresh, styleOf, save, compare, nearMaps, insight, dayPlays, plays, answer, searchTypes, search };
+  return { API, KINDS, kinds, cards, readSaved, fresh, styleOf, save, compare, nearMaps, insight, dayPlays, plays, answer, searchTypes, search };
 })();

@@ -2,21 +2,17 @@
 var RhythiaX = RhythiaX || {};
 
 (function () {
-  function number(value) {
-    const parsed = RhythiaX.parseLocalizedNumber ? RhythiaX.parseLocalizedNumber(value) : Number.parseFloat(String(value ?? '').replace(/[^0-9.-]/g, ''));
-    return Number.isFinite(parsed) ? parsed : 0;
-  }
-
   function scoreNumber(score, key) {
     if (!score || score[key] === undefined || score[key] === null || score[key] === '') return null;
     const raw = String(score[key]).trim();
     if (!/[0-9]/.test(raw)) return null;
-    const value = RhythiaX.parseLocalizedNumber ? RhythiaX.parseLocalizedNumber(raw) : Number.parseFloat(raw.replace(/,/g, '').replace('%', ''));
-    return Number.isFinite(value) ? value : null;
+    return RhythiaX.parseLocalizedNumber(raw);
   }
 
   // The map's star rating (core/beatmap-meta.js), not the score's difficulty step.
-  const stars = score => RhythiaX.mapStarRating?.(score) ?? null;
+  const stars = score => RhythiaX.mapStarRating(score);
+  // Without the speed, which has a badge of its own.
+  const modsOf = score => RhythiaX.ScoreCardDomain.parseModsList({ mods: score.mods });
 
   function scoreMapKey(score) {
     return String(score?.songTitle || score?.title || '').normalize('NFKC').trim().replace(/\s+/g, ' ').toLocaleLowerCase();
@@ -126,7 +122,7 @@ var RhythiaX = RhythiaX || {};
           accuracy: acc1,
           speed: scoreNumber(score1, 'speed') || 1,
           misses: scoreNumber(score1, 'misses') ?? 0,
-          mods: score1.mods || [],
+          mods: modsOf(score1),
           diff: diff,
           isWinner: winner === 'p1',
         },
@@ -134,7 +130,7 @@ var RhythiaX = RhythiaX || {};
           accuracy: acc2,
           speed: scoreNumber(score2, 'speed') || 1,
           misses: scoreNumber(score2, 'misses') ?? 0,
-          mods: score2.mods || [],
+          mods: modsOf(score2),
           diff: -diff,
           isWinner: winner === 'p2',
         },
@@ -174,9 +170,6 @@ var RhythiaX = RhythiaX || {};
   }
 
   RhythiaX.CompareMetrics = {
-    number,
-    scoreNumber,
-    scoreMapKey,
     averageAccuracy,
     averageSpeed,
     averageMissRate,

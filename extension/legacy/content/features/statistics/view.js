@@ -29,7 +29,7 @@ var RhythiaX = RhythiaX || {};
 
     const handleFocus = () => {
       // Variant B: the card picks what the history chart shows.
-      if (RhythiaX.getStatsVariant?.() === 'variant_b') {
+      if (RhythiaX.getStatsVariant() === 'variant_b') {
         element.closest('.rhythiax-pane-stats')?.querySelector('.rhythiax-history-pane')?._rhythiaxSelectMetric?.(key);
         return;
       }
@@ -270,19 +270,19 @@ var RhythiaX = RhythiaX || {};
       activePane.classList.add('rhythiax-tab-pane-in');
 
       if (tabKey === 'ranking' && (!player?.profileMode || player.profileMode === 'normal')) {
-        const playerId = player?.id || window.location.pathname.match(/\/player\/([^/]+)/)?.[1];
+        const playerId = player?.id || RhythiaX.PageRouteContext.playerId();
         if (playerId && (rankingPane.dataset.renderedPlayer !== String(playerId) || !rankingPane.hasChildNodes())) {
           rankingPane.dataset.renderedPlayer = String(playerId);
-          RhythiaX.renderInlineRankHistory?.(rankingPane, playerId);
+          RhythiaX.renderInlineRankHistory(rankingPane, playerId);
         }
       } else if ((tabKey === 'stats' || tabKey === 'overview') && (!player?.profileMode || player.profileMode === 'normal')) {
-        const playerId = player?.id || window.location.pathname.match(/\/player\/([^/]+)/)?.[1];
+        const playerId = player?.id || RhythiaX.PageRouteContext.playerId();
         if (playerId && (historyPane.dataset.renderedPlayer !== String(playerId) || !historyPane.hasChildNodes())) {
           historyPane.dataset.renderedPlayer = String(playerId);
-          RhythiaX.renderInlineProgressHistory?.(historyPane, playerId);
+          RhythiaX.renderInlineProgressHistory(historyPane, playerId);
         }
       } else if (tabKey === 'performance' || tabKey === 'tempo' || tabKey === 'rating') {
-        const playerId = player?.id || window.location.pathname.match(/\/player\/([^/]+)/)?.[1];
+        const playerId = player?.id || RhythiaX.PageRouteContext.playerId();
         if (performancePane.dataset.renderedPlayer !== String(playerId) || !performancePane.querySelector('.rhythiax-playstyle-deck')) {
           performancePane.dataset.renderedPlayer = String(playerId);
           RhythiaX.PlaystyleView.render(performancePane, { player, scores: ratingScores || scores, playerId });
@@ -300,12 +300,12 @@ var RhythiaX = RhythiaX || {};
     const activeSubtabBtn = subTabs.querySelector('.rhythiax-subtab-btn.active');
     const initialSubtab = activeSubtabBtn?.dataset?.subtab || 'stats';
     if ((initialSubtab === 'stats' || initialSubtab === 'overview') && (!player?.profileMode || player.profileMode === 'normal')) {
-      const playerId = player?.id || window.location.pathname.match(/\/player\/([^/]+)/)?.[1];
+      const playerId = player?.id || RhythiaX.PageRouteContext.playerId();
       if (playerId && !isInitOfficial) {
         delete historyPane.dataset.renderedPlayer;
       } else if (playerId) {
         historyPane.dataset.renderedPlayer = String(playerId);
-        RhythiaX.renderInlineProgressHistory?.(historyPane, playerId);
+        RhythiaX.renderInlineProgressHistory(historyPane, playerId);
       }
     }
 
@@ -347,14 +347,10 @@ var RhythiaX = RhythiaX || {};
 
       try {
         localStorage.setItem('rhythiax_active_stats_tab', activeTab);
-        if (typeof document !== 'undefined' && document.documentElement) {
-          document.documentElement.dataset.rhythiaxStatsTab = activeTab;
-        }
+        document.documentElement.dataset.rhythiaxStatsTab = activeTab;
       } catch (_) {}
 
-      if (typeof chrome !== 'undefined' && chrome.storage?.local) {
-        chrome.storage.local.set({ rhythiaxActiveStatsTab: activeTab });
-      }
+      chrome.storage.local.set({ rhythiaxActiveStatsTab: activeTab });
     };
 
     if (!isInitOfficial) {
@@ -367,13 +363,11 @@ var RhythiaX = RhythiaX || {};
     reimaginedBtn.onclick = () => switchTab('reimagined');
 
     // Restore saved tab or sync with storage if changed elsewhere
-    if (typeof chrome !== 'undefined' && chrome.storage?.local) {
-      chrome.storage.local.get({ rhythiaxActiveStatsTab: initialStatsTab }, res => {
-        if (res?.rhythiaxActiveStatsTab && res.rhythiaxActiveStatsTab !== initialStatsTab) {
-          switchTab(res.rhythiaxActiveStatsTab, false);
-        }
-      });
-    }
+    chrome.storage.local.get({ rhythiaxActiveStatsTab: initialStatsTab }, res => {
+      if (res?.rhythiaxActiveStatsTab && res.rhythiaxActiveStatsTab !== initialStatsTab) {
+        switchTab(res.rhythiaxActiveStatsTab, false);
+      }
+    });
 
     return true;
   }
@@ -395,7 +389,7 @@ var RhythiaX = RhythiaX || {};
   // Momentum and the Summary under Progress, and Playstyle when its pane is showing. A hidden Playstyle pane is drawn
   // when it is opened (switchSubtab), so a profile whose Playstyle is never opened asks the history service nothing.
   function drawPlaystyle(container, scores, ratingScores) {
-    const player = RhythiaX.profileHistoryContext?.player || (typeof RhythiaX.extractPlayerData === 'function' ? RhythiaX.extractPlayerData() : null);
+    const player = RhythiaX.profileHistoryContext?.player || RhythiaX.extractPlayerData();
     const playerId = RhythiaX.profileHistoryContext?.playerId || player?.id;
     const context = { player, scores: ratingScores || scores, playerId };
     const slot = container.querySelector('.rhythiax-summary-slot');
@@ -410,7 +404,7 @@ var RhythiaX = RhythiaX || {};
     const subTabs = document.querySelector('.rhythiax-subtabs');
     if (!subTabs) return;
     const playstyleBtn = subTabs.querySelector('.rhythiax-subtab-playstyle, [data-subtab="performance"]');
-    const isPlaystyleEnabled = RhythiaX.isModuleOptionEnabled?.('advancedStats', 'playstyleTab') !== false;
+    const isPlaystyleEnabled = RhythiaX.isModuleOptionEnabled('advancedStats', 'playstyleTab');
     if (playstyleBtn) {
       playstyleBtn.style.display = isPlaystyleEnabled ? '' : 'none';
       if (!isPlaystyleEnabled && playstyleBtn.classList.contains('active')) {
@@ -421,7 +415,7 @@ var RhythiaX = RhythiaX || {};
     const rankingBtn = subTabs.querySelector('.rhythiax-subtab-ranking, [data-subtab="ranking"]');
     const isNormalProfile = !RhythiaX.profileHistoryContext?.player?.profileMode
       || RhythiaX.profileHistoryContext.player.profileMode === 'normal';
-    const isRankingEnabled = isNormalProfile && RhythiaX.isModuleEnabled?.('rankingHistory') !== false;
+    const isRankingEnabled = isNormalProfile && RhythiaX.isModuleEnabled('rankingHistory');
     if (rankingBtn) {
       rankingBtn.style.display = isRankingEnabled ? '' : 'none';
       if (!isRankingEnabled && rankingBtn.classList.contains('active')) {

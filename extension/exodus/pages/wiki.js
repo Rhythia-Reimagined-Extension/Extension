@@ -49,7 +49,7 @@ function wikiArticle(slug) {
   return wikiText.get(slug);
 }
 
-function wiki(host, ctx) {
+function wiki(host) {
   const R = host.shadowRoot, ac = new AbortController(), sig = {signal: ac.signal}, $ = s => R.querySelector(s);
   const ui = K().shell(R, sig);
   const S = {sections: null, slug: '', text: null, err: '', q: '', index: null, enter: true, seq: 0};
@@ -197,22 +197,22 @@ const css = `
 .w-entry:hover{background:var(--panel-2)}
 .w-entry.on{background:var(--accent-soft)}
 .w-entry.on b{color:var(--accent-2)}
-.w-sub{display:flex;flex-direction:column;margin:4px 0 6px 16px;padding-left:10px;border-left:1px solid var(--line-2)}
+.w-sub{display:flex;flex-direction:column;margin:4px 0 6px 16px;padding-left:10px;border-left:var(--rule-w) solid var(--line-2)}
 .w-sub a{padding:5px 8px;border-radius:3px;font-size:13px;color:var(--text-2)}
 .w-sub a:hover{color:var(--text)}
 .w-sub a.on{color:var(--accent-2);font-weight:650}
 .w-art{min-width:0}
-.w-ah{padding-bottom:18px;margin-bottom:22px;border-bottom:1px solid var(--line)}
+.w-ah{padding-bottom:18px;margin-bottom:22px;border-bottom:var(--rule-w) solid var(--line)}
 .w-ah h2{margin:4px 0 0;font-size:30px;font-weight:800;letter-spacing:-.02em}
 .w-ah p{margin:6px 0 0;color:var(--muted)}
-.w-pn{display:flex;justify-content:space-between;gap:12px;margin-top:40px;padding-top:20px;border-top:1px solid var(--line)}
+.w-pn{display:flex;justify-content:space-between;gap:12px;margin-top:40px;padding-top:20px;border-top:var(--rule-w) solid var(--line)}
 .w-pn a{display:flex;flex-direction:column;gap:2px;padding:12px 16px;border-radius:5px;box-shadow:inset 0 0 0 1px var(--line);min-width:0}
 .w-pn a.nx{text-align:right;margin-left:auto}
 .w-pn a small{font-size:12px;color:var(--muted)}
 .w-pn a b{font-weight:650}
 .w-pn a:hover{box-shadow:inset 0 0 0 1px var(--accent)}
 @media (max-width:1100px){.w-main{grid-template-columns:1fr}.w-main .w-toc{display:none}}
-@media (max-width:860px){.w-layout{grid-template-columns:1fr}.w-navd{position:static;border-radius:5px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line)}.w-navd > summary{display:flex;flex-direction:column;padding:12px 16px;cursor:pointer;font-weight:650}.w-navd > summary small{font-weight:500;color:var(--muted)}.w-navd[open] > summary{border-bottom:1px solid var(--line)}.w-nav{max-height:none;padding:12px}}
+@media (max-width:860px){.w-layout{grid-template-columns:1fr}.w-navd{position:static;border-radius:5px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line)}.w-navd > summary{display:flex;flex-direction:column;padding:12px 16px;cursor:pointer;font-weight:650}.w-navd > summary small{font-weight:500;color:var(--muted)}.w-navd[open] > summary{border-bottom:var(--rule-w) solid var(--line)}.w-nav{max-height:none;padding:12px}}
 `;
 
 K().page('wiki', wiki, css);

@@ -17,19 +17,17 @@ var RhythiaX = RhythiaX || {};
   }
 
   // Close menu when clicking outside or pressing Escape
-  if (typeof document !== 'undefined') {
-    document.addEventListener('click', (e) => {
-      if (activeMenuEl && !activeMenuEl.contains(e.target) && !e.target.closest('.rhythiax-sc-action-btn, .rhythiax-card-btn-native-actions')) {
-        closeActiveMenu();
-      }
-    });
+  document.addEventListener('click', (e) => {
+    if (activeMenuEl && !activeMenuEl.contains(e.target) && !e.target.closest('.rhythiax-sc-action-btn, .rhythiax-card-btn-native-actions')) {
+      closeActiveMenu();
+    }
+  });
 
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') closeActiveMenu();
-    });
-  }
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeActiveMenu();
+  });
   // An open menu goes when Exodus takes the page (RhythiaX.ClassicIdle, core/state.js).
-  RhythiaX.ClassicIdle?.onSuspend?.(closeActiveMenu);
+  RhythiaX.ClassicIdle.onSuspend(closeActiveMenu);
 
   // Replay files are downloads from another host (Rhythia's file storage): only an https address becomes a link.
   // A path without a host is read against the page's own origin; javascript: and data: stay what they are and
@@ -56,7 +54,7 @@ var RhythiaX = RhythiaX || {};
     const replayUrl = String(scoreData?.replayUrl || '');
 
     // 1. Search by exact replayUrl
-    if (replayUrl && typeof document !== 'undefined') {
+    if (replayUrl) {
       const replayLink = document.querySelector(`a[href="${replayUrl}"]`);
       if (replayLink) {
         const parentCard = replayLink.closest('.score-card, div.relative.overflow-hidden.rounded-lg.border, div.relative.py-2, .border-line, div');
@@ -66,7 +64,7 @@ var RhythiaX = RhythiaX || {};
     }
 
     // 2. Search by scoreId in links
-    if (scoreId && typeof document !== 'undefined') {
+    if (scoreId) {
       const links = Array.from(document.querySelectorAll(`a[href*="${scoreId}"]`)).filter(a => !a.closest('.rhythiax-scores-hub'));
       for (const a of links) {
         const parentCard = a.closest('.score-card, div.relative.overflow-hidden.rounded-lg.border, div.relative.py-2, .border-line, div');
@@ -112,21 +110,6 @@ var RhythiaX = RhythiaX || {};
     return nativeBtn;
   }
 
-  function syncNativeScoreActions(hub) {
-    const container = hub || (typeof document !== 'undefined' ? document.querySelector('.rhythiax-scores-hub') : null);
-    if (!container) return;
-    const cards = container.querySelectorAll('.rhythiax-sc-card');
-    cards.forEach(card => {
-      const data = card._rhythiaxScoreData;
-      if (data && !card.querySelector('.rhythiax-card-btn-native-actions[data-native-transferred="true"]')) {
-        const attached = attachNativeActionsButton(card, data);
-        if (attached) {
-          attached.setAttribute('data-native-transferred', 'true');
-        }
-      }
-    });
-  }
-
   function attachActionHandlers(cardEl, scoreData, specificBtn = null) {
     if (!cardEl) return;
     const btn = specificBtn || cardEl.querySelector('.rhythiax-sc-action-btn, .rhythiax-card-btn-native-actions');
@@ -163,7 +146,7 @@ var RhythiaX = RhythiaX || {};
     const items = [];
 
     // 1. Pin / Unpin (Only on player's own profile)
-    const isOwn = typeof RhythiaX.isOwnProfile === 'function' ? RhythiaX.isOwnProfile() : false;
+    const isOwn = RhythiaX.isOwnProfile();
     if (isOwn) {
       items.push({
         id: 'pin',
@@ -171,9 +154,7 @@ var RhythiaX = RhythiaX || {};
         label: isPinned ? 'Unpin Score' : 'Pin to Profile',
         icon: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v8M8 6h8M5 14h14M12 14v8"/></svg>`,
         action: async () => {
-          if (RhythiaX.ScoreCardStore?.togglePin) {
-            await RhythiaX.ScoreCardStore.togglePin(scoreData, !isScorePinned(scoreId, cardEl));
-          }
+          await RhythiaX.ScoreCardStore.togglePin(scoreData, !isScorePinned(scoreId, cardEl));
         }
       });
     }
@@ -267,27 +248,12 @@ var RhythiaX = RhythiaX || {};
     if (card?.dataset?.rhythiaxIsPinned === 'true') return true;
     if (card?.dataset?.rhythiaxIsPinned === 'false') return false;
     if (card?.closest?.('.rhythiax-pinned-scores-section')) return true;
-    return Boolean(RhythiaX.ScoreCardStore?.isPinned?.(scoreId));
-  }
-
-  async function toggleScorePin(scoreId, card) {
-    const isP = isScorePinned(scoreId, card);
-    if (RhythiaX.ScoreCardStore?.togglePin) {
-      return await RhythiaX.ScoreCardStore.togglePin({ scoreId, id: scoreId }, !isP);
-    }
-    return !isP;
+    return RhythiaX.ScoreCardStore.isPinned(scoreId);
   }
 
   RhythiaX.ScoreCardActions = {
     attachActionHandlers,
     attachNativeActionsButton,
-    findNativeActionsButton,
-    syncNativeScoreActions,
     closeActiveMenu,
-    openActionMenu,
-    isScorePinned,
-    toggleScorePin,
   };
-
-  RhythiaX.syncNativeScoreActions = syncNativeScoreActions;
 })();

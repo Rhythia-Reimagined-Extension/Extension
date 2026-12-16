@@ -133,7 +133,7 @@ RhythiaX.MapKindsBasic = RhythiaX.MapKindsBasic || (function () {
     const get = async (a, b) => {
       if (!(b >= a) || b - a + 1 > PART_MAX) throw new Error('Map file part is too large');
       // Through the extension's budget for Rhythia (shared/net.js), shared with its API requests and every tab.
-      const r = await (RhythiaX.Net?.fetch || fetch)(url, {headers: {Range: `bytes=${a}-${b}`}, signal});
+      const r = await RhythiaX.Net.fetch(url, {headers: {Range: `bytes=${a}-${b}`}, signal});
       if (!r.ok) throw Object.assign(new Error(`Map file: HTTP ${r.status}`), {status: r.status});
       // A server that ignores Range sends the whole file: fine for a normal map, not for a huge one.
       const whole = r.status === 200, max = whole ? WHOLE_MAX : b - a + 1, tooLarge = whole ? 'Map file is too large' : 'Map file part is too large';
@@ -253,12 +253,6 @@ RhythiaX.MapKindsBasic = RhythiaX.MapKindsBasic || (function () {
       localStorage.setItem(STORE_KEY, JSON.stringify(list));
     } catch (_) {}
   }
-  // The types already worked out for these maps (id -> {kind, quantum, approximate}); maps that could not be read are left out.
-  function stored(ids) {
-    const list = readStore(), out = new Map();
-    for (const id of new Set(ids)) { const e = list[id]; if (fresh(e) && entryOf(e)) out.set(id, entryOf(e)); }
-    return out;
-  }
 
   /* ── The setting ── */
   const SETTING = 'rhythiaxMapKindsOffline';
@@ -266,7 +260,7 @@ RhythiaX.MapKindsBasic = RhythiaX.MapKindsBasic || (function () {
   async function enabled() {
     if (setting !== null) return setting;
     try {
-      const got = await new Promise(resolve => chrome.storage.local.get([SETTING], r => resolve(chrome.runtime?.lastError ? {} : r || {})));
+      const got = await new Promise(resolve => chrome.storage.local.get([SETTING], r => resolve(chrome.runtime.lastError ? {} : r || {})));
       setting = got[SETTING] === true;
     } catch (_) { setting = false; }
     return setting;
@@ -291,7 +285,7 @@ RhythiaX.MapKindsBasic = RhythiaX.MapKindsBasic || (function () {
   function slot(signal) {
     return new Promise(resolve => {
       waiting.push({resolve, signal});
-      signal?.addEventListener?.('abort', pump, {once: true});
+      signal?.addEventListener('abort', pump, {once: true});
       pump();
     });
   }
@@ -360,5 +354,5 @@ RhythiaX.MapKindsBasic = RhythiaX.MapKindsBasic || (function () {
     return out;
   }
 
-  return {notesOnly, analyse, kind, quantum, stored, kinds, enabled, STORE_KEY, SETTING};
+  return {notesOnly, analyse, kind, quantum, kinds, enabled};
 })();

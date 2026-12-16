@@ -15,7 +15,6 @@ RhythiaX.ChristmasArt = (function () {
   // A data: URL for CSS that holds no quote of either kind, seeded random numbers and rounding to tenths
   // (shared/theme-pictures.js).
   const { url, random, r1 } = RhythiaX.ThemePictures;
-  const svgOf = (w, h, body) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">${body}</svg>`;
 
   // A four-pointed sparkle centred on (x, y), s from the centre to a point.
   function star4(x, y, s, fill) {
@@ -162,5 +161,5 @@ RhythiaX.ChristmasArt = (function () {
       ${gifts}</svg>`;
   }
 
-  return { url, random, svgOf, star4, starBody, goldDefs, tree, baubles, present, flake, card, BULBS };
+  return { url, random, star4, starBody, goldDefs, tree, baubles, present, flake, card, BULBS };
 })();

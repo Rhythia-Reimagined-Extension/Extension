@@ -21,7 +21,7 @@ const ink = t => (t.id === 'grandmaster' ? 'var(--text)' : t.c);
 const ceil = v => fmt(Math.max(0, Math.ceil(v)));
 const art = (t, cls) => `<img class="${cls}" src="${SITE}/titles/${t.id}.png" alt="">`;
 
-function titles(host, ctx) {
+function titles(host) {
   const R = host.shadowRoot, ac = new AbortController(), sig = {signal: ac.signal}, $ = s => R.querySelector(s);
   const ui = K().shell(R, sig);
   // me: undefined while the session is read, null signed out (or not read: failed); p30: what #30 has, for a

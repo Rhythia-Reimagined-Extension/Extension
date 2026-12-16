@@ -6,36 +6,35 @@ var RhythiaX = RhythiaX || {};
 RhythiaX.ContentLifecycle = (function () {
   let retryTimer = null;
 
-  const invalidated = error => RhythiaX.isExtensionContextInvalidated?.(error)
-    || /extension context invalidated|context invalidated/i.test(String(error?.message || error));
-
   function clearTimers() {
     if (retryTimer) clearTimeout(retryTimer);
     retryTimer = null;
   }
 
+  // The pages whose inject() does not set RhythiaX.injected itself: it says whether the page is drawn.
+  function drawn(ready) {
+    RhythiaX.injected = ready === true;
+    return RhythiaX.injected;
+  }
+
   function inject() {
     if (RhythiaX.extensionContextInvalidated) return false;
-    if (document.documentElement?.dataset.rhythiaxSettingsReady !== 'true') return false;
+    if (document.documentElement.dataset.rhythiaxSettingsReady !== 'true') return false;
     const pageType = RhythiaX.PageRouteContext.type();
     if (!RhythiaX.PageRouteContext.isInjectable()) return false;
     try {
       if (pageType === 'profile') {
-        RhythiaX.injectProfileCreatorBadge?.();
+        RhythiaX.injectProfileCreatorBadge();
       }
-      if (pageType === 'score-replay') return RhythiaX.injectScoreReplay?.() || false;
-      if (pageType === 'changelog') return RhythiaX.injectChangelog?.() || false;
-      if (pageType === 'map-list') return RhythiaX.injectMapSearch?.() || false;
-      if (pageType === 'map') return RhythiaX.MapPage?.inject?.() || false;
-      if (pageType === 'scores') {
-        const ready = RhythiaX.ScoresPage?.inject?.() === true;
-        RhythiaX.injected = ready;
-        return ready;
-      }
+      if (pageType === 'score-replay') return RhythiaX.injectScoreReplay();
+      if (pageType === 'changelog') return RhythiaX.injectChangelog();
+      if (pageType === 'map-list') return drawn(RhythiaX.injectMapSearch());
+      if (pageType === 'map') return drawn(RhythiaX.MapPage.inject());
+      if (pageType === 'scores') return drawn(RhythiaX.ScoresPage.inject());
       return RhythiaX.injectProfile();
     } catch (error) {
-      if (invalidated(error)) {
-        RhythiaX.ContentBootstrap?.stop();
+      if (RhythiaX.isExtensionContextInvalidated(error)) {
+        RhythiaX.ContentBootstrap.stop();
         return false;
       }
       RhythiaX.captureError(error, 'Injection attempt failed');
@@ -45,15 +44,15 @@ RhythiaX.ContentLifecycle = (function () {
 
   function hasInjectedContent() {
     const pageType = RhythiaX.PageRouteContext.type();
-    if (pageType === 'score-replay') return Boolean(document.querySelector('.rhythiax-score-replay-fullscreen-button'));
+    if (pageType === 'score-replay') return RhythiaX.scoreReplayInPlace();
     if (pageType === 'changelog') return Boolean(document.querySelector('[data-rhythiax-changelog-tab]'));
-    if (pageType === 'map-list') return Boolean(document.querySelector('.rhythiax-msearch'));
-    if (pageType === 'map') return RhythiaX.MapPage?.inPlace?.() !== false;
+    if (pageType === 'map-list') return !RhythiaX.isModuleEnabled('mapSearch') || Boolean(document.querySelector('.rhythiax-msearch'));
+    if (pageType === 'map') return RhythiaX.MapPage.inPlace();
     if (pageType === 'scores') {
-      if (RhythiaX.isModuleEnabled?.('scoreCards') === false) return true;
+      if (!RhythiaX.isModuleEnabled('scoreCards')) return true;
       return Boolean(document.querySelector('.rhythiax-scores-hub'));
     }
-    if (RhythiaX.isModuleEnabled?.('advancedStats') === false) return true;
+    if (!RhythiaX.isModuleEnabled('advancedStats')) return true;
     // A surviving Scores Hub or title card does not mean the native statistics
     // subtree survived the SPA render as well.
     if (pageType === 'profile') return Boolean(document.querySelector('.rhythiax-stats-panel, .rhythiax-stats-tabs, .rhythiax-reimagined-stats-body'));
@@ -61,7 +60,7 @@ RhythiaX.ContentLifecycle = (function () {
   }
 
   function recover() {
-    if (String(RhythiaX.profileRequestContext?.playerId || '') === String(RhythiaX.PageRouteContext.playerId?.() || '')
+    if (String(RhythiaX.profileRequestContext?.playerId || '') === RhythiaX.PageRouteContext.playerId()
       && RhythiaX.profileRequestContext?.navigationToken === RhythiaX.navigationToken) return;
     if (RhythiaX.extensionContextInvalidated || !RhythiaX.injected || hasInjectedContent()) return;
     RhythiaX.log('Injected content was removed; scheduling a fresh injection');
@@ -89,24 +88,24 @@ RhythiaX.ContentLifecycle = (function () {
     if (RhythiaX.extensionContextInvalidated) return;
     RhythiaX.navigationToken++;
     // Map art still loading for the page just left is given up now, not at this page's first art request.
-    RhythiaX.beatmapPageSignal?.();
+    RhythiaX.beatmapPageSignal();
     RhythiaX.profileHistoryContext = null;
     RhythiaX.profileRequestContext = null;
-    RhythiaX.loadTheme?.();
+    RhythiaX.loadTheme();
     RhythiaX.apiAbortController?.abort();
     RhythiaX.apiAbortController = null;
-    RhythiaX.CompareLoader?.reset();
-    RhythiaX.cleanupScoreReplay?.();
-    RhythiaX.cleanupChangelog?.();
-    RhythiaX.cleanupMapSearch?.();
-    RhythiaX.MapPage?.cleanup?.();
+    RhythiaX.CompareLoader.reset();
+    RhythiaX.cleanupScoreReplay();
+    RhythiaX.cleanupChangelog();
+    RhythiaX.cleanupMapSearch();
+    RhythiaX.MapPage.cleanup();
     clearTimers();
     RhythiaX.injected = false;
     RhythiaX.cleanupStaleElements();
     if (RhythiaX.PageRouteContext.type() === 'maps') return;
-    const nextPlayerId = typeof window !== 'undefined' ? window.location.pathname.match(/\/player\/(\d+)/)?.[1] : null;
+    const nextPlayerId = RhythiaX.PageRouteContext.playerId();
     if (nextPlayerId) {
-      RhythiaX.prefetchPlayerData?.(nextPlayerId);
+      RhythiaX.prefetchPlayerData(nextPlayerId);
     }
     wake();
   }

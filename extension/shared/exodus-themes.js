@@ -58,7 +58,7 @@ RhythiaX.ExodusThemes = (function () {
     grid: 'repeating-linear-gradient(0deg,rgba(255,255,255,.06) 0 1px,transparent 1px 40px),repeating-linear-gradient(90deg,rgba(255,255,255,.06) 0 1px,transparent 1px 40px),radial-gradient(circle at 50% 0,#1d4ed8 0,transparent 60%),#04060c',
   };
   // The pictures both looks share (shared/theme-pictures.js, loaded first): drawn the first time one is read.
-  for (const id of RhythiaX.ThemePictures?.ids() || []) Object.defineProperty(SAMPLES, id, { get: () => RhythiaX.ThemePictures.css(id), enumerable: true });
+  for (const id of RhythiaX.ThemePictures.ids()) Object.defineProperty(SAMPLES, id, { get: () => RhythiaX.ThemePictures.css(id), enumerable: true });
   // How far text and lines stand out at each contrast level: minimum ratios (WCAG asks 4.5 for text, 3 for controls).
   const LEVEL = {
     soft:   { text: 10, text2: 6,   muted: 4.5, lineS: 7,  panel: .035, btnLine: 16 },

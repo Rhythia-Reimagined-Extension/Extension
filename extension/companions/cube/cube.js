@@ -23,7 +23,7 @@ RhythiaX.Pets.cube = Object.assign(RhythiaX.Pets.cube || {}, (function () {
     const VIEW = mul(rx(0.42), ry(-0.68)), baseX = W / 2, baseY = H - 26;
     const o = { s: scale, light: unit([-0.55, 0.75, 0.5]), amb: 0.6, groups, sw: 1 };
     const LIFT = 0.95, G = 42, TILT = 0.5, HALF = Math.PI / 2;
-    const reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
     // The lowest point of the cube at a tilt: how far below its middle, and where along x that edge lies.
     function lowest(th) {
       const c = Math.cos(th), s = Math.sin(th);
@@ -99,7 +99,7 @@ RhythiaX.Pets.cube = Object.assign(RhythiaX.Pets.cube || {}, (function () {
     // Settled: where it tipped over to becomes the box's place, and the cube stands in the middle again.
     function settle() {
       const g0 = ap(VIEW, [st.cx, 0, 0]);
-      ctx.shift?.(g0[0] * scale, -g0[1] * scale);
+      ctx.shift(g0[0] * scale, -g0[1] * scale);
       st.cx = 0; st.cy = lowest(st.th).depth; st.mode = 'rest';
     }
     draw();

@@ -13,17 +13,13 @@ RhythiaX.ExodusHome = function mountExodusHome(host, D, ctx) {
 
 const R = host.shadowRoot;
 const ac = new AbortController(), sig = {signal: ac.signal};
-const {SITE, esc, fmt, mapTile, DISCORD, DISCORD_SVG} = RhythiaX.ExodusKit;
+const {SITE, esc, cssUrl, fmt, REDUCED, MODES, ico, mapTile, DISCORD, DISCORD_SVG} = RhythiaX.ExodusKit;
 const STEAM = 'https://store.steampowered.com/app/2250500/Rhythia/';
 const VIDEO = 'https://static.rhythia.com/output.mp4#t=10';
 const $ = s => R.querySelector(s);
-const cssUrl = RhythiaX.ExodusKit.cssUrl;
 const compact = n => Number(n || 0).toLocaleString('en-US', {notation: 'compact', maximumFractionDigits: 1});
-const ico = id => `<svg class="ico" aria-hidden="true"><use href="#i-${id}"/></svg>`;
-const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const flag = f => f ? `<img class="h-flag" src="${SITE}/flags/${esc(f)}.svg" alt="${esc(f)}">` : '';
 const clock = t => new Date(t).toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit'});
-const MODES = {normal: ['Lock', 'lock.png', 'rp', 'position', 'change'], spin: ['Spin', 'spincam.png', 'spinRp', 'spinPosition', 'spinChange'], vr: ['VR', 'vr.png', 'vrRp', 'vrPosition', 'vrChange']};
 const STEAM_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true" style="fill:currentColor"><path d="M11.98 0C5.67 0 .5 4.86.02 11.04l6.43 2.66a3.38 3.38 0 0 1 1.92-.6h.19l2.86-4.15v-.06a4.53 4.53 0 1 1 4.53 4.53h-.1l-4.08 2.91v.16a3.4 3.4 0 0 1-6.73.68L.44 15.3A12 12 0 1 0 11.98 0ZM7.53 18.2l-1.47-.61a2.55 2.55 0 1 0 1.4-3.49l1.52.63a1.88 1.88 0 1 1-1.45 3.47Zm11.4-9.28a3.02 3.02 0 1 0-6.04 0 3.02 3.02 0 0 0 6.04 0Zm-5.28 0a2.27 2.27 0 1 1 4.54 0 2.27 2.27 0 0 1-4.54 0Z"/></svg>';
 const HEART_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true" style="fill:currentColor"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.9 4.5 6.6 4.5c2.2 0 3.6 1.2 4.4 2.5.8-1.3 2.2-2.5 4.4-2.5 3.7 0 5.7 3.9 4.2 7.3C19.5 16.4 12 21 12 21Z"/></svg>';
 
@@ -47,13 +43,13 @@ function countUp(el) {
   const step = t => { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3); el.textContent = fmt(to * e, d); if (k < 1) requestAnimationFrame(step); };
   requestAnimationFrame(step);
 }
-const counter = (v, d = 0) => `<span data-count="${v}" data-d="${d}">${fmt(ctx.quiet ? v : 0, d)}</span>`;
-const io = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => {
+const counter = (v, d = 0) => `<span data-count="${Number(v)}" data-d="${d}">${fmt(ctx.quiet ? v : 0, d)}</span>`;
+const io = new IntersectionObserver(es => es.forEach(e => {
   if (!e.isIntersecting) return;
   e.target.classList.add('in'); io.unobserve(e.target);
   e.target.querySelectorAll('[data-count]').forEach(countUp);
-}), {rootMargin: '0px 0px -8% 0px'}) : null;
-const watch = root => root.querySelectorAll('.reveal:not(.in)').forEach(el => io && !ctx.quiet ? io.observe(el) : (el.classList.add('in'), el.querySelectorAll('[data-count]').forEach(countUp)));
+}), {rootMargin: '0px 0px -8% 0px'});
+const watch = root => root.querySelectorAll('.reveal:not(.in)').forEach(el => ctx.quiet ? (el.classList.add('in'), el.querySelectorAll('[data-count]').forEach(countUp)) : io.observe(el));
 
 /* ── Hero ── */
 function welcome() {
@@ -103,12 +99,7 @@ function hero() {
 // this browser).
 const EVENTS_HIDDEN = 'rhythiax_exodus_events_hidden';
 const hiddenEvents = () => { try { const v = JSON.parse(localStorage.getItem(EVENTS_HIDDEN) || '[]'); return Array.isArray(v) ? v.map(String) : []; } catch (_) { return []; } };
-// Announced on Rhythia's Discord (2026-11-15): a map with a Christmas theme, tagged christmas and ranked before
-// 15 December gives its mapper a profile banner.
-const NOTED_EVENTS = [
-  {id: 'christmas-maps-2026', ends: '2026-12-15T00:00:00Z', when: 'until 15 December', title: 'Christmas Beatmap Banner',
-    text: 'Get a map with a Christmas theme and the tag christmas ranked before 15 December for a special profile banner.', href: '/maps?tags=christmas', action: 'Maps tagged christmas'},
-];
+const NOTED_EVENTS = [];
 // While Christmas runs on Reimagined (core/season.js): a card that counts the days to Christmas Eve, then to the New
 // Year, drawn from seasonal/christmas/art.js. It can be hidden like an event, once a season. The season is the one of
 // the coming Christmas from July on (a preview in November counts down to this December's). Its words move on at
@@ -123,7 +114,7 @@ function xmasWords() {
   return ['Happy New Year', toNew > 0 ? `${plural(toNew)} to the New Year.` : toNew === 0 ? 'All the best in the new year.' : 'Christmas on Reimagined goes on until 6 January.'];
 }
 function christmasCard(hidden) {
-  if (!RhythiaX.ExodusSeason?.live || !RhythiaX.ChristmasArt) return '';
+  if (!RhythiaX.ExodusSeason.live) return '';
   const id = `xmas-${xmasYear()}`;
   if (hidden.includes(id)) return '';
   const [title, text] = xmasWords();
@@ -133,7 +124,7 @@ function christmasCard(hidden) {
 let xmasTimer = 0;
 function nextDay() {
   clearTimeout(xmasTimer);
-  if (!RhythiaX.Season || ac.signal.aborted) return;
+  if (ac.signal.aborted) return;
   xmasTimer = setTimeout(() => {
     const card = $('[data-xmas]');
     if (card) { const [title, text] = xmasWords(); card.querySelector('h2').textContent = title; card.querySelector('.h-ev-in p').textContent = text; }
@@ -323,11 +314,11 @@ R.addEventListener('click', e => {
   if (t.dataset.nativeClick && !ctx.clickNative(t.dataset.nativeClick)) toast('Rhythia is still loading. Try again in a moment.');
 }, sig);
 // The video only plays while it can be seen.
-const vio = 'IntersectionObserver' in window ? new IntersectionObserver(([e]) => { const v = $('.h-stage video'); if (!v || REDUCED) return; e.isIntersecting ? v.play().catch(() => {}) : v.pause(); }) : null;
+const vio = new IntersectionObserver(([e]) => { const v = $('.h-stage video'); if (!v || REDUCED) return; e.isIntersecting ? v.play().catch(() => {}) : v.pause(); });
 
 render();
 nextDay();
-if ($('.h-hero')) vio?.observe($('.h-hero'));
+if ($('.h-hero')) vio.observe($('.h-hero'));
 if (!D.leaderboard[S.lb]) loadMode(S.lb);
 
 return {
@@ -336,7 +327,7 @@ return {
   idle: () => !R.querySelector('dialog[open]') && !R.activeElement?.matches?.('input, textarea, select'),
   relayout() {},
   page() {},
-  destroy() { ac.abort(); io?.disconnect(); vio?.disconnect(); hideTip(); const v = $('.h-stage video'); if (v) { v.pause(); v.removeAttribute('src'); v.load(); } },
+  destroy() { ac.abort(); io.disconnect(); vio.disconnect(); hideTip(); const v = $('.h-stage video'); if (v) { v.pause(); v.removeAttribute('src'); v.load(); } },
 };
 };
 
@@ -376,7 +367,7 @@ RhythiaX.ExodusHome.css = `
 .h-me-av{display:block;width:84px;height:84px;margin:0 auto 14px;border-radius:6px;background:#1d2028 center/cover;box-shadow:0 0 0 3px rgba(255,255,255,.1)}
 .h-me > small{display:block;font-size:13px;color:#9aa3b2}
 .h-me > strong{display:block;margin-top:2px;font-size:25px;font-weight:750;letter-spacing:-.02em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.h-me dl{display:grid;grid-template-columns:repeat(3,1fr);margin:18px 0;padding:14px 0;border-top:1px solid rgba(255,255,255,.1);border-bottom:1px solid rgba(255,255,255,.1)}
+.h-me dl{display:grid;grid-template-columns:repeat(3,1fr);margin:18px 0;padding:14px 0;border-top:var(--rule-w) solid rgba(255,255,255,.1);border-bottom:var(--rule-w) solid rgba(255,255,255,.1)}
 .h-me dt{font-size:12px;color:#9aa3b2}
 .h-me dd{margin:2px 0 0;font-size:17px;font-weight:700}
 .h-me-go{display:flex;gap:8px}
@@ -479,7 +470,7 @@ RhythiaX.ExodusHome.css = `
 .h-com footer a{color:var(--text-2);font-weight:600}
 .h-com footer a:hover{color:var(--accent-2)}
 .h-page .btn svg{width:16px;height:16px}
-[data-variant="lines"] .h-com{border-radius:0;background:none;box-shadow:none;border-top:1px solid var(--rule);padding:16px 2px}
+[data-variant="lines"] .h-com{border-radius:0;background:none;box-shadow:none;border-top:var(--rule-w) solid var(--rule);padding:16px 2px}
 .h-page.quiet .h-map,.h-page.quiet .h-lb-row,.h-page.quiet .h-who,.h-page.quiet .h-com{opacity:1;animation:none!important}
 .h-page.quiet .reveal,.h-page.quiet .draw{transition:none!important;animation:none!important}
 .h-page.enter .h-copy h1{animation:exoEnter .75s var(--ease) .12s both}

@@ -7,7 +7,6 @@
 // it reads are in pages/profile.js, which makes this part at mount with its context c.
 
 var RhythiaX = RhythiaX || {};
-RhythiaX.ExodusProfileParts = RhythiaX.ExodusProfileParts || {};
 
 RhythiaX.ExodusProfileParts.playstyle = function mountProfilePlaystyle(c) {
 'use strict';
@@ -359,7 +358,7 @@ const playsHead = () => `<div class="panel-head"><h3>What ${OWN ? 'you play' : '
 const sidesHead = () => `<div class="panel-head"><h3>Against them <span>· ${OWN ? 'your' : 'their'} RP / theirs, same map</span></h3></div>`;
 function skillRow(s, v) {
   const at = x => (50 + Math.max(-1.5, Math.min(1.5, x)) / 1.5 * 50).toFixed(1), vd = verdictOf(v), [name, tip] = SKILL[s.key];
-  const scale = v ? `<span class="sk-bar ${vd.cls}" data-tip="<small>Likely between ${sgn(v.lo, 2, '★')} and ${sgn(v.hi, 2, '★')}${s.maps ? `, from ${s.maps} maps` : ''}</small>"><i class="mid"></i><i class="rg" style="left:${at(v.lo)}%;width:${(at(v.hi) - at(v.lo)).toFixed(1)}%"></i><i class="pt" style="left:${at(v.stars)}%"></i></span>` : '<span class="sk-bar none"><i class="mid"></i></span>';
+  const scale = v ? `<span class="sk-bar ${vd.cls}" data-tip="<small>Likely between ${sgn(v.lo, 2, '★')} and ${sgn(v.hi, 2, '★')}${s.maps ? `, from ${fmt(s.maps)} maps` : ''}</small>"><i class="mid"></i><i class="rg" style="left:${at(v.lo)}%;width:${(at(v.hi) - at(v.lo)).toFixed(1)}%"></i><i class="pt" style="left:${at(v.stars)}%"></i></span>` : '<span class="sk-bar none"><i class="mid"></i></span>';
   const sub = s.key === 'stamina' ? (s.burstyStars != null ? `${stars(s.burstyStars)} with breaks` : '') : s.maps ? plural(s.maps, 'map') : '';
   return `<div class="sk" style="--c:var(--s-${s.key})"><span class="sk-name" data-tip="<b>${name}</b><small>${tip}</small>">${name}</span>${scale}
     <span class="sk-vd ${vd ? vd.cls : ''}">${vd ? `${vd.text}${vd.num ? ` <b class="num">${vd.num}</b>` : ''}` : ''}</span>
@@ -373,15 +372,15 @@ function skillset(d) {
       <span class="near-i" data-tip="<b>How it works</b><small>Each play is set against how these players play the same map at the same speed. Plays close to the hardest count the most. A star rating of ★ 8.13 means the best plays of that kind are worth a perfect play on an 8.13★ map.</small>">${ico('info')}</span></div>
     ${d.vs ? skillAxis() : ''}
     ${d.skills.map(s => skillRow(s, vs[s.key])).join('')}
-    ${w ? `<p class="ps-lead">${OWN ? 'Holding you back' : 'Weakest'}: <b>${SKILL[w.kind][0].toLowerCase()}</b>, such as <a href="/maps/${esc(w.id)}">${esc(w.map)}</a> at ${w.speed}×.</p>` : ''}
+    ${w ? `<p class="ps-lead">${OWN ? 'Holding you back' : 'Weakest'}: <b>${SKILL[w.kind][0].toLowerCase()}</b>, such as <a href="/maps/${esc(w.id)}">${esc(w.map)}</a> at ${Number(w.speed)}×.</p>` : ''}
     ${why ? `<p class="cap">${why}</p>` : ''}${insightLink()}</div>`;
 }
 function playsPanel(p) {
   const label = k => SKILL[k][0], shares = o => Object.entries(o).filter(([, n]) => n > 0);
-  const bar = o => `<div class="stack">${shares(o).map(([k, n]) => `<i style="flex:${n};background:var(--s-${k})" data-tip="<b>${label(k)}</b><small>${n}%</small>"></i>`).join('')}</div>`;
+  const bar = o => `<div class="stack">${shares(o).map(([k, n]) => `<i style="flex:${n};background:var(--s-${k})" data-tip="<b>${label(k)}</b><small>${Number(n)}%</small>"></i>`).join('')}</div>`;
   return `<div class="panel">${playsHead()}
     <div class="pmix"><small>${OWN ? 'You' : esc(U.username)}</small>${bar(p.types.you)}${p.types.near ? `<small>Near ${OWN ? 'you' : 'them'}</small>${bar(p.types.near)}` : ''}</div>
-    ${legend(shares(p.types.you).map(([k, n]) => [k, n + '%']), k => `var(--s-${k})`, label)}
+    ${legend(shares(p.types.you).map(([k, n]) => [k, Number(n) + '%']), k => `var(--s-${k})`, label)}
     <div class="pfig">${p.figures.map(f => `<div><small>${esc(f.label)}</small><b class="num">${esc(f.you)}</b>${f.near ? `<span>near ${OWN ? 'you' : 'them'} ${esc(f.near)}</span>` : ''}</div>`).join('')}</div></div>`;
 }
 function mapList(list, cls) {
@@ -420,9 +419,9 @@ const MISS_SAID = {more: ['More often', 'down'], fewer: ['Less often', 'up'], ev
 function missPanel(m) {
   const near = m.players != null, who = OWN ? 'you' : 'them', top = Math.max(...m.kinds.flatMap(k => [k.you, k.near || 0])) || 1, at = v => (v / top * 100).toFixed(1);
   const row = k => { const vd = MISS_SAID[k.verdict]; return `<div class="ms"><span class="ms-name">${MISS[k.key][0]}</span>
-    <span class="ms-bar"><i class="you" style="width:${at(k.you)}%"></i>${near ? `<i class="near" style="left:${at(k.near)}%" data-tip="<b>Players near ${who}</b><small>${k.near}% of their misses</small>"></i>` : ''}</span>
+    <span class="ms-bar"><i class="you" style="width:${at(k.you)}%"></i>${near ? `<i class="near" style="left:${at(k.near)}%" data-tip="<b>Players near ${who}</b><small>${Number(k.near)}% of their misses</small>"></i>` : ''}</span>
     <span class="sk-vd ${vd ? vd[1] : ''}">${vd ? vd[0] : ''}</span>
-    <span class="sk-lv"><b class="num">${k.you}%</b>${near ? `<small>near ${who} ${k.near}%</small>` : ''}</span></div>`; };
+    <span class="sk-lv"><b class="num">${Number(k.you)}%</b>${near ? `<small>near ${who} ${Number(k.near)}%</small>` : ''}</span></div>`; };
   return `<div class="panel wide"><div class="panel-head"><h3>How ${OWN ? 'you' : 'they'} miss <span>· ${plural(m.records, 'replay')} of ${OWN ? 'your' : 'their'} best plays</span></h3>
       <span class="near-i" data-tip="<b>What the kinds mean</b><small>${Object.values(MISS).map(([l, t]) => `<b>${l}:</b> ${t}.`).join(' ')}</small>">${ico('info')}</span></div>
     ${m.kinds.map(row).join('')}</div>`;

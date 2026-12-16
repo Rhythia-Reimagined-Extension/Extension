@@ -23,18 +23,16 @@ RhythiaX.TitleProgression = RhythiaX.TitleProgression || {};
   const TITLES = RhythiaX.GameTerms.TITLES.map(t => ({ ...t, ...LOOK[t.id] }));
 
   function parseRp(value) {
-    const num = RhythiaX.parseLocalizedNumber ? RhythiaX.parseLocalizedNumber(value) : Number(value);
+    const num = RhythiaX.parseLocalizedNumber(value);
     return Number.isFinite(num) ? Math.max(0, num) : 0;
   }
 
   function parseRank(value) {
-    const num = RhythiaX.parseStatNumber
-      ? RhythiaX.parseStatNumber(value)
-      : Number.parseInt(String(value || '').replace(/[^0-9]/g, ''), 10);
+    const num = RhythiaX.parseStatNumber(value);
     return Number.isFinite(num) ? num : 0;
   }
 
-  const formatNumber = n => (RhythiaX.formatNumber ? RhythiaX.formatNumber(n) : Number(n).toLocaleString('en-US'));
+  const formatNumber = RhythiaX.formatNumber;
 
   // The stages of the top 30 a Grandmaster climbs through.
   const GRANDMASTER_STAGES = [
@@ -142,14 +140,12 @@ RhythiaX.TitleProgression = RhythiaX.TitleProgression || {};
   RhythiaX.TitleProgression.Domain = {
     TITLES,
     NEXT,
-    GRANDMASTER_STAGES,
     titleIndex,
     rpToGo,
     parseRp,
     parseRank,
     isGrandmaster,
     getStatusSummary,
-    rpToY,
     generateHistoryData
   };
 

@@ -7,7 +7,7 @@ var RhythiaX = RhythiaX || {};
 
 RhythiaX.profileHistoryContext = null;
 function profileDisplayNumber(value) {
-  const text = RhythiaX.cleanStatValueString ? RhythiaX.cleanStatValueString(value) : String(value ?? '').trim();
+  const text = RhythiaX.cleanStatValueString(value);
   if (!/\d/.test(text)) return '';
   const number = RhythiaX.parseLocalizedNumber(text);
   return Number.isFinite(number) ? String(number) : '';
@@ -27,16 +27,14 @@ function extractCleanRankText(container) {
     }
   });
 
-  if (typeof document !== 'undefined' && typeof document.createTreeWalker === 'function') {
-    try {
-      const walker = document.createTreeWalker(clone, 4 /* NodeFilter.SHOW_TEXT */, null);
-      let node;
-      while ((node = walker.nextNode())) {
-        const m = node.nodeValue.match(/#\s*([0-9,]+)/);
-        if (m) return '#' + m[1].replace(/,/g, '');
-      }
-    } catch (_) {}
-  }
+  try {
+    const walker = document.createTreeWalker(clone, 4 /* NodeFilter.SHOW_TEXT */, null);
+    let node;
+    while ((node = walker.nextNode())) {
+      const m = node.nodeValue.match(/#\s*([0-9,]+)/);
+      if (m) return '#' + m[1].replace(/,/g, '');
+    }
+  } catch (_) {}
 
   const match = clone.textContent.match(/#\s*([0-9,]+)/);
   return match ? '#' + match[1].replace(/,/g, '') : '';
@@ -46,7 +44,7 @@ RhythiaX.extractCleanRankText = extractCleanRankText;
 // ─── Extract player data (profile page) ──────
 RhythiaX.extractPlayerData = function () {
   let username = '';
-  const currentPathId = RhythiaX.ProfilePageAdapter?.playerId?.() || window.location.pathname.match(/^\/player\/([^/]+)\/?$/)?.[1] || '';
+  const currentPathId = RhythiaX.ProfilePageAdapter.playerId();
   if (RhythiaX.profileHistoryContext?.playerId === currentPathId && RhythiaX.profileHistoryContext?.player?.username && RhythiaX.profileHistoryContext.player.username !== 'Unknown') {
     username = RhythiaX.profileHistoryContext.player.username;
   }
@@ -153,7 +151,7 @@ RhythiaX.extractPlayerData = function () {
       }
       if (label === 'avg. accuracy') {
         const parsedAccuracy = profileDisplayNumber(valEl);
-        avgAccuracy = RhythiaX.normalizeDataMetricValue ? (RhythiaX.normalizeDataMetricValue('avgAccuracy', parsedAccuracy) ?? '') : parsedAccuracy;
+        avgAccuracy = RhythiaX.normalizeDataMetricValue('avgAccuracy', parsedAccuracy) ?? '';
       }
       // Only match actual rhythm points or weighted rp, NEVER avg. rp (which is average RP per play ~300)
       if (!rp && (label === 'rhythm points' || label === 'weighted rp')) {
@@ -175,7 +173,7 @@ RhythiaX.extractPlayerData = function () {
         }
         if (label === 'avg. accuracy') {
           const parsedAccuracy = profileDisplayNumber(valueEl);
-          avgAccuracy = RhythiaX.normalizeDataMetricValue ? (RhythiaX.normalizeDataMetricValue('avgAccuracy', parsedAccuracy) ?? '') : parsedAccuracy;
+          avgAccuracy = RhythiaX.normalizeDataMetricValue('avgAccuracy', parsedAccuracy) ?? '';
         }
       });
     }
@@ -196,15 +194,6 @@ RhythiaX.extractPlayerData = function () {
   }
 
   return { username, country, avatar, bio, globalRank, countryRank, rp, playCount, squaresHit, avgAccuracy };
-};
-
-// ─── Header glow ─────────────────────────────
-RhythiaX.enhanceProfileHeader = function () {
-  const header = RhythiaX.qs('.mx-auto.max-w-\\[1100px\\] > div > div:first-child');
-  if (header && !header.classList.contains('profile-header-glow')) {
-    header.classList.add('profile-header-glow');
-    RhythiaX.log('Added profile header glow');
-  }
 };
 
 // ─── Creator of Reimagined Badge (Easter egg) ─
@@ -229,7 +218,7 @@ RhythiaX.injectProfileCreatorBadge = function () {
   badge.setAttribute('aria-label', 'Creator of Reimagined');
   badge.innerHTML = `
     <div class="rhythiax-creator-badge__icon-wrap">
-      <img class="rhythiax-creator-badge__icon" src="${RhythiaX.APP_ICON || ''}" alt="">
+      <img class="rhythiax-creator-badge__icon" src="${RhythiaX.APP_ICON}" alt="">
     </div>
     <div class="rhythiax-creator-badge__tooltip" role="tooltip">
       <span class="rhythiax-creator-badge__text">Creator of <span class="rhythiax-creator-badge__highlight">Reimagined</span></span>
@@ -245,24 +234,23 @@ RhythiaX.injectProfileCreatorBadge = function () {
 
 RhythiaX.enhanceHeaderDeltas = function (playerId) {
   if (!playerId) return;
-  RhythiaX.removeNativeRankDeltas?.(document);
+  RhythiaX.removeNativeRankDeltas(document);
 };
 
-RhythiaX.enhanceTitleProgression = function (player, scoreSets) {
-  const card = RhythiaX.ProfilePageAdapter?.titleProgressionCard?.() || RhythiaX.TitleProgression?.Service?.findNativeTitleCard?.(document);
+RhythiaX.enhanceTitleProgression = function (player) {
+  const card = RhythiaX.ProfilePageAdapter.titleProgressionCard();
   if (!card) return;
 
-  const showProgression = RhythiaX.isModuleOptionEnabled ? RhythiaX.isModuleOptionEnabled('titleProgression', 'showProgression') : true;
-  const showHistory = RhythiaX.isModuleOptionEnabled ? RhythiaX.isModuleOptionEnabled('titleProgression', 'showHistory') : true;
-  const isEnabled = RhythiaX.isModuleEnabled ? RhythiaX.isModuleEnabled('titleProgression') : true;
+  const showProgression = RhythiaX.isModuleOptionEnabled('titleProgression', 'showProgression');
+  const showHistory = RhythiaX.isModuleOptionEnabled('titleProgression', 'showHistory');
+  const isEnabled = RhythiaX.isModuleEnabled('titleProgression');
 
   if (!isEnabled || (!showProgression && !showHistory)) {
-    RhythiaX.TitleProgression?.Service?.unmount?.(card);
-    RhythiaX.TitleProgression?.Service?.cleanup?.();
+    RhythiaX.TitleProgression.Service.unmount(card);
+    RhythiaX.TitleProgression.Service.cleanup();
     return;
   }
-  const sets = scoreSets || RhythiaX.profileHistoryContext?.scoreSets;
-  RhythiaX.TitleProgression?.Service?.mount?.(card, player, sets);
+  RhythiaX.TitleProgression.Service.mount(card, player);
 };
 
 // DOM can still belong to the previous player while the SPA route already
@@ -349,7 +337,7 @@ RhythiaX.injectProfile = function () {
   }
 
   // Once the page is ready, not on every attempt before it: each run reads the stored history records.
-  (RhythiaX.dataCanonicalWrite ? RhythiaX.maintainDataHistory?.() : Promise.resolve())?.catch(error => console.warn("RhythiaX: History maintenance failed:", error));
+  RhythiaX.maintainDataHistory().catch(error => console.warn("RhythiaX: History maintenance failed:", error));
 
   // Clean up any stale injected elements before re-rendering
   RhythiaX.cleanupStaleElements();
@@ -396,12 +384,12 @@ RhythiaX.injectProfile = function () {
       return false;
     }
     const dataCapture = (isNormalProfile && !isCacheRender && hasApiData)
-      ? Promise.resolve(RhythiaX.recordProfileDataCapture?.(playerId, renderPlayer, data, {
+      ? RhythiaX.recordProfileDataCapture(playerId, renderPlayer, data, {
           visitId: dataVisitId,
           source: 'api',
           isCurrentProfile,
           verifiedProfile: true,
-        }))
+        })
       : Promise.resolve(null);
     dataCapture.catch(error => {
       if (navigationToken === RhythiaX.navigationToken) RhythiaX.captureError(error, 'New profile data capture failed');
@@ -413,32 +401,30 @@ RhythiaX.injectProfile = function () {
           return;
         }
         if (isNormalProfile && !data.isLoading) {
-          RhythiaX.enhanceHeaderDeltas?.(playerId, renderPlayer);
+          RhythiaX.enhanceHeaderDeltas(playerId);
         }
-        RhythiaX.enhanceTitleProgression?.(renderPlayer, data);
-        RhythiaX.enhanceProfileHeader?.();
-        RhythiaX.injectProfileCreatorBadge?.();
-        RhythiaX.enhanceOwnFriendsCounter?.();
+        RhythiaX.enhanceTitleProgression(renderPlayer);
+        RhythiaX.injectProfileCreatorBadge();
+        RhythiaX.enhanceOwnFriendsCounter();
       };
-      if (typeof window.requestAnimationFrame === 'function') window.requestAnimationFrame(enhanceInitialView);
-      else window.setTimeout(enhanceInitialView, 0);
+      window.requestAnimationFrame(enhanceInitialView);
     }
     // Mount the unified Scores Hub with tabs, pagination and instant search
-    if (!keep) RhythiaX.mountScoresHub?.(data);
+    if (!keep) RhythiaX.mountScoresHub(data);
     dataCapture.then(result => {
       if (!isCurrentProfile() || !isNormalProfile) return;
-      return RhythiaX.applyProfileHistoryIndicators?.(playerId, result?.snapshot);
+      return RhythiaX.applyProfileHistoryIndicators(playerId, result?.snapshot);
     }).then(() => {
       if (!isCurrentProfile() || !isNormalProfile) return;
       const rankingPane = document.querySelector('.rhythiax-pane-ranking');
       if (rankingPane && (rankingPane.dataset.renderedPlayer !== String(playerId) || !rankingPane.hasChildNodes())) {
         rankingPane.dataset.renderedPlayer = String(playerId);
-        RhythiaX.renderInlineRankHistory?.(rankingPane, playerId);
+        RhythiaX.renderInlineRankHistory(rankingPane, playerId);
       }
       const historyPane = document.querySelector('.rhythiax-pane-stats .rhythiax-history-pane');
       if (historyPane && (historyPane.dataset.renderedPlayer !== String(playerId) || !historyPane.hasChildNodes())) {
         historyPane.dataset.renderedPlayer = String(playerId);
-        RhythiaX.renderInlineProgressHistory?.(historyPane, playerId);
+        RhythiaX.renderInlineProgressHistory(historyPane, playerId);
       }
     }).catch(error => {
       if (navigationToken === RhythiaX.navigationToken && !/Extension context invalidated/i.test(String(error?.message || error))) {
@@ -449,8 +435,8 @@ RhythiaX.injectProfile = function () {
   };
 
   // Instant cache hydration or initial skeleton state (prevents layout shifts and fake data)
-  const cachedScoreSets = playerId ? RhythiaX.getCachedPlayerScoreSets?.(playerId) : null;
-  const cachedProfile = playerId ? RhythiaX.getCachedUserProfile?.(playerId) : null;
+  const cachedScoreSets = playerId ? RhythiaX.getCachedPlayerScoreSets(playerId) : null;
+  const cachedProfile = playerId ? RhythiaX.getCachedUserProfile(playerId) : null;
 
   const cachedPlayer = RhythiaX.profilePlayerFromApi(playerId, cachedProfile, profileMode);
   // What the cache paint showed, to tell whether the fresh answer changes anything.
@@ -474,7 +460,7 @@ RhythiaX.injectProfile = function () {
   RhythiaX.apiAbortController = controller;
   Promise.all([
     RhythiaX.fetchPlayerScoreSets(playerId, controller.signal),
-    RhythiaX.fetchUserProfile ? RhythiaX.fetchUserProfile(playerId, controller.signal) : Promise.resolve(null),
+    RhythiaX.fetchUserProfile(playerId, controller.signal),
   ]).then(([scoreSets, userProfile]) => {
     if (!isCurrentProfile()) return;
     const updatedPlayer = RhythiaX.profilePlayerFromApi(playerId, userProfile, profileMode);
@@ -484,19 +470,19 @@ RhythiaX.injectProfile = function () {
       renderProfile(scoreSets, 'api', updatedPlayer, unchanged);
       const modeScoreSets = RhythiaX.profileScoreSetsForMode(scoreSets, profileMode);
       RhythiaX.profileHistoryContext = { playerId, player: updatedPlayer, scoreSets: modeScoreSets };
-      RhythiaX.injectPlayerCompare?.(updatedPlayer);
-      RhythiaX.enhanceTitleProgression?.(updatedPlayer, modeScoreSets);
-      RhythiaX.reportVpsPlayerVisit?.(playerId);
+      RhythiaX.injectPlayerCompare(updatedPlayer);
+      RhythiaX.enhanceTitleProgression(updatedPlayer);
+      RhythiaX.reportVpsPlayerVisit(playerId);
     }
   }).catch(error => {
     if (!isCurrentProfile()) return;
     if (error?.name !== 'AbortError') {
-      Promise.resolve(RhythiaX.recordProfileDataDiagnostic?.(playerId, {
+      RhythiaX.recordProfileDataDiagnostic(playerId, {
         source: 'api',
         status: 'error',
         reason: 'api-error',
         code: 'api-error',
-      })).catch(diagnosticError => RhythiaX.captureError(diagnosticError, 'Profile API diagnostic write failed'));
+      }).catch(diagnosticError => RhythiaX.captureError(diagnosticError, 'Profile API diagnostic write failed'));
       RhythiaX.captureError(error, 'Profile data loading failed; keeping visible page data');
     }
   }).finally(() => {

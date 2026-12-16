@@ -149,10 +149,11 @@ var RhythiaX = RhythiaX || {};
     return { delta: Math.abs(rawDelta) <= 0.05 ? 0 : rawDelta, hasHistory: true, days };
   }
 
-  // The speed most of the scores use ('1.00x'; the faster one on a tie) and their share in percent.
+  // The speed most of the scores use ('1.00x'; the faster one on a tie) and their share in percent; '—' without scores.
   function evaluateSpeedSummary(scores) {
+    if (!scores.length) return { value: '—', share: 0 };
     const [speed, count] = Object.entries(domain.getSpeedBuckets(scores)).reduce((best, entry) => (entry[1] > best[1] ? entry : best));
-    return { value: `${speed}x`, share: scores.length ? Math.round((count / scores.length) * 100) : 0 };
+    return { value: `${speed}x`, share: Math.round((count / scores.length) * 100) };
   }
 
   function generateScoutingSummary({ player = {}, scores = [], momentum = {}, now = Date.now() }) {

@@ -16,12 +16,12 @@ RhythiaX.Pets.cat = Object.assign(RhythiaX.Pets.cat || {}, (function () {
 
   function lowpoly(ctx) {
     const T = RhythiaX.Pet3D, { unit, rx, ry, rz, mul } = T, { sitting, loaf } = RhythiaX.Pets.cat.model;
-    const pose = POSES.includes(ctx.options?.catPose) ? ctx.options.catPose : POSES[0];
+    const pose = POSES.includes(ctx.options.catPose) ? ctx.options.catPose : POSES[0];
     const W = 170, H = 180, S = 56, ground = H - 10;
     const { el, clear } = T.canvas(W, H, 10);
     const o = { s: S, cx: W / 2, cy: ground - 2, light: unit([-0.5, 0.7, 0.6]), amb: 0.38, rim: unit([0.85, 0.25, -0.35]), rimTint: [60, 48, 96] };
     const pulse = (t, period, at, len) => { const x = ((t % period) / period - at) / len; return x > 0 && x < 1 ? Math.sin(x * Math.PI) : 0; };
-    const reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
     let petAt = -10, hang = 0, hold = false, paused = false, raf = 0, last = 0, landAt = -10;
     function draw(now) {
       const t = now / 1000, still = ctx.still || reduced;

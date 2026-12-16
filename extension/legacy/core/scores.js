@@ -37,7 +37,7 @@ RhythiaX.normalizeScore = function (score) {
   next.mapper = String(next.mapper || next.ownerUsername || next.author || next.beatmapAuthor || '');
   if (!next.mapper) {
     const mapKey = next.beatmapId || next.songId || next.beatmapHash;
-    if (mapKey && RhythiaX.getStoredBeatmapMeta) {
+    if (mapKey) {
       const meta = RhythiaX.getStoredBeatmapMeta(mapKey);
       if (meta?.ownerUsername) {
         next.mapper = String(meta.ownerUsername).trim();
@@ -52,9 +52,7 @@ RhythiaX.normalizeScore = function (score) {
 
 RhythiaX.applyWeightedRanking = function (scores) {
   (scores || []).forEach((score, index) => {
-    const rawRp = RhythiaX.parseLocalizedNumber
-      ? RhythiaX.parseLocalizedNumber(score.rpEarned)
-      : (Number.parseFloat(String(score.rpEarned ?? '').replace(/,/g, '')) || 0);
+    const rawRp = RhythiaX.parseLocalizedNumber(score.rpEarned);
     const factor = Math.pow(0.97, index);
     score.rankIndex = index + 1;
     score.weightedRp = String(Math.round(rawRp * factor));
@@ -79,7 +77,7 @@ RhythiaX.applyRecentWeightedRanking = function (recentScores, topScores) {
 RhythiaX.dedupeScores = function (scores) {
   if (!scores || !scores.length) return [];
   const bestPerMap = new Map();
-  const parseNum = value => (RhythiaX.parseLocalizedNumber ? RhythiaX.parseLocalizedNumber(value) : (Number.parseFloat(String(value ?? '').replace(/,/g, '')) || 0));
+  const parseNum = RhythiaX.parseLocalizedNumber;
   scores.forEach(s => {
     const key = s.scoreId || [s.songTitle, s.mods, s.speed, s.difficultyColor].join('|') || 'unknown-score';
     const rp = parseNum(s.rpEarned);
@@ -101,9 +99,7 @@ RhythiaX.mapApiScores = function (rawScores) {
       ?? (typeof s.difficulty === 'number' ? s.difficulty : undefined);
     const missCount = s.misses ?? s.missCount ?? s.numMisses ?? 0;
     if (s.accuracy !== undefined && s.accuracy !== null) {
-      accNum = RhythiaX.parseLocalizedNumber
-        ? RhythiaX.parseLocalizedNumber(s.accuracy)
-        : Number.parseFloat(String(s.accuracy).replace('%', ''));
+      accNum = RhythiaX.parseLocalizedNumber(s.accuracy);
       if (Number.isFinite(accNum)) accuracy = accNum.toFixed(2) + '%';
     } else if (noteCount > 0) {
       accNum = noteCount > 0 ? (1 - missCount / noteCount) * 100 : null;
@@ -115,14 +111,13 @@ RhythiaX.mapApiScores = function (rawScores) {
     const gradeSource = letter ? 'api' : undefined;
     // Rhythia's letter, else F for a failed play, else the letter for the accuracy (shared/grades.js);
     // '?' without an accuracy.
-    const grade = RhythiaX.Grades.of({ letter, accuracy: accNum, misses: missCount, failed: s.passed === false }) || '?';
+    const failed = s.passed === false;
+    const grade = RhythiaX.Grades.of({ letter, accuracy: accNum, misses: missCount, failed }) || '?';
     const misses = String(s.misses ?? s.missCount ?? s.numMisses ?? 0);
     const pickValue = (...values) => {
       const usable = values.filter(value => value !== undefined && value !== null && value !== '');
       return usable.find(value => {
-        const num = RhythiaX.parseLocalizedNumber
-          ? RhythiaX.parseLocalizedNumber(value)
-          : Number.parseFloat(String(value).replace(',', '.'));
+        const num = RhythiaX.parseLocalizedNumber(value);
         return Number.isFinite(num) && num !== 0;
       }) ?? usable[0] ?? 0;
     };
@@ -145,7 +140,7 @@ RhythiaX.mapApiScores = function (rawScores) {
     const weightedRp = String(weightedValue ?? 0);
     const fullCombo = s.fullCombo ?? s.full_combo ?? s.isFullCombo;
     return RhythiaX.normalizeScore({
-      grade, accuracy, misses, fullCombo, rpEarned, songTitle, scoreId, speed, mods, weightedRp,
+      grade, accuracy, misses, fullCombo, rpEarned, songTitle, scoreId, speed, mods, weightedRp, failed,
       ...(gradeSource ? { gradeSource } : {}),
       difficulty: s.difficulty || s.difficultyName || s.level || '',
       beatmapNotes: noteCount,

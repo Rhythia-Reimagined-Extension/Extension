@@ -13,7 +13,6 @@
 // this browser and moves only by what changed since: RP up or down, each title won or lost turning over with a spin.
 
 var RhythiaX = RhythiaX || {};
-RhythiaX.ExodusProfileParts = RhythiaX.ExodusProfileParts || {};
 
 RhythiaX.ExodusProfileParts.title = function mountProfileTitle(c) {
 'use strict';
@@ -427,10 +426,8 @@ function mount() {
   ready.then(() => {
     if (ac.signal.aborted) return;
     if (board && (redrawn || redraw())) return;
-    if ('IntersectionObserver' in window) {
-      const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); go(); } }, {threshold: .35});
-      io.observe(el); ac.signal.addEventListener('abort', () => io.disconnect(), {once: true});
-    } else go();
+    const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); go(); } }, {threshold: .35});
+    io.observe(el); ac.signal.addEventListener('abort', () => io.disconnect(), {once: true});
   });
 }
 // During the climb the choice waits: the panel is redrawn with it once the climb stops (climb's finally).

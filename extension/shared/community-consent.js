@@ -4,11 +4,7 @@
 var RhythiaX = RhythiaX || {};
 
 (function () {
-  if (RhythiaX.CommunityConsentNotice || typeof document === 'undefined' || typeof window === 'undefined') return;
-  if (!['https://rhythia.com', 'https://www.rhythia.com'].includes(window.location?.origin)) return;
-  if (window.top && window.top !== window) return;
-  if (typeof chrome === 'undefined' || !chrome?.runtime?.sendMessage || !chrome?.storage?.local) return;
-  if (!RhythiaX.Notices) return;
+  if (RhythiaX.CommunityConsentNotice) return;
 
   const ID = 'community-choice';
   let card = null, pending = false, busy = false;
@@ -43,7 +39,7 @@ var RhythiaX = RhythiaX || {};
   }
 
   function mount() {
-    if (!pending || card || !chrome.runtime?.id) return;
+    if (!pending || card || !chrome.runtime.id) return;
     // The first card in the corner when there are several (shared/notices.js wait).
     card = RhythiaX.Notices.show({
       id: ID,
@@ -73,15 +69,14 @@ var RhythiaX = RhythiaX || {};
 
   async function refresh() {
     try {
-      if (!chrome.runtime?.id || !(await dataReady())) return;
+      if (!chrome.runtime.id || !(await dataReady())) return;
       const result = await new Promise(resolve => chrome.storage.local.get('rhythiaxDataSettings', result => {
         resolve(chrome.runtime.lastError ? null : result);
       }));
       if (!result) return;
-      const settings = result?.rhythiaxDataSettings || {};
+      const settings = result.rhythiaxDataSettings || {};
       const wasPending = pending;
-      // Without RhythiaX.Consent the choice counts as not made yet: the card shows, and nothing is sent.
-      pending = RhythiaX.Consent?.given(settings) !== true;
+      pending = !RhythiaX.Consent.given(settings);
       localOnly = !pending && settings.syncMode === 'local-only';
       if (!localOnly) { nudge?.close(); nudge = null; } else maybeNudge();
       if (pending) mount();
@@ -148,12 +143,12 @@ var RhythiaX = RhythiaX || {};
     lastPath = path;
     if (/^\/player\/\d+\/?$/.test(path)) { profiles++; try { sessionStorage.setItem(COUNT_KEY, String(profiles)); } catch (_) {} maybeNudge(); }
   }
-  window.navigation?.addEventListener?.('currententrychange', watchProfiles);
-  window.addEventListener?.('popstate', watchProfiles);
+  window.navigation?.addEventListener('currententrychange', watchProfiles);
+  window.addEventListener('popstate', watchProfiles);
   watchProfiles();
 
   RhythiaX.CommunityConsentNotice = { onChoice: fn => { listeners.push(fn); }, turnOn, offerHidden };
-  chrome.storage.onChanged?.addListener((changes, area) => {
+  chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'local' && changes.rhythiaxDataSettings) refresh();
   });
   if (document.body) refresh();

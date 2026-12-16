@@ -5,8 +5,7 @@
 // ds is the stored rhythiaxDataSettings object (or nothing). A choice counts only when it was made on
 // this VERSION of the community notice (communityConsentVersion). Then Cloud + Local (hybrid) and Cloud
 // Only allow requests to the history server (rhythia.shuriel.com), and profile visit reports also need
-// the player's own switch for them (telemetryEnabled). Callers fail closed when this file is missing:
-// RhythiaX.Consent?.historyAllowed(ds) === true. The background asks again before every history
+// the player's own switch for them (telemetryEnabled). The background asks again before every history
 // request, so a tab cannot reach the history server on a decision of its own.
 // shared/data/data-schema.js keeps RhythiaX.COMMUNITY_CONSENT_VERSION for the stored settings; it must
 // equal VERSION. No DOM and no chrome.* here: this runs in the background, the popup, either look and tests.

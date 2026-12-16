@@ -10,7 +10,7 @@ var RhythiaX = RhythiaX || {};
   function getAvatarHtml(player, isP2 = false) {
     const avatarUrl = player?.avatar || player?.player?.avatar || '';
     if (avatarUrl) {
-      return `<img src="${RhythiaX.escapeHtml(avatarUrl)}" alt="" onerror="this.onerror=null;this.src='/unkimg.png';">`;
+      return `<img src="${RhythiaX.escapeHtml(avatarUrl)}" alt="" data-rx-fallback="avatar">`;
     }
     const gradStart = isP2 ? '#60a5fa' : '#c084fc';
     const gradEnd = isP2 ? '#1d4ed8' : '#7c3aed';
@@ -37,7 +37,7 @@ var RhythiaX = RhythiaX || {};
       </svg>`;
     }
     if (/^[A-Z]{2}$/.test(c)) {
-      return `<img src="/flags/${c}.svg" alt="${RhythiaX.escapeHtml(c)}" style="width:16px;height:11px;border-radius:2px;vertical-align:-1px;display:inline-block;margin-right:4px;" onerror="this.outerHTML='<span style=\\'margin-right:4px;\\'>${RhythiaX.escapeHtml(c)}</span>'">`;
+      return `<img src="/flags/${c}.svg" alt="${RhythiaX.escapeHtml(c)}" style="width:16px;height:11px;border-radius:2px;vertical-align:-1px;display:inline-block;margin-right:4px;" data-rx-fallback="flag">`;
     }
     return `<span style="margin-right:4px;">${RhythiaX.escapeHtml(c)}</span>`;
   }
@@ -375,9 +375,6 @@ var RhythiaX = RhythiaX || {};
       if (c.bpm) metaStats.push(`BPM ${c.bpm}`);
       if (c.notes) metaStats.push(`${c.notes} notes`);
 
-      const p1Mods = Array.isArray(c.p1.mods) ? c.p1.mods : [];
-      const p2Mods = Array.isArray(c.p2.mods) ? c.p2.mods : [];
-
       return `
           <div class="rhythiax-battle-card">
             <div class="rhythiax-map-meta">
@@ -388,7 +385,7 @@ var RhythiaX = RhythiaX || {};
               <div class="rhythiax-pill-left">
                 <span class="rhythiax-pill-acc">${c.p1.accuracy.toFixed(2)}%</span>
                 <span class="rhythiax-pill-badge">${c.p1.speed.toFixed(2)}x</span>
-                ${p1Mods.map(m => `<span class="rhythiax-pill-badge">${RhythiaX.escapeHtml(m)}</span>`).join('')}
+                ${c.p1.mods.map(m => `<span class="rhythiax-pill-badge">${RhythiaX.escapeHtml(m)}</span>`).join('')}
               </div>
               <div class="rhythiax-pill-right">
                 <span>${c.p1.misses} ${c.p1.misses === 1 ? 'miss' : 'misses'}</span>
@@ -399,7 +396,7 @@ var RhythiaX = RhythiaX || {};
               <div class="rhythiax-pill-left">
                 <span class="rhythiax-pill-acc">${c.p2.accuracy.toFixed(2)}%</span>
                 <span class="rhythiax-pill-badge">${c.p2.speed.toFixed(2)}x</span>
-                ${p2Mods.map(m => `<span class="rhythiax-pill-badge">${RhythiaX.escapeHtml(m)}</span>`).join('')}
+                ${c.p2.mods.map(m => `<span class="rhythiax-pill-badge">${RhythiaX.escapeHtml(m)}</span>`).join('')}
               </div>
               <div class="rhythiax-pill-right">
                 <span>${c.p2.misses} ${c.p2.misses === 1 ? 'miss' : 'misses'}</span>
@@ -411,5 +408,5 @@ var RhythiaX = RhythiaX || {};
     }).join('');
   }
 
-  RhythiaX.CompareTemplate = { modalHtml, clashesHtml, getDiamondCoords, getAvatarHtml, getFlagHtml };
+  RhythiaX.CompareTemplate = { modalHtml, clashesHtml, getDiamondCoords, getAvatarHtml };
 })();

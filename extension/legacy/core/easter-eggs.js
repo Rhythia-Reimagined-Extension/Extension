@@ -19,15 +19,17 @@ var RhythiaX = RhythiaX || {};
     normal: { first: [5000, 20000], again: [20000, 40000], plays: 1 },
     rare: { first: [10000, 40000], again: [40000, 80000], plays: 1 },
   };
-  const pace = () => PACE[RhythiaX.moduleOptionSettings?.easterEggs?.frequency] || PACE.normal;
+  const pace = () => PACE[RhythiaX.moduleOptionSettings.easterEggs.frequency] || PACE.normal;
   const NUMBERS = ['67', '69', '420'];
   const between = ([lo, hi]) => lo + Math.random() * (hi - lo);
 
-  let currentPath = typeof window !== 'undefined' && window.location ? window.location.pathname : '';
+  let currentPath = window.location.pathname;
   let observer = null;
   let timers = {};
   let animationTimeoutIds = [];
   let isRunning = false;
+  // Each egg's text node: the page's own node and the nodes that stand in for it, so the page gets that same node back.
+  const wrapped = new WeakMap();
 
   // A number standing on its own: not part of a bigger number (1,067, 4.20, 6 7) or of a word (S67, x69).
   const IGNORED_TAGS = new Set([
@@ -72,7 +74,8 @@ var RhythiaX = RhythiaX || {};
       let match;
       let lastIndex = 0;
       const fragment = document.createDocumentFragment();
-      let hasReplaced = false;
+      const record = { text: textNode, parts: [] };
+      const add = node => { record.parts.push(node); fragment.appendChild(node); };
 
       while ((match = regex.exec(text)) !== null) {
         const matchStart = match.index;
@@ -80,19 +83,20 @@ var RhythiaX = RhythiaX || {};
 
         const beforeSlice = text.substring(lastIndex, matchStart);
         if (beforeSlice) {
-          fragment.appendChild(document.createTextNode(beforeSlice));
+          add(document.createTextNode(beforeSlice));
         }
 
-        fragment.appendChild(createEggElement(number));
+        const egg = createEggElement(number);
+        wrapped.set(egg, record);
+        add(egg);
 
         lastIndex = matchStart + number.length;
-        hasReplaced = true;
       }
 
-      if (!hasReplaced) return;
+      if (!record.parts.length) return;
 
       if (lastIndex < text.length) {
-        fragment.appendChild(document.createTextNode(text.substring(lastIndex)));
+        add(document.createTextNode(text.substring(lastIndex)));
       }
 
       if (textNode.parentNode === parent && textNode.isConnected && parent.isConnected) {
@@ -112,12 +116,11 @@ var RhythiaX = RhythiaX || {};
       if (root.nodeType === 1 /* Node.ELEMENT_NODE */) {
         if (IGNORED_TAGS.has(root.nodeName)) return;
         if (root.classList?.contains?.(EGG_CLASS) || root.closest?.(`.${EGG_CLASS}`)) return;
-        if (typeof document.createTreeWalker !== 'function') return;
 
-        const SHOW_TEXT = (typeof NodeFilter !== 'undefined' && NodeFilter.SHOW_TEXT) || 4;
-        const FILTER_REJECT = (typeof NodeFilter !== 'undefined' && NodeFilter.FILTER_REJECT) || 2;
-        const FILTER_ACCEPT = (typeof NodeFilter !== 'undefined' && NodeFilter.FILTER_ACCEPT) || 1;
-        const FILTER_SKIP = (typeof NodeFilter !== 'undefined' && NodeFilter.FILTER_SKIP) || 3;
+        const SHOW_TEXT = NodeFilter.SHOW_TEXT;
+        const FILTER_REJECT = NodeFilter.FILTER_REJECT;
+        const FILTER_ACCEPT = NodeFilter.FILTER_ACCEPT;
+        const FILTER_SKIP = NodeFilter.FILTER_SKIP;
 
         const walker = document.createTreeWalker(
           root,
@@ -214,7 +217,7 @@ var RhythiaX = RhythiaX || {};
     scanFrame = 0;
     const nodes = pendingNodes;
     pendingNodes = new Set();
-    if (!isRunning || RhythiaX.exodusShowing?.()) return;
+    if (!isRunning || RhythiaX.exodusShowing()) return;
     for (const node of nodes) {
       // A node inside another queued node is covered by that one's scan.
       let covered = false;
@@ -227,21 +230,17 @@ var RhythiaX = RhythiaX || {};
     scheduleInitialPulse();
   }
 
+  // The page's own text node goes back in place of the nodes that stood in for it.
   function removeEggs() {
-    try {
-      const eggs = document.querySelectorAll?.(`.${EGG_CLASS}`);
-      if (!eggs || !eggs.length) return;
-      eggs.forEach(egg => {
-        try {
-          const text = egg.dataset?.rhythiaxEgg || egg.textContent || '';
-          const parent = egg.parentNode;
-          if (parent && egg.isConnected && parent.isConnected) {
-            parent.replaceChild(document.createTextNode(text), egg);
-            parent.normalize?.();
-          }
-        } catch (_) {}
-      });
-    } catch (_) {}
+    document.querySelectorAll(`.${EGG_CLASS}`).forEach(egg => {
+      const record = wrapped.get(egg);
+      const parent = egg.parentNode;
+      if (!record || !parent) return;
+      const parts = record.parts.filter(node => node.parentNode === parent);
+      parent.insertBefore(record.text, parts[0]);
+      parts.forEach(node => node.remove());
+      record.parts.forEach(node => wrapped.delete(node));
+    });
   }
 
   function clearAllTimers() {
@@ -251,57 +250,47 @@ var RhythiaX = RhythiaX || {};
     animationTimeoutIds = [];
   }
 
-  function isEasterEggsEnabled() {
-    return typeof RhythiaX.isModuleEnabled === 'function'
-      ? RhythiaX.isModuleEnabled('easterEggs')
-      : true;
-  }
-
   function start() {
     if (isRunning) return;
-    if (!isEasterEggsEnabled()) return;
+    if (!RhythiaX.isModuleEnabled('easterEggs')) return;
     // Not while Exodus shows the page: the eggs start again when it is handed back (below).
-    if (RhythiaX.ClassicIdle?.isSuspended?.()) return;
+    if (RhythiaX.ClassicIdle.isSuspended()) return;
 
     isRunning = true;
-    currentPath = typeof window !== 'undefined' && window.location ? window.location.pathname : '';
+    currentPath = window.location.pathname;
 
     if (document.body || document.documentElement) {
       scanNode(document.body || document.documentElement);
     }
 
-    if (typeof MutationObserver !== 'undefined') {
-      observer = new MutationObserver(mutations => {
-        if (!isRunning) return;
-        // Exodus draws its own page; Rhythia's, unseen underneath, needs no eggs.
-        if (RhythiaX.exodusShowing?.()) return;
-        try {
-          handleRouteChange();
-          for (const mutation of mutations) {
-            if (mutation.type === 'childList') {
-              for (const node of mutation.addedNodes) {
-                queueScan(node);
-              }
-            } else if (mutation.type === 'characterData') {
-              queueScan(mutation.target);
+    observer = new MutationObserver(mutations => {
+      if (!isRunning) return;
+      // Exodus draws its own page; Rhythia's, unseen underneath, needs no eggs.
+      if (RhythiaX.exodusShowing()) return;
+      try {
+        handleRouteChange();
+        for (const mutation of mutations) {
+          if (mutation.type === 'childList') {
+            for (const node of mutation.addedNodes) {
+              queueScan(node);
             }
+          } else if (mutation.type === 'characterData') {
+            queueScan(mutation.target);
           }
-        } catch (_) {}
+        }
+      } catch (_) {}
+    });
+
+    const root = document.body || document.documentElement;
+    if (root) {
+      observer.observe(root, {
+        childList: true,
+        subtree: true,
+        characterData: true,
       });
-
-      const root = document.body || document.documentElement;
-      if (root) {
-        observer.observe(root, {
-          childList: true,
-          subtree: true,
-          characterData: true,
-        });
-      }
     }
 
-    if (typeof window !== 'undefined' && window.addEventListener) {
-      window.addEventListener('popstate', handleRouteChange);
-    }
+    window.addEventListener('popstate', handleRouteChange);
 
     startAnimationLoops();
   }
@@ -317,9 +306,7 @@ var RhythiaX = RhythiaX || {};
       observer = null;
     }
 
-    if (typeof window !== 'undefined' && window.removeEventListener) {
-      window.removeEventListener('popstate', handleRouteChange);
-    }
+    window.removeEventListener('popstate', handleRouteChange);
 
     clearAllTimers();
     removeEggs();
@@ -328,42 +315,12 @@ var RhythiaX = RhythiaX || {};
   RhythiaX.EasterEggs = {
     start,
     stop,
-    cleanup: stop,
     scanNode,
-    triggerEggAnimation,
-    isEnabled: isEasterEggsEnabled,
     isRunning: () => isRunning,
   };
 
   // Exodus took the page: the observer and the timers stop and Rhythia's numbers get their own text back.
-  RhythiaX.ClassicIdle?.onSuspend?.(stop);
-  RhythiaX.ClassicIdle?.onResume?.(() => { if (isEasterEggsEnabled()) start(); });
-
-  if (typeof chrome !== 'undefined' && chrome.storage?.onChanged) {
-    chrome.storage.onChanged.addListener((changes, areaName) => {
-      if (areaName === 'local' && changes.rhythiaxModules) {
-        const modules = changes.rhythiaxModules.newValue || {};
-        const enabled = modules.easterEggs !== false;
-        if (enabled && !isRunning) {
-          start();
-        } else if (!enabled && isRunning) {
-          stop();
-        }
-      }
-    });
-  }
-
-  function init() {
-    if (isEasterEggsEnabled()) {
-      start();
-    }
-  }
-
-  if (typeof document !== 'undefined') {
-    if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', init, { once: true });
-    } else {
-      init();
-    }
-  }
+  // core/modules.js starts and stops the eggs with their switch, once the stored settings are read.
+  RhythiaX.ClassicIdle.onSuspend(stop);
+  RhythiaX.ClassicIdle.onResume(() => { if (RhythiaX.isModuleEnabled('easterEggs')) start(); });
 })();

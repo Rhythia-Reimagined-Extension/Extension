@@ -24,7 +24,7 @@ RhythiaX.Pets.lacuna = Object.assign(RhythiaX.Pets.lacuna || {}, (function () {
   const AMBIENT_MS = 20000;
 
   function create(ctx) {
-    const id = L.looks[ctx.options?.lacunaLook] ? ctx.options.lacunaLook : ORDER[0], look = L.looks[id], steps = look.steps;
+    const id = Object.hasOwn(L.looks, ctx.options.lacunaLook) ? ctx.options.lacunaLook : ORDER[0], look = L.looks[id], steps = look.steps;
     const still = Boolean(ctx.still);
     const el = document.createElement('div');
     el.className = still ? 'lac still' : 'lac';

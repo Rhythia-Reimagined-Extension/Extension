@@ -35,7 +35,7 @@ RhythiaX.HistoryView = (function () {
   const state = { range: '30D', metric: { progress: 'weightedRp', rankings: 'globalRank' } };
 
   const isRank = key => key === 'globalRank' || key === 'countryRank';
-  const fmtNum = n => (RhythiaX.formatNumber ? RhythiaX.formatNumber(n) : Number(n).toLocaleString('en-US'));
+  const fmtNum = RhythiaX.formatNumber;
 
   function parseDate(text) {
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(text || ''));
@@ -147,7 +147,7 @@ RhythiaX.HistoryView = (function () {
     return months;
   }
 
-  const dayFirst = () => /^dd/.test(String(RhythiaX.getDateFormat?.() || ''));
+  const dayFirst = () => /^dd/.test(RhythiaX.getDateFormat());
   const short = d => (dayFirst() ? `${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)}` : `${MONTHS[d.getMonth()].slice(0, 3)} ${d.getDate()}`);
   function weekLabel(week) {
     const end = new Date(week.mon);
@@ -238,11 +238,9 @@ RhythiaX.HistoryView = (function () {
       });
     };
     draw();
-    if (typeof ResizeObserver === 'function') {
-      let width = host.clientWidth;
-      host._rhythiaxResizeObserver = new ResizeObserver(() => { if (host.clientWidth !== width) { width = host.clientWidth; draw(); } });
-      host._rhythiaxResizeObserver.observe(host);
-    }
+    let width = host.clientWidth;
+    host._rhythiaxResizeObserver = new ResizeObserver(() => { if (host.clientWidth !== width) { width = host.clientWidth; draw(); } });
+    host._rhythiaxResizeObserver.observe(host);
   }
 
   // ---------- value row ----------
@@ -461,7 +459,7 @@ RhythiaX.HistoryView = (function () {
       if (!button) return;
       event.stopPropagation();
       state.range = button.dataset.range;
-      // The other pane follows the range the next time it is drawn.
+      // The range is shared, so the other pane is drawn again with it now.
       document.querySelectorAll('.rhythiax-hv2').forEach(other => other !== wrap && other._rhythiaxHistoryRerender?.());
       update();
     });

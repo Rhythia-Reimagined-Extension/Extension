@@ -93,38 +93,6 @@ html[data-rhythiax-own-theme] body[data-rhythiax-theme] .rhythiax-sc-row { --sc-
   background: var(--sc-inner-bg) var(--card-art-url, none) center / cover no-repeat;
 }
 
-/* Label over value */
-.rhythiax-sc-row-stat {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.rhythiax-sc-row-label {
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: .04em;
-  text-transform: uppercase;
-  color: var(--sc-row-label);
-}
-
-.rhythiax-sc-row-value {
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--sc-text-strong);
-}
-
-.rhythiax-sc-row-total,
-.rhythiax-sc-row-sub {
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--sc-text-muted);
-}
-
-.rhythiax-sc-row-sub { font-size: 11px; }
-
 /* Rows sit 8px apart like Rhythia's list (and drop the page's space-y margin). */
 .rhythiax-scores-list.rhythiax-scores-list > .rhythiax-sc-row:not([hidden]),
 .rhythiax-pinned-list.rhythiax-pinned-list > .rhythiax-sc-row:not([hidden]) { margin-top: 0; }

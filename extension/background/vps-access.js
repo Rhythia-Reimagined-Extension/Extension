@@ -41,10 +41,10 @@ RhythiaX.VpsAccess = RhythiaX.VpsAccess || (function () {
   // Raised by forget(): a key or a request started before the player turned the connection off is dropped.
   let revision = 0;
 
-  // The player's choice (shared/consent.js, imported before this file); without it nothing is allowed.
+  // The player's choice (shared/consent.js).
   async function allowed() {
     const { rhythiaxDataSettings: ds } = await chrome.storage.local.get('rhythiaxDataSettings');
-    return RhythiaX.Consent?.historyAllowed(ds) === true;
+    return RhythiaX.Consent.historyAllowed(ds);
   }
 
   const retryAfterMs = res => {
@@ -76,14 +76,14 @@ RhythiaX.VpsAccess = RhythiaX.VpsAccess || (function () {
   async function backoffUntil() {
     const round = revision;
     try {
-      const { [BACKOFF_STORE]: until } = (await chrome.storage.session?.get(BACKOFF_STORE)) || {};
+      const { [BACKOFF_STORE]: until } = await chrome.storage.session.get(BACKOFF_STORE);
       if (round === revision && Number.isFinite(until)) noKeyUntil = Math.max(noKeyUntil, until);
     } catch (_) {}
     return noKeyUntil;
   }
   function backOff(ms) {
     noKeyUntil = Date.now() + ms;
-    try { Promise.resolve(chrome.storage.session?.set({ [BACKOFF_STORE]: noKeyUntil })).catch(() => {}); } catch (_) {}
+    chrome.storage.session.set({ [BACKOFF_STORE]: noKeyUntil }).catch(() => {});
   }
 
   // One request for a new key at a time, from every tab together.
@@ -123,7 +123,7 @@ RhythiaX.VpsAccess = RhythiaX.VpsAccess || (function () {
     revision++;
     noKeyUntil = 0;
     await chrome.storage.local.remove(STORE);
-    try { await chrome.storage.session?.remove(BACKOFF_STORE); } catch (_) {}
+    try { await chrome.storage.session.remove(BACKOFF_STORE); } catch (_) {}
   }
 
   // The answer ({ res, data: its text }), or null when the server could not be reached in time.
@@ -161,7 +161,7 @@ RhythiaX.VpsAccess = RhythiaX.VpsAccess || (function () {
   }
 
   // Turning the community connection off removes the key with it.
-  chrome.storage?.onChanged?.addListener((changes, area) => {
+  chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local' || !changes.rhythiaxDataSettings) return;
     allowed().then(ok => { if (!ok) forget(); }).catch(() => {});
   });

@@ -14,11 +14,9 @@ RhythiaX.ExodusBoard = function mountExodusBoard(host, ctx) {
 const R = host.shadowRoot;
 const ac = new AbortController(), sig = {signal: ac.signal};
 const Data = RhythiaX.ExodusData;
-const {SITE, esc, fmt} = RhythiaX.ExodusKit;
+const {SITE, esc, fmt, REDUCED, MODES} = RhythiaX.ExodusKit;
 const $ = s => R.querySelector(s);
 const cssUrl = RhythiaX.ExodusKit.cssUrl;
-const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const MODES = {normal: ['Lock', 'lock.png', 'rp', 'position', 'change'], spin: ['Spin', 'spincam.png', 'spinRp', 'spinPosition', 'spinChange'], vr: ['VR', 'vr.png', 'vrRp', 'vrPosition', 'vrChange']};
 const PERIODS = [['today', 'Today'], ['7d', '7 days'], ['30d', '30 days']];
 const {countryName: country, countryPicker} = RhythiaX.ExodusKit;
 // A supporter's row is Rhythia's supporter card: its background art and the heart.
@@ -158,7 +156,7 @@ function table() {
 }
 function pager() {
   const d = S.data; if (!d || d.total <= d.perPage) return '';
-  return RhythiaX.ExodusKit.pager(S.q.page, Math.ceil(d.total / d.perPage), '', {perPage: d.perPage, total: d.total});
+  return RhythiaX.ExodusKit.pager(S.q.page, Math.ceil(d.total / d.perPage), {perPage: d.perPage, total: d.total});
 }
 
 /* ── Rendering ── */
@@ -207,7 +205,8 @@ async function load() {
   } catch (err) {
     if (seq !== S.seq || ac.signal.aborted) return;
     S.loading = false; S.histBusy = false;
-    if (!S.data) { $('#b-table').innerHTML = `<div class="empty" style="padding:64px 0"><b>Could not load the leaderboard</b>${esc(err.message)}<div style="margin-top:14px"><button class="btn" type="button" data-retry>Try again</button></div></div>`; return; }
+    // A board saved for another page or country is not shown under this one.
+    if (!snap) { S.data = null; S.dq = null; refresh(); $('#b-table').innerHTML = `<div class="empty" style="padding:64px 0"><b>Could not load the leaderboard</b>${esc(err.message)}<div style="margin-top:14px"><button class="btn" type="button" data-retry>Try again</button></div></div>`; return; }
     refresh(); toast('Showing the saved leaderboard; Rhythia did not answer.');
     return;
   }
@@ -246,7 +245,7 @@ R.addEventListener('change', e => {
 }, sig);
 
 (async () => {
-  const [allowed, me] = await Promise.all([Data.historyAllowed?.() ?? false, Data.signedIn().catch(() => null)]);
+  const [allowed, me] = await Promise.all([Data.historyAllowed(), Data.signedIn().catch(() => null)]);
   if (ac.signal.aborted) return;
   S.allowed = Boolean(allowed); S.me = me;
   let saved = ''; try { saved = localStorage.getItem('rhythiax_exodus_board_period') || ''; } catch (_) {}
@@ -276,7 +275,7 @@ RhythiaX.ExodusBoard.css = `
 .b-link:hover{text-decoration:underline;text-underline-offset:3px}
 [data-variant="lines"] .b-me{background:none;box-shadow:none;border-left:2px solid var(--rule-2);border-radius:0;padding:4px 0 4px 18px}
 .b-bar{position:relative;z-index:20;display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:32px;padding-top:14px;padding-bottom:14px}
-.b-bar::before,.b-bar::after{content:"";position:absolute;left:24px;right:24px;height:1px;background:var(--line)}
+.b-bar::before,.b-bar::after{content:"";position:absolute;left:24px;right:24px;height:var(--rule-w);background:var(--line)}
 .b-bar::before{top:0}.b-bar::after{bottom:0}
 .b-bar .pills{height:40px;padding:3px;align-items:stretch}
 .b-bar .pills button{height:auto}
@@ -288,8 +287,8 @@ RhythiaX.ExodusBoard.css = `
 /* What moved on this page: the facts side by side between rules, on one panel in Floating. */
 .b-hls-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
 [data-variant="float"] .b-hls-row{border-radius:var(--r);background:var(--panel);box-shadow:inset 0 0 0 1px var(--lift-edge),var(--lift)}
-[data-variant="lines"] .b-hls-row{border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
-.b-hl{display:flex;flex-direction:column;gap:6px;min-width:0;padding:16px 20px;border-left:1px solid var(--line)}
+[data-variant="lines"] .b-hls-row{border-top:var(--rule-w) solid var(--rule);border-bottom:var(--rule-w) solid var(--rule)}
+.b-hl{display:flex;flex-direction:column;gap:6px;min-width:0;padding:16px 20px;border-left:var(--rule-w) solid var(--line)}
 .b-hl:first-child{border-left:0}
 [data-variant="lines"] .b-hl{border-left-color:var(--rule)}
 [data-variant="lines"] .b-hl:first-child{padding-left:2px}
@@ -310,7 +309,7 @@ RhythiaX.ExodusBoard.css = `
 .b-panel.busy{opacity:.6;transition:opacity .2s .35s}
 .b-cols,.b-row{display:grid;grid-template-columns:52px 64px minmax(0,1fr) 120px 110px;align-items:center;gap:12px}
 .b-cols.trend,.b-rows.trend .b-row{grid-template-columns:52px 64px minmax(0,1fr) 96px 120px 110px}
-.b-cols{padding:10px 12px;font-size:12px;font-weight:600;color:var(--muted);border-bottom:1px solid var(--line)}
+.b-cols{padding:10px 12px;font-size:12px;font-weight:600;color:var(--muted);border-bottom:var(--rule-w) solid var(--line)}
 .b-cols span:nth-last-child(-n+2){text-align:right}
 .b-row{position:relative;padding:9px 12px;border-radius:4px;transition:background-color .15s}
 .b-row + .b-row{box-shadow:0 -1px 0 var(--line)}

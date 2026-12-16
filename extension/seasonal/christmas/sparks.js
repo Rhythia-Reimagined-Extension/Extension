@@ -15,7 +15,7 @@ RhythiaX.ChristmasSparks = (function () {
   'use strict';
 
   const A = () => RhythiaX.ChristmasArt;
-  const REDUCED = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const GAP_MS = 90, COUNT = 7;
 
   function create(layer) {

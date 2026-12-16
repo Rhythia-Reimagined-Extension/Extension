@@ -11,7 +11,7 @@ var RhythiaX = RhythiaX || {};
 RhythiaX.ExodusOwnTheme = (function () {
   'use strict';
 
-  const { rgbs, mix, imageOk, isVideo, mediaUrl, freeUrl, blobHolder } = RhythiaX.Colour;
+  const { rgbs, mix, mediaUrl, freeUrl, blobHolder } = RhythiaX.Colour;
 
   // ─── A theme's font ───
   // Each is added to the page once, from the extension's own files through the background (background.js
@@ -55,7 +55,7 @@ RhythiaX.ExodusOwnTheme = (function () {
   // The CSS this theme adds to Exodus' shadow root. Own themes write every token, built-in ones nothing.
   // R: what ExodusThemes.resolve() returned for the theme.
   function css(R) {
-    const { T, D, val, onAccent, imageCss, pageStops, pageBg, video, layer, frame, accentStops, accentBg } = R;
+    const { T, D, val, onAccent, pageStops, pageBg, video, layer, frame, accentStops, accentBg } = R;
     if (!T.seed) return '';
     const v = val, t = [], r = [];
     const lc = rgbs(v('lineCol')), ls = v('lineS') / 100;
@@ -73,7 +73,7 @@ RhythiaX.ExodusOwnTheme = (function () {
     // lets the background show through the picture, so a smaller or turned picture never leaves a dark box.
     // .exo is no stacking context of its own: the bar, its menus and tips must stay above Rhythia's docked player
     // (core/dock.js), which lies outside it. The page's body is see-through instead (backdrop, exodus/boot.css).
-    const img = imageCss();
+    const img = imageCss(R);
     if (backdrop(R)) {
       r.push(`.exo.exo{background:transparent}.exo::before{content:"";position:fixed;inset:0;z-index:-3;pointer-events:none;background:${pageBg()}}`);
       const b = v('bgBlur'), solid = 100 - v('bgFadeLen');
@@ -114,7 +114,7 @@ RhythiaX.ExodusOwnTheme = (function () {
       // everything that draws its own background (OWN_BG: buttons, chips, menus, cards; FLOAT_BG: panels in Floating,
       // which in Lines are only outlines with the picture behind their text). Large headings
       // get a wider, lighter halo, small text a tighter one. No boxes: Lines draws no panels behind text.
-      const BARE_LINKS = ':is(.v-more,.lede-link,.sec-head .link,.tab-new,.b-link,.bio a,.played em b)';
+      const BARE_LINKS = ':is(.v-more,.lede-link,.sec-head .link,.b-link,.bio a,.played em b)';
       if (D.link) r.push(`.exo ${BARE_LINKS}{color:${D.link}}`);
       if (D.bare) {
         const a = D.bare, t = Math.min(.9, .6 + a * .4), w = Math.min(.7, .4 + a * .4), g = x => `rgba(var(--glass),${+x.toFixed(2)})`;
@@ -163,12 +163,16 @@ RhythiaX.ExodusOwnTheme = (function () {
     return `.exo.exo[data-theme]{${t.join(';')}}\n${r.join('\n')}`;
   }
 
+  // The picture's CSS, worked out once for each resolve(): it checks the whole data: URL, and the editor paints once a
+  // frame while a slider moves.
+  const pictures = new WeakMap();
+  const imageCss = R => { if (!pictures.has(R)) pictures.set(R, R.imageCss()); return pictures.get(R); };
+  // A gradient, picture or video drawn behind the page in layers of its own.
+  const backdrop = R => R.pageStops().length > 1 || Boolean(imageCss(R)) || Boolean(R.video);
   // The uploaded picture itself, apart from css(): it is large, so it is written again only when it changes,
   // not on every move of a slider. url: where the page reads it from (shared/colour.js blobHolder): a blob: URL
   // of R.image in Chrome, which draws no data: URL over 2 MB in CSS, and R.image itself in Firefox.
-  // A gradient, picture or video drawn behind the page in layers of its own.
-  const backdrop = R => R.pageStops().length > 1 || Boolean(R.imageCss()) || Boolean(R.video);
-  const hasPicture = R =>Boolean(R.val('bgImg')?.local && !R.video && imageOk(R.image) && !isVideo(R.image));
+  const hasPicture = R => Boolean(R.val('bgImg')?.local && imageCss(R));
   function pictureCss(R, url = R.image) {
     return hasPicture(R) ? `.exo.exo{--own-pic:url("${url}")}` : '';
   }
@@ -202,6 +206,7 @@ RhythiaX.ExodusOwnTheme = (function () {
       const relayout = exo.dataset.theme !== theme || exo.dataset.variant !== style;
       exo.dataset.theme = theme;
       exo.dataset.variant = style;
+      exo.dataset.lines = look.lines;
       if (font !== 'default') exo.style.setProperty('--font', fontStack(font)); else exo.style.removeProperty('--font');
       exo.dataset.search = RhythiaX.ExodusPrefs?.exodus?.search === false ? 'off' : 'on';
       root.getElementById('variant').media = style === 'lines' ? 'all' : 'not all';
@@ -226,9 +231,11 @@ RhythiaX.ExodusOwnTheme = (function () {
     // click on the page (browsers allow no sound before that), and any other change to muted is undone.
     let bgVideo = null, bgVideoFor = '', bgVideoUrl = '', bgLoud = 0, clicked = false;
     const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+    // Only while Exodus shows the page, in the tab in front (core/shell.js calls playOrRest when that changes).
+    const seen = () => !document.hidden && html.classList.contains('rhythiax-exodus');
     function keepQuiet() {
       if (!bgVideo) return;
-      const loud = bgLoud > 0 && clicked && !document.hidden;
+      const loud = bgLoud > 0 && clicked && seen();
       if (!loud) { if (!bgVideo.muted) bgVideo.muted = true; return; }
       if (bgVideo.volume !== bgLoud) bgVideo.volume = bgLoud;
       if (bgVideo.muted) bgVideo.muted = false;
@@ -236,7 +243,7 @@ RhythiaX.ExodusOwnTheme = (function () {
     function playOrRest() {
       if (!bgVideo) return;
       keepQuiet();
-      if (document.hidden || reducedMotion.matches) bgVideo.pause();
+      if (!seen() || reducedMotion.matches) bgVideo.pause();
       else bgVideo.play().catch(() => {});
     }
     function paintVideo(own, media) {
@@ -269,7 +276,7 @@ RhythiaX.ExodusOwnTheme = (function () {
       playOrRest();
     }
     document.addEventListener('visibilitychange', playOrRest);
-    reducedMotion.addEventListener?.('change', playOrRest);
+    reducedMotion.addEventListener('change', playOrRest);
     addEventListener('pointerdown', () => { if (!clicked) { clicked = true; keepQuiet(); } }, { capture: true });
 
     // The signed-in player's own profile is marked, for themes that show only their own banner.
@@ -348,7 +355,7 @@ RhythiaX.ExodusOwnTheme = (function () {
       }
     }
 
-    return { applyLook, markOwn, readOwnTheme, openEditor, pictureChanged };
+    return { applyLook, markOwn, readOwnTheme, openEditor, pictureChanged, playOrRest };
   }
 
   return { css, pictureCss, create, loadFont, fontFamily };

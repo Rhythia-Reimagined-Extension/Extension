@@ -11,7 +11,7 @@ var RhythiaX = RhythiaX || {};
 RhythiaX.ExodusAccount = (function () {
   'use strict';
 
-  const SITE = 'https://www.rhythia.com';
+  const { SITE } = RhythiaX.ExodusKit;
   // Rhythia's flag list (its Settings window), in its order; shown sorted by name.
   const COUNTRIES = ['US', 'AE', 'AM', 'AR', 'AT', 'AU', 'AZ', 'BA', 'BB', 'BD', 'BE', 'BG', 'BH', 'BN', 'BO', 'BR', 'BT', 'BW', 'BY', 'CA', 'CH', 'CI', 'CL', 'CN', 'CO', 'CR', 'CU', 'CW', 'CY', 'CZ', 'DE', 'DJ', 'DK', 'DO', 'DZ', 'EC', 'EE', 'EG', 'ES', 'ET', 'FI', 'FJ', 'FO', 'FR', 'GA', 'GB', 'GE', 'GG', 'GH', 'GP', 'GR', 'GT', 'GU', 'GY', 'HK', 'HN', 'HR', 'HU', 'ID', 'IE', 'IL', 'IM', 'IN', 'IQ', 'IR', 'IS', 'IT', 'JE', 'JM', 'JO', 'JP', 'KE', 'KG', 'KH', 'KR', 'KW', 'LB', 'LI', 'LK', 'LT', 'LU', 'LV', 'MA', 'MC', 'MD', 'ME', 'MG', 'MK', 'MM', 'MN', 'MT', 'MU', 'MV', 'MX', 'MY', 'NA', 'NC', 'NG', 'NL', 'NO', 'NP', 'NZ', 'OM', 'PA', 'PE', 'PG', 'PH', 'PK', 'PL', 'PR', 'PS', 'PT', 'PY', 'QA', 'RE', 'RO', 'RS', 'RU', 'SA', 'SD', 'SE', 'SG', 'SI', 'SK', 'SL', 'SN', 'SR', 'SV', 'SY', 'TG', 'TH', 'TN', 'TR', 'TT', 'TW', 'TZ', 'UA', 'UY', 'UZ', 'KZ', 'VE', 'VN', 'XK', 'YE', 'ZA', 'ZW'];
   const BIO_MAX = 10000;
@@ -27,8 +27,8 @@ RhythiaX.ExodusAccount = (function () {
   };
   // A complete url("…") token, safe inside a style attribute (core/kit.js).
   const cssUrl = x => RhythiaX.ExodusKit.cssUrl(x);
-  const ico = id => OWN[id] ? `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${OWN[id]}</svg>` : `<svg class="ico" aria-hidden="true"><use href="#i-${id}"/></svg>`;
-  const regionName = (() => { try { const n = new Intl.DisplayNames(['en'], { type: 'region' }); return c => n.of(c) || c; } catch (_) { return c => c; } })();
+  const ico = id => OWN[id] ? `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${OWN[id]}</svg>` : RhythiaX.ExodusKit.ico(id);
+  const regionName = c => RhythiaX.ExodusKit.countryName(c);
   const flagImg = c => `<img class="ac-flag" src="${SITE}/flags/${esc(c || 'US')}.svg" alt="">`;
   const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
   // '' for a blank link, null for one Rhythia would refuse, otherwise the link written out in full.
@@ -116,9 +116,10 @@ RhythiaX.ExodusAccount = (function () {
       <div class="ac-row"><span class="ac-tx"><small>Changes are made in Rhythia’s window and confirmed by email.</small></span>${manage}</div>`;
   }
   const sw = (key, on, label) => `<button class="ac-sw" type="button" role="switch" aria-checked="${on}" aria-label="${esc(label)}" data-ac-sw="${key}"></button>`;
+  const head = () => `<div class="ac-head"><div><h2 id="ac-title">Settings</h2></div><button class="iconbtn" type="button" data-ac="close" aria-label="Close">${ico('x')}</button></div>`;
   function body() {
     const u = S.user, d = S.draft;
-    return `<div class="ac-head"><div><h2 id="ac-title">Settings</h2></div><button class="iconbtn" type="button" data-ac="close" aria-label="Close">${ico('x')}</button></div>
+    return `${head()}
       <div class="ac-body">
         <div class="ac-ident" id="ac-ident">${identity(u)}</div>
         <section class="ac-sec"><h3>Profile</h3><div class="ac-grid">
@@ -148,9 +149,12 @@ RhythiaX.ExodusAccount = (function () {
     const list = changes();
     save.disabled = S.saving || !S.fresh || !list.length;
     save.textContent = S.saving ? 'Saving…' : 'Save changes';
-    hint.innerHTML = !S.fresh ? 'Loading your profile…'
+    hint.classList.toggle('ac-err', Boolean(S.note));
+    hint.innerHTML = S.note ? esc(S.note) : !S.fresh ? 'Loading your profile…'
       : list.length ? `<b>${plural(list.length, 'change', 'changes')}</b> not saved yet` : '';
   }
+  // A problem is told in the window itself: the page's own messages lie under its backdrop. The next edit clears it.
+  function warn(note) { S.note = note; paintFoot(); }
   function paintName() {
     const box = $('ac-name-help'), input = $('ac-name');
     if (!box) return;
@@ -203,13 +207,14 @@ RhythiaX.ExodusAccount = (function () {
     const mine = S;
     const d = S.draft, b = S.base, u = S.user, list = changes();
     if (!list.length) return;
+    S.note = '';
     // Links are checked only when they were edited; links saved earlier (or by Rhythia) are kept as they are.
     const linksEdited = list.includes('links');
     const links = linksEdited ? d.links.map(normalLink) : d.links.map(l => String(l || '').trim());
     const bad = linksEdited && d.links.find((l, i) => links[i] === null);
-    if (bad) { S.toast(`“${bad.trim()}” is not a supported link. Use https:// and one of the listed sites.`); return; }
+    if (bad) { warn(`“${bad.trim()}” is not a supported link. Use https:// and one of the listed sites.`); return; }
     const name = d.username.trim();
-    if (nameEditable() && !name) { S.toast('Your username cannot be empty.'); return; }
+    if (nameEditable() && !name) { warn('Your username cannot be empty.'); return; }
     const profileChanged = list.some(k => ['username', 'flag', 'spectator privacy', 'online list'].includes(k));
     const aboutChanged = list.includes('about me') || list.includes('links');
     S.saving = true;
@@ -222,6 +227,9 @@ RhythiaX.ExodusAccount = (function () {
         if (privacyAllowed(u) && d.hideOnline !== b.hideOnline) data.hide_from_online_list = d.hideOnline;
         if (canFlag(u) && d.flag !== b.flag) data.flag = d.flag;
         await RhythiaX.ExodusData.account.save(data);
+        // Saved: if About me fails now, trying again sends only what is still unsaved (and a flag only once).
+        mine.base = { ...b, username: data.username, flag: data.flag ?? b.flag, spectator: data.spectator_privacy ?? b.spectator, hideOnline: data.hide_from_online_list ?? b.hideOnline };
+        if (data.flag) mine.user = { ...u, can_change_flag: false };
       }
       if (aboutChanged) {
         try {
@@ -231,11 +239,10 @@ RhythiaX.ExodusAccount = (function () {
         }
       }
     } catch (err) {
-      mine.toast(`Could not save: ${err.message}`);
-      if (S !== mine) return;
+      if (S !== mine) { mine.toast(`Could not save: ${err.message}`); return; }
       S.saving = false;
-      paintFoot();
-      if (profileChanged) loadName();
+      warn(`Could not save: ${err.message}`);
+      if (profileChanged) { loadName(); paintFlag(); }
       return;
     }
     if (S === mine) close();
@@ -266,6 +273,7 @@ RhythiaX.ExodusAccount = (function () {
     if (swb) {
       const k = swb.dataset.acSw;
       S.draft[k] = !S.draft[k];
+      S.note = '';
       swb.setAttribute('aria-checked', String(S.draft[k]));
       paintFoot();
       return;
@@ -280,7 +288,7 @@ RhythiaX.ExodusAccount = (function () {
     else if (act === 'retry-name') loadName();
     else if (act === 'flag-open') { S.flagOpen = !S.flagOpen; S.flagQ = ''; paintFlag(); }
     else if (act === 'flag-keep') { S.flagAsk = ''; paintFlag(); }
-    else if (act === 'flag-yes') { S.draft.flag = S.flagAsk; S.flagAsk = ''; paintFlag(); }
+    else if (act === 'flag-yes') { S.draft.flag = S.flagAsk; S.flagAsk = ''; S.note = ''; paintFlag(); }
     else if (act === 'rhythia') {
       // Uploads, purchases and login changes are Rhythia's; anything typed here is kept until the next open.
       const go = S.rhythiaSettings, why = t.dataset.why;
@@ -294,6 +302,7 @@ RhythiaX.ExodusAccount = (function () {
     const id = e.target.id, v = e.target.value;
     S.touched.add(id);
     if (id === 'ac-flag-q') { S.flagQ = v; $('ac-flag-list').innerHTML = flagOptions(); return; }
+    S.note = '';
     if (id === 'ac-name') S.draft.username = v;
     else if (id === 'ac-bio') { S.draft.bio = v; $('ac-bio-n').textContent = `${v.length.toLocaleString('en-US')} / ${BIO_MAX.toLocaleString('en-US')}`; }
     else if (/^ac-link-[01]$/.test(id)) S.draft.links[Number(id.slice(-1))] = v;
@@ -303,7 +312,7 @@ RhythiaX.ExodusAccount = (function () {
     if (!S) return;
     if (e.key === 'Escape' && (S.flagOpen || S.flagAsk)) { e.preventDefault(); S.flagOpen = false; S.flagAsk = ''; paintFlag(); return; }
     // Like a click on the backdrop, Escape keeps the window open while something is not saved yet.
-    if (e.key === 'Escape' && changes().length) { e.preventDefault(); S.toast('Save or cancel your changes first.'); return; }
+    if (e.key === 'Escape' && changes().length) { e.preventDefault(); warn('Save or cancel your changes first.'); return; }
     if (e.key === 'Enter' && e.target.id === 'ac-flag-q') { e.preventDefault(); S.dlg.querySelector('#ac-flag-list [data-flag]')?.click(); }
   }
 
@@ -326,10 +335,10 @@ RhythiaX.ExodusAccount = (function () {
     kept = null;
     const u = keep ? keep.user : me;
     S = { ...opts, ac, user: u, base: keep ? keep.base : fromUser(u), draft: keep ? keep.draft : fromUser(u), fresh: false, saving: false, product: null, productError: '', login: null, loginError: '',
-      flagOpen: false, flagQ: '', flagAsk: '', touched: new Set(keep ? keep.touched : []) };
+      flagOpen: false, flagQ: '', flagAsk: '', note: '', touched: new Set(keep ? keep.touched : []) };
     const dlg = opts.dlg;
     // Without a kept copy of the profile (rare), the window waits for it instead of showing wrong values.
-    dlg.innerHTML = u ? body() : `<div class="ac-head"><div><h2 id="ac-title">Settings</h2></div><button class="iconbtn" type="button" data-ac="close" aria-label="Close">${ico('x')}</button></div>
+    dlg.innerHTML = u ? body() : `${head()}
       <div class="ac-body"><div class="skeleton" style="height:150px;border-radius:5px"></div><div class="skeleton" style="width:40%;margin-top:22px"></div><div class="skeleton" style="height:40px;margin-top:22px;border-radius:4px"></div><div class="skeleton" style="height:96px;margin-top:22px;border-radius:4px"></div></div>
       <div class="ac-foot"><span class="ac-hint" id="ac-hint"></span><button class="btn" type="button" data-ac="close">Cancel</button><button class="btn primary" type="button" id="ac-save" disabled>Save changes</button></div>`;
     dlg.showModal();
@@ -364,12 +373,12 @@ dialog.acct{width:min(640px,calc(100vw - 24px));max-height:calc(100vh - 32px);ov
 dialog.acct[open]{display:flex;flex-direction:column}
 .ac-head{display:flex;align-items:flex-start;gap:12px;padding:18px 22px 14px}
 .ac-head h2{margin:0;font-size:18px;font-weight:700}
-.ac-head p{margin:2px 0 0;font-size:13px;color:var(--muted)}
 .ac-head .iconbtn{margin-left:auto}
 .ac-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 22px 20px;scrollbar-width:thin}
-.ac-foot{display:flex;align-items:center;gap:10px;padding:12px 22px;border-top:1px solid var(--line)}
+.ac-foot{display:flex;align-items:center;gap:10px;padding:12px 22px;border-top:var(--rule-w) solid var(--line)}
 .ac-hint{flex:1;font-size:13px;color:var(--muted)}
 .ac-hint b{color:var(--text-2);font-weight:600}
+.ac-hint.ac-err{color:var(--bad)}
 .ac-foot .btn:disabled{opacity:.5;cursor:default;transform:none}
 .ac-banner{position:relative;height:150px;border-radius:5px;background:var(--panel-2) center/cover no-repeat}
 .ac-size{position:absolute;right:10px;top:10px;padding:2px 8px;border-radius:3px;font-size:11.5px;color:#fff;background:rgba(var(--glass),.6);backdrop-filter:blur(6px)}
@@ -423,7 +432,7 @@ dialog.acct[open]{display:flex;flex-direction:column}
 .ac-confirm p b{color:var(--text)}
 .ac-confirm div{display:flex;flex-wrap:wrap;gap:8px}
 .ac-row{display:flex;align-items:center;gap:14px;padding:10px 0}
-.ac-row + .ac-row{border-top:1px solid var(--line)}
+.ac-row + .ac-row{border-top:var(--rule-w) solid var(--line)}
 .ac-tx{flex:1;min-width:0}
 .ac-tx b{display:block;font-size:14px;font-weight:650}
 .ac-tx small{display:block;font-size:12.5px;color:var(--muted);overflow-wrap:anywhere}
@@ -435,7 +444,7 @@ dialog.acct[open]{display:flex;flex-direction:column}
 .ac-sw::after{content:"";position:absolute;top:3px;left:3px;width:17px;height:17px;border-radius:2px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3);transition:transform .25s var(--ease)}
 .ac-sw[aria-checked="true"]{background:var(--accent);box-shadow:none}
 .ac-sw[aria-checked="true"]::after{transform:translateX(17px)}
-@media (max-width:560px){.ac-grid{grid-template-columns:1fr}.ac-head,.ac-foot{padding-left:16px;padding-right:16px}.ac-body{padding:0 16px 16px}.ac-hint{display:none}}
+@media (max-width:560px){.ac-grid{grid-template-columns:1fr}.ac-head,.ac-foot{padding-left:16px;padding-right:16px}.ac-body{padding:0 16px 16px}.ac-hint:not(.ac-err){display:none}}
 `;
 
   return { open, css };

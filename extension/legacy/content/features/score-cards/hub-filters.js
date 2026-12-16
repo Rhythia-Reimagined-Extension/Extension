@@ -13,12 +13,11 @@ var RhythiaX = RhythiaX || {};
 (function () {
   'use strict';
 
-  const esc = value => (RhythiaX.escapeHtml ? RhythiaX.escapeHtml(String(value ?? '')) : String(value ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`));
-  const fmt = (n, d = 0) => Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
-  const num = v => (RhythiaX.parseLocalizedNumber ? RhythiaX.parseLocalizedNumber(v) : Number.parseFloat(String(v ?? '').replace(/[,%]/g, ''))) || 0;
+  const esc = RhythiaX.escapeHtml, fmt = RhythiaX.formatFixed;
+  const num = v => RhythiaX.parseLocalizedNumber(v) || 0;
 
   // A play's mods as the cards name them (score-cards/domain.js), without the speed, which has its own filter.
-  const modsOf = s => (RhythiaX.ScoreCardDomain?.parseModsList?.(s) || []).filter(m => !/^\d+(\.\d+)?x$/i.test(m));
+  const modsOf = s => RhythiaX.ScoreCardDomain.parseModsList(s).filter(m => !/^\d+(\.\d+)?x$/i.test(m));
   const GRADES = ['SS', 'S', 'A', 'B', 'C', 'D', 'F'];
   // Map types by the names both looks use (shared/game-terms.js).
   const KINDS = Object.entries(RhythiaX.GameTerms.TYPES).map(([k, [name]]) => [k, name]);
@@ -39,7 +38,7 @@ var RhythiaX = RhythiaX || {};
     { id: 'date', label: 'Date', first: 'Newest first', last: 'Oldest first', by: s => time(s) },
     { id: 'acc', label: 'Accuracy', first: 'Highest accuracy first', last: 'Lowest accuracy first', by: s => num(s.accuracy) },
     { id: 'rp', label: 'RP', first: 'Most RP first', last: 'Least RP first', by: s => num(s.rpEarned) },
-    { id: 'stars', label: 'Difficulty', first: 'Hardest first', last: 'Easiest first', by: s => RhythiaX.mapStarRating?.(s) || 0 },
+    { id: 'stars', label: 'Difficulty', first: 'Hardest first', last: 'Easiest first', by: s => RhythiaX.mapStarRating(s) || 0 },
     { id: 'near', label: 'Nearby', first: 'Best against players near this rank first', last: 'Most room to improve first', near: true },
   ];
 
@@ -61,7 +60,7 @@ var RhythiaX = RhythiaX || {};
   // (as Exodus' Scores). Only maps not known yet are asked for, one request at a time (vps-client keeps the answers);
   // the page's signal stops the request, and without online history the reading of map files, once the page is left.
   async function loadKinds(sets, scores, redraw, signal) {
-    if (!sets || !RhythiaX.fetchVpsMapKinds || signal?.aborted) return;
+    if (!sets || signal?.aborted) return;
     if (Data.kindsFor !== sets) { Data.kindsFor = sets; Data.kindsMode = null; Data.kindsTried.clear(); }
     const todo = () => [...new Set((scores || []).map(mapKey).filter(Boolean))].filter(k => !Data.kinds.has(k) && !triedLately(k));
     if (Data.kindsBusy === sets || (Data.kindsMode && (Data.offline || !todo().length))) return;
@@ -69,10 +68,10 @@ var RhythiaX = RhythiaX || {};
     let draw = false;
     try {
       if (!Data.kindsMode) {
-        const mode = RhythiaX.getVpsSyncMode ? await RhythiaX.getVpsSyncMode() : 'hybrid';
+        const mode = await RhythiaX.getVpsSyncMode();
         // On This device nothing from the service is kept or shown: what came before is dropped, as vps-client does.
         // Map types worked out in this browser take their place when the player turned them on.
-        const basic = mode === 'local-only' && (await RhythiaX.basicMapKindsOn?.()) === true;
+        const basic = mode === 'local-only' && await RhythiaX.basicMapKindsOn();
         if (Data.kindsFor !== sets) return;
         if (mode === 'local-only') { Data.kinds.clear(); Data.near = null; Data.nearKey = ''; Data.nearState = 'idle'; }
         Data.kindsMode = mode || 'hybrid';
@@ -106,7 +105,7 @@ var RhythiaX = RhythiaX || {};
   function loadNear(playerId, mode, redraw, signal) {
     const key = `${playerId}:${mode}`;
     const retry = Data.nearState === 'failed' && Date.now() - Data.nearFailedAt > NEAR_RETRY_MS;
-    if (!playerId || !nearAllowed() || !RhythiaX.fetchVpsCompare || signal?.aborted || (Data.nearKey === key && !retry)) return;
+    if (!playerId || !nearAllowed() || signal?.aborted || (Data.nearKey === key && !retry)) return;
     Data.nearKey = key; Data.near = null; Data.nearState = 'loading';
     const failed = () => { Data.nearState = 'failed'; Data.nearFailedAt = Date.now(); };
     RhythiaX.fetchVpsCompare(playerId, CMP_MODE[mode] || 'lock', signal).then(body => {
@@ -135,8 +134,8 @@ var RhythiaX = RhythiaX || {};
     near: (s, v) => (v === 'none' ? !nearOf(s)?.place : nearOf(s)?.level === v),
   };
   // The popup's Near your rank switch (modules.nearRank) and its On each play (options.nearRank.onPlays).
-  const nearAllowed = () => RhythiaX.isModuleEnabled?.('nearRank') !== false;
-  const nearPlays = () => nearAllowed() && RhythiaX.isModuleOptionEnabled?.('nearRank', 'onPlays') !== false;
+  const nearAllowed = () => RhythiaX.isModuleEnabled('nearRank');
+  const nearPlays = () => nearAllowed() && RhythiaX.isModuleOptionEnabled('nearRank', 'onPlays');
   const nearOn = st => nearAllowed() && st.activeTab === 'top' && Data.nearState === 'ready';
   const inUse = (st, k) => Boolean(st.filters?.[k]) && (k !== 'near' || nearOn(st)) && (k !== 'kind' || !Data.offline);
   function filter(list, st, skip) {
@@ -206,7 +205,7 @@ var RhythiaX = RhythiaX || {};
     const starsKey = st.sort === 'stars' ? (view.pool || []).map(s => s?.songId || s?.beatmapHash || s?.beatmapId || '').join('|') : null;
     if (starsKey !== null && Data.starsFor !== starsKey) {
       Data.starsFor = starsKey;
-      RhythiaX.loadMapStars?.(view.pool).then(found => { if (found && Data.starsFor === starsKey) view.onChange(); });
+      RhythiaX.loadMapStars(view.pool).then(found => { if (found && Data.starsFor === starsKey) view.onChange(); });
     }
     const row = header.querySelector(':scope > .rhythiax-scores-controls-row');
     const left = row?.querySelector(':scope > .rhythiax-scores-controls-left');
@@ -289,7 +288,7 @@ var RhythiaX = RhythiaX || {};
   }
   // A click anywhere else closes an open menu of the hub on the page.
   let live = null;
-  if (typeof document !== 'undefined') document.addEventListener('pointerdown', e => {
+  document.addEventListener('pointerdown', e => {
     if (!openKey || !live?.isConnected || e.target.closest?.('.rhythiax-filter-field')) return;
     openKey = ''; live._rxFilters.view.onChange();
   }, true);
@@ -338,5 +337,5 @@ var RhythiaX = RhythiaX || {};
     hub.querySelectorAll('.rhythiax-scores-order, .rhythiax-scores-filters, .rhythiax-filters-btn, .rhythiax-sc-near, .rhythiax-sc-meta-type, .rhythiax-sc-meta-type-sep').forEach(el => el.remove());
   }
 
-  RhythiaX.ScoreHubFilters = { apply, render, decorate, strip, loadKinds, loadNear, kindsNote, activeCount, _data: Data };
+  RhythiaX.ScoreHubFilters = { apply, render, decorate, strip, loadKinds, loadNear, kindsNote, activeCount };
 })();

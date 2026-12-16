@@ -39,7 +39,7 @@ RhythiaX.moduleOptionSettings = JSON.parse(JSON.stringify(RhythiaX.MODULE_SETTIN
 // <html>, but Classic's elements are left alone; they follow when the page is handed back (end of this file).
 let moduleUpdatesWaiting = false;
 function moduleUpdatesIdle() {
-  return RhythiaX.ClassicIdle?.isSuspended?.() === true;
+  return RhythiaX.ClassicIdle.isSuspended();
 }
 
 RhythiaX.applyModuleOptionSettings = function (settings) {
@@ -65,27 +65,27 @@ RhythiaX.applyModuleOptionSettings = function (settings) {
   }, {});
 
   // Variants D/E/F hide their map art from CSS, so the switch applies without a re-render.
-  document.documentElement.dataset.rhythiaxCardArt = RhythiaX.isCardBackgroundsEnabled?.() === false ? 'off' : 'on';
+  document.documentElement.dataset.rhythiaxCardArt = RhythiaX.isCardBackgroundsEnabled() ? 'on' : 'off';
   if (moduleUpdatesIdle()) {
     moduleUpdatesWaiting = true;
     return;
   }
-  if (!RhythiaX.isCardBackgroundsEnabled?.()) {
+  if (!RhythiaX.isCardBackgroundsEnabled()) {
     document.querySelectorAll('.rhythiax-card-bg').forEach(bg => bg.remove());
   }
 
-  const showProgression = RhythiaX.isModuleOptionEnabled ? RhythiaX.isModuleOptionEnabled('titleProgression', 'showProgression') : true;
-  const showHistory = RhythiaX.isModuleOptionEnabled ? RhythiaX.isModuleOptionEnabled('titleProgression', 'showHistory') : true;
-  if (RhythiaX.isModuleEnabled?.('titleProgression') && (showProgression || showHistory)) {
-    const card = RhythiaX.ProfilePageAdapter?.titleProgressionCard?.() || RhythiaX.TitleProgression?.Service?.findNativeTitleCard?.(document);
+  const showProgression = RhythiaX.isModuleOptionEnabled('titleProgression', 'showProgression');
+  const showHistory = RhythiaX.isModuleOptionEnabled('titleProgression', 'showHistory');
+  if (RhythiaX.isModuleEnabled('titleProgression') && (showProgression || showHistory)) {
+    const card = RhythiaX.ProfilePageAdapter.titleProgressionCard();
     if (card) {
-      const player = RhythiaX.profileHistoryContext?.player || RhythiaX.extractPlayerData?.();
-      RhythiaX.TitleProgression?.Service?.mount?.(card, player, RhythiaX.profileHistoryContext?.scoreSets);
+      const player = RhythiaX.profileHistoryContext?.player || RhythiaX.extractPlayerData();
+      RhythiaX.TitleProgression.Service.mount(card, player);
     }
   } else {
-    const card = RhythiaX.ProfilePageAdapter?.titleProgressionCard?.() || RhythiaX.TitleProgression?.Service?.findNativeTitleCard?.(document);
-    if (card) RhythiaX.TitleProgression?.Service?.unmount?.(card);
-    RhythiaX.TitleProgression?.Service?.cleanup?.();
+    const card = RhythiaX.ProfilePageAdapter.titleProgressionCard();
+    if (card) RhythiaX.TitleProgression.Service.unmount(card);
+    RhythiaX.TitleProgression.Service.cleanup();
   }
 };
 
@@ -138,46 +138,44 @@ RhythiaX.applyModuleSettings = function (settings) {
     return;
   }
   if (!RhythiaX.isModuleEnabled('scoreCards')) {
-    RhythiaX.ScoreCardView?.unenhance?.();
+    RhythiaX.ScoreCardView.unenhance();
   }
   // Friends list off: Rhythia's friends counter and its link work as Rhythia made them again.
   if (!RhythiaX.isModuleEnabled('friendsList')) {
-    RhythiaX.unenhanceOwnFriendsCounter?.();
+    RhythiaX.unenhanceOwnFriendsCounter();
   }
   if (!RhythiaX.isModuleEnabled('playerCompare')) {
-    RhythiaX.CompareView?.cleanup?.();
+    RhythiaX.CompareView.cleanup();
     document.querySelectorAll('.rhythiax-compare-profile-button, .rhythiax-compare-tray, .rhythiax-compare-modal').forEach(el => el.remove());
   } else {
-    if (RhythiaX.PageRouteContext?.type() === 'profile') {
-      const player = RhythiaX.profileHistoryContext?.player || RhythiaX.extractPlayerData?.();
-      RhythiaX.injectPlayerCompare?.(player);
+    if (RhythiaX.PageRouteContext.type() === 'profile') {
+      const player = RhythiaX.profileHistoryContext?.player || RhythiaX.extractPlayerData();
+      RhythiaX.injectPlayerCompare(player);
     } else {
-      RhythiaX.CompareView?.renderTray?.();
+      RhythiaX.CompareView.renderTray();
     }
   }
-  const showProgression = RhythiaX.isModuleOptionEnabled ? RhythiaX.isModuleOptionEnabled('titleProgression', 'showProgression') : true;
-  const showHistory = RhythiaX.isModuleOptionEnabled ? RhythiaX.isModuleOptionEnabled('titleProgression', 'showHistory') : true;
+  const showProgression = RhythiaX.isModuleOptionEnabled('titleProgression', 'showProgression');
+  const showHistory = RhythiaX.isModuleOptionEnabled('titleProgression', 'showHistory');
   if (!RhythiaX.isModuleEnabled('titleProgression') || (!showProgression && !showHistory)) {
-    const card = RhythiaX.ProfilePageAdapter?.titleProgressionCard?.() || RhythiaX.TitleProgression?.Service?.findNativeTitleCard?.(document);
-    if (card) RhythiaX.TitleProgression?.Service?.unmount?.(card);
-    RhythiaX.TitleProgression?.Service?.cleanup?.();
+    const card = RhythiaX.ProfilePageAdapter.titleProgressionCard();
+    if (card) RhythiaX.TitleProgression.Service.unmount(card);
+    RhythiaX.TitleProgression.Service.cleanup();
   } else {
-    if (RhythiaX.PageRouteContext?.type() === 'profile') {
-      const player = RhythiaX.profileHistoryContext?.player || RhythiaX.extractPlayerData?.();
-      RhythiaX.enhanceTitleProgression?.(player);
+    if (RhythiaX.PageRouteContext.type() === 'profile') {
+      const player = RhythiaX.profileHistoryContext?.player || RhythiaX.extractPlayerData();
+      RhythiaX.enhanceTitleProgression(player);
     }
   }
-  RhythiaX.ClassicCompanion?.sync();
-  if (RhythiaX.EasterEggs) {
-    if (RhythiaX.isModuleEnabled('easterEggs')) {
-      RhythiaX.EasterEggs.start?.();
-    } else {
-      RhythiaX.EasterEggs.stop?.();
-    }
+  RhythiaX.ClassicCompanion.sync();
+  if (RhythiaX.isModuleEnabled('easterEggs')) {
+    RhythiaX.EasterEggs.start();
+  } else {
+    RhythiaX.EasterEggs.stop();
   }
-  RhythiaX.ClassicAtlasLink?.refresh?.();
+  RhythiaX.ClassicAtlasLink.refresh();
   // Reimagined Search on the map list comes and goes with its switch.
-  if (RhythiaX.PageRouteContext?.type() === 'map-list') RhythiaX.injectMapSearch?.();
+  if (RhythiaX.PageRouteContext.type() === 'map-list') RhythiaX.injectMapSearch();
 };
 
 RhythiaX.applyLiveUpdates = function () {
@@ -188,11 +186,11 @@ RhythiaX.applyLiveUpdates = function () {
   // 1. Update score cards & layout
   try {
     if (RhythiaX.isModuleEnabled('scoreCards')) {
-      RhythiaX.ScoreCardService?.updateScoresHubVisibility?.();
-      RhythiaX.enhanceScoreCards?.();
-      RhythiaX.ScoreCardView?.reRenderAllCards?.();
+      RhythiaX.ScoreCardService.updateScoresHubVisibility();
+      RhythiaX.enhanceScoreCards();
+      RhythiaX.ScoreCardView.reRenderAllCards();
     } else {
-      RhythiaX.ScoreCardView?.unenhance?.();
+      RhythiaX.ScoreCardView.unenhance();
       const hub = document.querySelector('.rhythiax-scores-hub');
       if (hub) hub.style.display = 'none';
       // The hub hid Rhythia's own score sections (score-cards/hub-native.js); they show in its place again.
@@ -202,12 +200,12 @@ RhythiaX.applyLiveUpdates = function () {
       });
     }
   } catch (err) {
-    RhythiaX.captureError?.(err, 'Live update scoreCards failed');
+    RhythiaX.captureError(err, 'Live update scoreCards failed');
   }
 
   // 2. Update stats and playstyle
   try {
-    const statsContainer = RhythiaX.findOfficialStatsContainer?.();
+    const statsContainer = RhythiaX.findOfficialStatsContainer();
     if (statsContainer) {
       const isAdvEnabled = RhythiaX.isModuleEnabled('advancedStats');
       const reimaginedBody = statsContainer.querySelector('.rhythiax-reimagined-stats-body');
@@ -219,78 +217,58 @@ RhythiaX.applyLiveUpdates = function () {
         if (nativeBody) nativeBody.style.display = '';
       }
     }
-    RhythiaX.StatisticsView?.updateSubtabVisibility?.();
-    RhythiaX.PlaystyleSummary?.reRender();
-    RhythiaX.PlaystyleView?.reRender();
+    RhythiaX.StatisticsView.updateSubtabVisibility();
+    RhythiaX.PlaystyleSummary.reRender();
+    RhythiaX.PlaystyleView.reRender();
   } catch (err) {
-    RhythiaX.captureError?.(err, 'Live update stats failed');
+    RhythiaX.captureError(err, 'Live update stats failed');
   }
 
-  // 3. Easter eggs
+  // 3. Update all history tables (Rank & Rating Log, Progress & Activity Log, Metric details)
   try {
-    if (RhythiaX.EasterEggs) {
-      if (RhythiaX.isModuleEnabled('easterEggs')) {
-        RhythiaX.EasterEggs.start?.();
-      } else {
-        RhythiaX.EasterEggs.stop?.();
-      }
-    }
+    RhythiaX.updateAllHistoryTables();
   } catch (err) {
-    RhythiaX.captureError?.(err, 'Live update easterEggs failed');
+    RhythiaX.captureError(err, 'Live update history tables failed');
   }
 
-  // 4. Update all history tables (Rank & Rating Log, Progress & Activity Log, Metric details)
-  try {
-    if (typeof RhythiaX.updateAllHistoryTables === 'function') {
-      RhythiaX.updateAllHistoryTables();
-    }
-  } catch (err) {
-    RhythiaX.captureError?.(err, 'Live update history tables failed');
-  }
-
-  // 5. Update player compare
+  // 4. Update player compare
   try {
     if (RhythiaX.isModuleEnabled('playerCompare')) {
-      if (RhythiaX.PageRouteContext?.type() === 'profile') {
-        const player = RhythiaX.profileHistoryContext?.player || RhythiaX.extractPlayerData?.();
-        RhythiaX.injectPlayerCompare?.(player);
+      if (RhythiaX.PageRouteContext.type() === 'profile') {
+        const player = RhythiaX.profileHistoryContext?.player || RhythiaX.extractPlayerData();
+        RhythiaX.injectPlayerCompare(player);
       } else {
-        RhythiaX.CompareView?.renderTray?.();
+        RhythiaX.CompareView.renderTray();
       }
     } else {
-      RhythiaX.CompareView?.cleanup?.();
+      RhythiaX.CompareView.cleanup();
       document.querySelectorAll('.rhythiax-compare-profile-button, .rhythiax-compare-tray, .rhythiax-compare-modal').forEach(btn => btn.remove());
     }
   } catch (err) {
-    RhythiaX.captureError?.(err, 'Live update playerCompare failed');
+    RhythiaX.captureError(err, 'Live update playerCompare failed');
   }
 
-  // 6. Update Title Progression
+  // 5. Update Title Progression
   try {
-    const card = RhythiaX.ProfilePageAdapter?.titleProgressionCard?.() || RhythiaX.TitleProgression?.Service?.findNativeTitleCard?.(document);
-    const showProgression = RhythiaX.isModuleOptionEnabled ? RhythiaX.isModuleOptionEnabled('titleProgression', 'showProgression') : true;
-    const showHistory = RhythiaX.isModuleOptionEnabled ? RhythiaX.isModuleOptionEnabled('titleProgression', 'showHistory') : true;
+    const card = RhythiaX.ProfilePageAdapter.titleProgressionCard();
+    const showProgression = RhythiaX.isModuleOptionEnabled('titleProgression', 'showProgression');
+    const showHistory = RhythiaX.isModuleOptionEnabled('titleProgression', 'showHistory');
     if (!RhythiaX.isModuleEnabled('titleProgression') || (!showProgression && !showHistory)) {
-      if (card) RhythiaX.TitleProgression?.Service?.unmount?.(card);
-      RhythiaX.TitleProgression?.Service?.cleanup?.();
-    } else {
-      const player = RhythiaX.profileHistoryContext?.player || RhythiaX.extractPlayerData?.();
-      if (card) RhythiaX.enhanceTitleProgression?.(player);
+      if (card) RhythiaX.TitleProgression.Service.unmount(card);
+      RhythiaX.TitleProgression.Service.cleanup();
+    } else if (card) {
+      RhythiaX.enhanceTitleProgression(RhythiaX.profileHistoryContext?.player || RhythiaX.extractPlayerData());
     }
   } catch (err) {
-    RhythiaX.captureError?.(err, 'Live update titleProgression failed');
+    RhythiaX.captureError(err, 'Live update titleProgression failed');
   }
 };
 
 function loadModuleStorage(key, defaults, apply) {
   return new Promise((resolve) => {
     try {
-      if (typeof chrome === 'undefined' || !chrome.storage?.local) {
-        apply(defaults);
-        return resolve();
-      }
       chrome.storage.local.get({ [key]: defaults }, result => {
-        const error = chrome.runtime?.lastError;
+        const error = chrome.runtime.lastError;
         if (error) {
           apply(defaults);
           resolve();
@@ -312,10 +290,10 @@ Promise.all([
 ]).catch(error => {
   RhythiaX.applyModuleSettings(RhythiaX.MODULE_DEFAULTS);
   RhythiaX.applyModuleOptionSettings(RhythiaX.MODULE_SETTING_DEFAULTS);
-  RhythiaX.captureError?.(error, 'Module storage initialization failed; using defaults');
+  RhythiaX.captureError(error, 'Module storage initialization failed; using defaults');
 }).then(() => {
   document.documentElement.dataset.rhythiaxSettingsReady = 'true';
-  RhythiaX.ContentBootstrap?.settingsReady?.();
+  RhythiaX.ContentBootstrap.settingsReady();
 });
 
 function sameSettingValue(a, b) {
@@ -341,30 +319,28 @@ function onlyPlayerViewChanged(oldOptions, newOptions) {
 // Every change to the switches and options, from the popup or from any tab, arrives here once per tab.
 // The popup has no other path into the tab: a message would run the same live update a second time.
 try {
-  if (typeof chrome !== 'undefined' && chrome.storage?.onChanged) {
-    chrome.storage.onChanged.addListener((changes, areaName) => {
-      if (areaName === 'local') {
-        let updated = false;
-        if (changes.rhythiaxModules?.newValue) {
-          RhythiaX.applyModuleSettings(changes.rhythiaxModules.newValue);
-          updated = true;
-        }
-        const options = changes.rhythiaxModuleOptions;
-        if (options?.newValue) {
-          RhythiaX.applyModuleOptionSettings(options.newValue);
-          if (!onlyPlayerViewChanged(options.oldValue, options.newValue)) updated = true;
-        }
-        if (updated) {
-          RhythiaX.applyLiveUpdates();
-        }
+  chrome.storage.onChanged.addListener((changes, areaName) => {
+    if (areaName === 'local') {
+      let updated = false;
+      if (changes.rhythiaxModules?.newValue) {
+        RhythiaX.applyModuleSettings(changes.rhythiaxModules.newValue);
+        updated = true;
       }
-    });
-  }
+      const options = changes.rhythiaxModuleOptions;
+      if (options?.newValue) {
+        RhythiaX.applyModuleOptionSettings(options.newValue);
+        if (!onlyPlayerViewChanged(options.oldValue, options.newValue)) updated = true;
+      }
+      if (updated) {
+        RhythiaX.applyLiveUpdates();
+      }
+    }
+  });
 } catch (_) {}
 
 // Classic has the page again: a change made while Exodus showed it reaches Classic's elements now, before
 // route-observer.js builds the page again with the same settings.
-RhythiaX.ClassicIdle?.onResume?.(() => {
+RhythiaX.ClassicIdle.onResume(() => {
   if (!moduleUpdatesWaiting) return;
   moduleUpdatesWaiting = false;
   RhythiaX.applyModuleSettings(RhythiaX.moduleSettings);

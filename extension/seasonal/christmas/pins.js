@@ -19,7 +19,7 @@ RhythiaX.ChristmasPins = (function () {
   'use strict';
 
   const D = () => RhythiaX.ChristmasDecor;
-  const REDUCED = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
   // From this width an avatar's decoration moves.
   const MOVES_FROM = 60;
 
@@ -31,26 +31,31 @@ RhythiaX.ChristmasPins = (function () {
       if (!urls.has(k)) urls.set(k, RhythiaX.ChristmasArt.url(D().svg(id, { rich, still, shape })));
       return urls.get(k);
     }
+    // Both passes measure every avatar before writing anything, so the page is laid out once, not once per avatar.
     function find() {
-      const seen = new Set();
-      for (const t of opts.find() || []) {
-        const deco = t?.el?.isConnected ? D().pick(t.id, live, table) : '';
+      const found = [];
+      for (const t of opts.find()) {
+        const deco = t.el.isConnected ? D().pick(t.id, live, table) : '';
         if (!deco) continue;
-        seen.add(t.el);
-        let p = pins.get(t.el);
-        if (!p) { p = document.createElement('i'); p.className = 'xm-pin'; layer.appendChild(p); pins.set(t.el, p); }
         const r = t.el.getBoundingClientRect(), shape = parseFloat(getComputedStyle(t.el).borderTopLeftRadius) >= r.width / 2 - 1 ? 'round' : 'square';
-        const still = REDUCED || r.width < MOVES_FROM, k = `${deco}|${Boolean(t.rich)}|${still}|${shape}`;
-        if (p.dataset.look !== k) { p.dataset.look = k; p.style.backgroundImage = art(k, deco, Boolean(t.rich), still, shape); }
+        found.push({ el: t.el, deco, rich: Boolean(t.rich), still: REDUCED || r.width < MOVES_FROM, shape });
+      }
+      const seen = new Set();
+      for (const { el, deco, rich, still, shape } of found) {
+        seen.add(el);
+        let p = pins.get(el);
+        if (!p) { p = document.createElement('i'); p.className = 'xm-pin'; layer.appendChild(p); pins.set(el, p); }
+        const k = `${deco}|${rich}|${still}|${shape}`;
+        if (p.dataset.look !== k) { p.dataset.look = k; p.style.backgroundImage = art(k, deco, rich, still, shape); }
       }
       for (const [el, p] of pins) if (!seen.has(el)) { p.remove(); pins.delete(el); }
       place();
     }
     function place() {
       raf = 0;
-      const top = opts.top?.() || 0;
-      for (const [el, p] of pins) {
-        const r = el.getBoundingClientRect(), w = r.width * 1.8, x = r.left - r.width * 0.4, y = r.top - r.width * 0.6;
+      const top = opts.top();
+      for (const [p, r] of [...pins].map(([el, pin]) => [pin, el.getBoundingClientRect()])) {
+        const w = r.width * 1.8, x = r.left - r.width * 0.4, y = r.top - r.width * 0.6;
         const hidden = !r.width || r.bottom < top || r.top > innerHeight;
         p.hidden = hidden;
         if (hidden) continue;

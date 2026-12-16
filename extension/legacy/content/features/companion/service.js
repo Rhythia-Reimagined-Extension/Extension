@@ -19,8 +19,8 @@ RhythiaX.ClassicCompanion = (function () {
   }
 
   function wanted() {
-    return Boolean(RhythiaX.Companion) && Boolean(RhythiaX.ClassicChristmas?.live) && RhythiaX.ClassicIdle?.isSuspended?.() !== true
-      && RhythiaX.PageRouteContext?.type?.() === 'profile' && RhythiaX.isModuleEnabled?.('companion') !== false;
+    return Boolean(RhythiaX.ClassicChristmas?.live) && !RhythiaX.ClassicIdle.isSuspended()
+      && RhythiaX.PageRouteContext.type() === 'profile' && RhythiaX.isModuleEnabled('companion');
   }
 
   function stop() {
@@ -31,7 +31,7 @@ RhythiaX.ClassicCompanion = (function () {
 
   function sync() {
     if (!wanted()) { stop(); return; }
-    const id = String(RhythiaX.PageRouteContext.playerId?.() || '');
+    const id = RhythiaX.PageRouteContext.playerId();
     if (pet && id === shownFor) { pet.refresh(); return; }
     stop();
     shownFor = id;
@@ -39,8 +39,8 @@ RhythiaX.ClassicCompanion = (function () {
     pet = RhythiaX.Companion.mount({ anchor: avatar, key: RhythiaX.Companion.PLACE_KEYS.classic, gap: 48 });
   }
 
-  RhythiaX.ClassicIdle?.onSuspend?.(stop);
-  RhythiaX.ClassicIdle?.onResume?.(sync);
+  RhythiaX.ClassicIdle.onSuspend(stop);
+  RhythiaX.ClassicIdle.onResume(sync);
 
   return { sync, stop };
 })();

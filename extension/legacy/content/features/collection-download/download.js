@@ -11,14 +11,14 @@ var RhythiaX = RhythiaX || {};
 
 (function () {
   'use strict';
-  if (RhythiaX.ClassicCollectionDownload || typeof document === 'undefined') return;
+  if (RhythiaX.ClassicCollectionDownload) return;
 
   // Map files are about 5 MB each (measured on two collections, 2026-11-21); parts hold up to 1.5 GB.
   const BIG_COLLECTION = 150, MB_PER_MAP = 5.5, PART_MB = 1500;
   // The finished card stays this long.
   const DONE_MS = 10e3;
   const running = new Set();
-  const fmt = n => Number(n || 0).toLocaleString('en-US');
+  const fmt = RhythiaX.formatFixed;
   const sizeOf = maps => { const mb = maps * MB_PER_MAP; return mb < 1000 ? `${Math.max(10, Math.round(mb / 10) * 10)} MB` : `${(mb / 1000).toFixed(1)} GB`; };
 
   async function countOf(id) {
@@ -31,7 +31,6 @@ var RhythiaX = RhythiaX || {};
   }
 
   function run(id, card) {
-    running.add(id);
     card.setBusy(true);
     card.setStatus('Reading the collection…');
     RhythiaX.CollectionZip.download({ id, onStep: st => {
@@ -51,12 +50,13 @@ var RhythiaX = RhythiaX || {};
     });
   }
 
+  // Marked as running before the count is read, so a second click meanwhile does not download it twice.
   async function start(id) {
-    if (running.has(id) || !RhythiaX.Notices || !RhythiaX.CollectionZip) return;
+    if (running.has(id)) return;
+    running.add(id);
     const count = await countOf(id).catch(() => 0);
     const big = count > BIG_COLLECTION, parts = Math.ceil(count * MB_PER_MAP / PART_MB);
-    let card = null;
-    card = RhythiaX.Notices.show({
+    const card = RhythiaX.Notices.show({
       id: `collection-download-${id}`,
       label: 'Download all',
       title: big ? `Download ${fmt(count)} maps?` : 'Downloading the collection',
@@ -65,7 +65,7 @@ var RhythiaX = RhythiaX || {};
           'Every map keeps its own file type, so each one can be dragged into Rhythia.']
         : ['Every map keeps its own file type, so each one can be dragged into Rhythia.'],
       actions: big
-        ? [{ text: 'Download', kind: 'primary', run: () => run(id, card) }, { text: 'Cancel', run: () => card.close() }]
+        ? [{ text: 'Download', kind: 'primary', run: () => run(id, card) }, { text: 'Cancel', run: () => { running.delete(id); card.close(); } }]
         : [{ text: 'Hide', run: () => card.close() }],
     });
     if (!big) run(id, card);
@@ -74,7 +74,7 @@ var RhythiaX = RhythiaX || {};
   // Before Rhythia's own handler: a click on its Download all button on a collection page.
   window.addEventListener('click', event => {
     const id = Number(/^\/collections\/(\d+)\/?$/.exec(location.pathname)?.[1]);
-    if (!id || !event.isTrusted || RhythiaX.exodusShowing?.() || RhythiaX.ClassicIdle?.isSuspended?.()) return;
+    if (!id || !event.isTrusted || RhythiaX.exodusShowing() || RhythiaX.ClassicIdle.isSuspended()) return;
     const button = event.target.closest?.('#root button');
     if (!button || button.textContent.trim() !== 'Download all') return;
     event.preventDefault();
@@ -82,5 +82,5 @@ var RhythiaX = RhythiaX || {};
     start(id);
   }, true);
 
-  RhythiaX.ClassicCollectionDownload = { start };
+  RhythiaX.ClassicCollectionDownload = true;
 })();

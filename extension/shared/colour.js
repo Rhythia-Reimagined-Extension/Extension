@@ -4,7 +4,8 @@
 // Loaded by Exodus, Classic and the popup, before the own themes of each look (shared/exodus-themes.js,
 // shared/classic-themes.js), which are built from it: contrast and colour mixing, gradients, the check a saved
 // background must pass, how a background picture or video is placed on the screen, and reading a file picked
-// in either look's theme editor. Nothing here touches the page until readMedia() is called.
+// in either look's theme editor and asking there before a step that cannot be undone. Nothing here touches the
+// page until readMedia() or ask() is called.
 
 var RhythiaX = RhythiaX || {};
 
@@ -52,10 +53,13 @@ RhythiaX.Colour = (function () {
     : dir === 'glow' ? `radial-gradient(ellipse 90% 75% at 50% 0%,${stops.slice(1).join(',')},${stops[0]} 100%)`
       : `linear-gradient(${({ down: '180deg', diag: '135deg', across: '90deg' })[dir] || '180deg'},${stops.join(',')})`);
 
-  // A theme's own background: a picture or GIF, or a video (played muted unless the theme turns sound on).
+  // A theme's own background: a picture or GIF, or a video (played muted unless the theme turns sound on), no larger
+  // than the editors take, also when it comes from a settings file.
   const MEDIA = /^data:(?:image\/(?:png|jpeg|webp|gif)|video\/(?:mp4|webm));base64,[A-Za-z0-9+/]+=*$/;
   const LIMITS = { picture: 8 * 1024 * 1024, video: 20 * 1024 * 1024 };
-  const imageOk = url => typeof url === 'string' && MEDIA.test(url);
+  const base64Max = bytes => Math.ceil(bytes / 3) * 4;
+  const imageOk = url => typeof url === 'string'
+    && url.length - url.indexOf(',') - 1 <= base64Max(LIMITS[url.startsWith('data:video/') ? 'video' : 'picture']) && MEDIA.test(url);
   const isVideo = url => imageOk(url) && url.startsWith('data:video/');
 
   // A data: URL's bytes as a Blob, filled in a plain loop (Uint8Array.from with a callback takes seconds on a
@@ -68,14 +72,13 @@ RhythiaX.Colour = (function () {
   // Firefox does not let a content script's page parts load a blob: URL the content script made on rhythia.com
   // ("may not load data from blob:https://www.rhythia.com/…"), so there theme media stay data: URLs, which Firefox
   // draws at any size. Chrome and extension pages use blob: URLs.
-  const BLOBS = typeof globalThis.URL?.createObjectURL === 'function'
-    && !(/^moz-extension:/.test(globalThis.chrome?.runtime?.getURL?.('') || '') && globalThis.location?.protocol !== 'moz-extension:');
+  const BLOBS = !(chrome.runtime.getURL('').startsWith('moz-extension:') && location.protocol !== 'moz-extension:');
   // A URL the page can load for a data: URL (a blob: URL where blobs load), and freeing it again.
   const mediaUrl = media => (BLOBS ? URL.createObjectURL(blobOf(media)) : media);
   const freeUrl = url => { if (String(url).startsWith('blob:')) URL.revokeObjectURL(url); };
   // Chrome draws no CSS url() longer than 2 MB, which most GIFs (and some pictures) are as data: URLs, so CSS is
   // given a blob: URL of the same bytes. A holder keeps the URL of the last data: URL it was given and frees the
-  // one before; '' frees it. Where blob: URLs do not load (Firefox, tests) the data: URL is given back.
+  // one before; '' frees it. Where blob: URLs do not load (a Firefox content script) the data: URL is given back.
   function blobHolder() {
     let from = '', url = '';
     return media => {
@@ -168,7 +171,19 @@ RhythiaX.Colour = (function () {
     } finally { freeUrl(src); }
   }
 
-  return { hex, parseColour, rgbs, lum, mix, ratio, minRatio, avg, reach, soften, inkFor, gradient, DIRS, LIMITS, imageOk, isVideo, blobOf, mediaUrl, freeUrl, blobHolder, placeLayer, pictureColours, readMedia };
+  // ─── Asking in a theme editor ───
+  // Fills the editor's own dialog (a heading, a line and a yes button) and opens it; true only when the player
+  // confirms (Cancel and Escape say no).
+  function ask(dlg, title, text, yes) {
+    dlg.querySelector('h3').textContent = title;
+    dlg.querySelector('p').textContent = text;
+    dlg.querySelector('[value="yes"]').textContent = yes;
+    dlg.returnValue = '';
+    dlg.showModal();
+    return new Promise(done => dlg.addEventListener('close', () => done(dlg.returnValue === 'yes'), { once: true }));
+  }
+
+  return { hex, parseColour, rgbs, lum, mix, ratio, minRatio, avg, reach, soften, inkFor, gradient, DIRS, LIMITS, imageOk, isVideo, blobOf, mediaUrl, freeUrl, blobHolder, placeLayer, pictureColours, readMedia, ask };
 })();
 
 if (typeof module !== 'undefined') module.exports = RhythiaX.Colour;

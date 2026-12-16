@@ -75,7 +75,7 @@ function badgeRow() {
     const r = ROLE[b]; if (!r) continue;
     out.push(`<span class="rtag" tabindex="0" style="--c:${r.c}" data-tip="<b>${esc(r.tip || r.label || b)}</b><small>Rhythia role</small>">${r.icon}${esc(r.label || b)}</span>`);
   }
-  if (U.id === 255585) out.push(`<span class="rtag ev" tabindex="0" data-tip="<b>Creator of Reimagined</b><small>Made the Reimagined for Rhythia extension</small>"><img src="${RhythiaX.APP_ICON || ''}" alt="Creator of Reimagined"></span>`);
+  if (U.id === 255585) out.push(`<span class="rtag ev" tabindex="0" data-tip="<b>Creator of Reimagined</b><small>Made the Reimagined for Rhythia extension</small>"><img src="${RhythiaX.APP_ICON}" alt="Creator of Reimagined"></span>`);
   // Badge Hunt's badges lead to its page, as on Rhythia.
   for (const b of (U.badges || []).filter(b => EVENT[b])) {
     const hunt = b.startsWith('Badge Hunt 2026'), tag = hunt ? 'a' : 'span';
@@ -84,19 +84,6 @@ function badgeRow() {
   return out.length ? `<div class="rtags">${out.join('')}</div>` : '';
 }
 // Hearts and squares from Rhythia's supporter card, drifting up a supporter's banner.
-// "New" beside a section tab after an update that added to it, until the section is first opened or for 7 days
-// after this browser got the update (the stores publish a version days apart, so the days count from here).
-const NEW_IN = {scores: {version: '1.4', tip: 'Near your rank, a new order and map types'}};
-const NEW_KEY = 'rhythiax_exodus_new', NEW_DAYS = 7;
-const RUNNING = (() => { try { return chrome.runtime.getManifest().version.split('.').slice(0, 2).join('.'); } catch (_) { return ''; } })();
-function newTag(sec) {
-  const n = NEW_IN[sec]; if (!n || n.version !== RUNNING) return '';
-  let seen = {}; try { seen = JSON.parse(localStorage.getItem(NEW_KEY) || '{}') || {}; } catch (_) {}
-  const k = `${sec}@${n.version}`, now = Date.now(), was = seen[k];
-  seen[k] = S.section === sec ? -1 : was || now;
-  if (seen[k] !== was) try { localStorage.setItem(NEW_KEY, JSON.stringify(seen)); } catch (_) {}
-  return seen[k] > 0 && now - seen[k] < NEW_DAYS * 864e5 ? `<span class="tab-new" data-tip="<b>New in ${n.version}</b><small>${n.tip}</small>">New</span>` : '';
-}
 const SUP_FLOAT = Array.from({length: 10}, (_, i) => `<i class="pf ${i % 3 ? 'h' : 'q'}" style="--x:${(i * 41 + 7) % 100}%;--d:${11 + (i * 7) % 8}s;--w:${-((i * 13) % 17)}s;--s:${.55 + ((i * 5) % 6) / 10}"></i>`).join('');
 // Rhythia's own notices about the account, in its words: a ban kind, then inactive with the last score.
 const BAN_TEXT = {
@@ -119,8 +106,7 @@ function hero() {
   const m = MODES[S.mode], lock = S.mode === 'normal';
   // Change since yesterday, as Classic shows by default: today's live numbers (the last point, core/data.js
   // withToday) against the day before. Without a point for that day no change is shown.
-  const dayBefore = date => new Date(Date.parse(date + 'T00:00:00Z') - 864e5).toISOString().slice(0, 10);
-  const last = c.H.at(-1), yday = c.H.length > 1 && c.H.at(-2).date === dayBefore(last.date) ? c.H.at(-2) : null;
+  const last = c.H.at(-1), yday = c.H.length > 1 && c.H.at(-2).date === c.addDays(last.date, -1) ? c.H.at(-2) : null;
   const ch = k => (yday ? yday[k] - last[k] : 0);
   // Without a community day for yesterday, the global rank's change is Rhythia's own (rank_change, as its profile
   // shows). Rhythia does not say since when it counts it (not since yesterday), so its tip is Rhythia's own words.
@@ -150,7 +136,7 @@ function hero() {
     ${U.verified && !REDUCED ? `<div class="pfs" aria-hidden="true">${SUP_FLOAT}</div>` : ''}
     <div class="container">
       <div class="hero-main">
-        <div class="id-card"><div class="avatar ${U.verified ? 'sup' : ''}" style="background-image:${cssUrl(U.avatar_url)}${U.verified ? ',linear-gradient(135deg,#fbcfe8,#e879f9 30%,#f472b6 55%,#c084fc 80%,#fbcfe8)' : ''}" role="img" aria-label="${esc(U.username)}">${U.is_online ? '<span class="dot" data-tip="Online now"></span>' : ''}${U.verified ? `<a class="sup-heart" href="/support" data-tip="<b>Rhythia Supporter</b><small>Supports Rhythia’s development</small>"><img src="${SITE}/supporterheart.png" alt="Rhythia Supporter"></a>` : ''}</div>
+        <div class="id-card"><div class="avatar ${U.verified ? 'sup' : ''}" style="${U.verified ? '--av' : 'background-image'}:${cssUrl(U.avatar_url)}" role="img" aria-label="${esc(U.username)}">${U.verified ? '<i class="sup-ring"></i>' : ''}${U.is_online ? '<span class="dot" data-tip="Online now"></span>' : ''}${U.verified ? `<a class="sup-heart" href="/support" data-tip="<b>Rhythia Supporter</b><small>Supports Rhythia’s development</small>"><img src="${SITE}/supporterheart.png" alt="Rhythia Supporter"></a>` : ''}</div>
         <div class="who" style="min-width:0">
           <div class="name-row"><h1 class="name">${esc(U.username)}${prev ? `<button class="prev-btn" type="button" aria-label="Previous usernames" data-tip="<b>Previous names</b><small>${esc(prev).replace(/&lt;(\/?)small&gt;/g, '<$1small>')}</small>">${ico('hist')}</button>` : ''}</h1>${S.viewer === 'owner' ? '' : friendButton()}${S.viewer === 'owner' ? '' : `<button class="btn mini sq" type="button" data-menu="profile" aria-haspopup="menu" aria-expanded="false" aria-label="More" data-tip="More">${ico('more')}</button>`}</div>
           ${badgeRow()}
@@ -181,7 +167,7 @@ function hero() {
       </div>
       <div class="hero-bar">
         <div class="tabs" role="tablist" aria-label="Profile sections" data-ink="sections">${[['profile','Profile'],['scores','Scores'],['maps','Maps'],['skins','Skins'],['inventory','Inventory'],['achievements','Achievements']].map(([k, l]) =>
-          `<button role="tab" type="button" aria-selected="${S.section === k}" data-section="${k}">${l}${newTag(k)}</button>`).join('')}</div>
+          `<button role="tab" type="button" aria-selected="${S.section === k}" data-section="${k}">${l}</button>`).join('')}</div>
       </div>
     </div>
   </section>`;
@@ -238,7 +224,7 @@ function formatBio(key) {
   const text = lines ? sel.split('\n').map(l => before + l).join('\n') : before + sel + after;
   if (v.length - (b - a) + text.length > 10000) return;
   ta.focus(); ta.setSelectionRange(a, b);
-  if (!document.execCommand?.('insertText', false, text)) { ta.value = v.slice(0, a) + text + v.slice(b); ta.dispatchEvent(new Event('input', {bubbles: true})); }
+  if (!document.execCommand('insertText', false, text)) { ta.value = v.slice(0, a) + text + v.slice(b); ta.dispatchEvent(new Event('input', {bubbles: true})); }
   if (!lines) ta.setSelectionRange(a + before.length, a + before.length + sel.length);
 }
 function editor() {
@@ -299,7 +285,7 @@ async function saveShowcase(next, done) {
     if (res?.status && res.status !== 'ok') throw new Error(res.status.replace(/_/g, ' '));
     S.items = Array.isArray(res?.items) ? res.items : next;
     S.itemsRev = res?.revision ?? S.itemsRev + 1;
-    if (!ac.signal.aborted) done?.();
+    if (!ac.signal.aborted) done();
   } catch (err) {
     toast(/HTTP 403/.test(err.message) ? 'The showcase is a Rhythia Supporter perk.' : `Could not update the showcase: ${err.message}`);
   } finally {

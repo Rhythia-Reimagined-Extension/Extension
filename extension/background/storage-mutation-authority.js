@@ -24,7 +24,7 @@ var RhythiaX = globalThis.RhythiaX || {};
         callback(value);
       };
       const callback = value => {
-        const error = globalThis.chrome?.runtime?.lastError;
+        const error = chrome.runtime.lastError;
         if (error) finish(reject, new Error(error.message || String(error)));
         else finish(resolve, value || {});
       };
@@ -112,7 +112,7 @@ var RhythiaX = globalThis.RhythiaX || {};
 
   // Which keys, the time field a save changes, and when a stored copy has expired.
   function retentionRules(now, retentionDays) {
-    const recordPrefix = RhythiaX.DATA_STORAGE_ENTRY_PREFIX || 'rhythiaxData:entry:';
+    const recordPrefix = RhythiaX.DATA_STORAGE_ENTRY_PREFIX;
     const age = (value, field) => now - Number(value?.[field]);
     return [
       // Classic's history records: every commit (applyDataRecordsCommit, shared/data/data-repository.js) raises updatedAt.
@@ -138,7 +138,7 @@ var RhythiaX = globalThis.RhythiaX || {};
   // Removes what retentionRules and the shelves no longer keep. Returns the keys removed.
   async function removeExpired(local, now) {
     const keys = await storageKeys(local);
-    const settingsKey = RhythiaX.DATA_SETTINGS_KEY || 'rhythiaxDataSettings';
+    const settingsKey = RhythiaX.DATA_SETTINGS_KEY;
     const stored = await storageCall(local, 'get', [settingsKey, 'rhythiaxExodus']);
     const { retentionDays } = RhythiaX.normalizeDataSettings(stored[settingsKey]);
     const removed = [];
@@ -224,8 +224,8 @@ var RhythiaX = globalThis.RhythiaX || {};
     }
 
     function mutateDataSettings(kind, payload) {
-      const settingsKey = RhythiaX.DATA_SETTINGS_KEY || 'rhythiaxDataSettings';
-      const defaults = RhythiaX.DATA_DEFAULT_SETTINGS || {};
+      const settingsKey = RhythiaX.DATA_SETTINGS_KEY;
+      const defaults = RhythiaX.DATA_DEFAULT_SETTINGS;
       const allowed = Object.keys(defaults);
       return enqueue(async () => {
         await RhythiaX.dataRepositoryReady;
@@ -266,7 +266,6 @@ var RhythiaX = globalThis.RhythiaX || {};
       return enqueue(async () => {
         await RhythiaX.dataRepositoryReady;
         if (isReadOnly()) throw new Error(READ_ONLY_ERROR);
-        if (typeof RhythiaX.applyDataRecordsCommit !== 'function') throw new Error('History records cannot be saved here.');
         return RhythiaX.applyDataRecordsCommit({
           get: keys => storageCall(local, 'get', keys),
           set: values => storageCall(local, 'set', values),

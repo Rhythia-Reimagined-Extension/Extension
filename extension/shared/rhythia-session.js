@@ -4,8 +4,7 @@
 // Who is signed in to Rhythia, read the same way by Exodus and Classic: the plain session key
 // (rhythia_auth_session_v1), then the access token in Rhythia's own sign-in key
 // (sb-<project>-auth-token). No other value stored on the site is ever sent as the session.
-// token() returns '' when there is no session or no localStorage. Callers fail closed when this file
-// is missing: RhythiaX.RhythiaSession?.token?.() || ''. No DOM and no chrome.* here.
+// token() returns '' when there is no session or no localStorage. No DOM and no chrome.* here.
 
 var RhythiaX = RhythiaX || {};
 
@@ -17,7 +16,6 @@ RhythiaX.RhythiaSession = RhythiaX.RhythiaSession || (function () {
   const SIGN_IN_KEY = /^sb-.+-auth-token$/;
 
   function token() {
-    if (typeof localStorage === 'undefined') return '';
     // 1. The plain session key
     try {
       const plain = localStorage.getItem(SESSION_KEY);

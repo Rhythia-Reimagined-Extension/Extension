@@ -16,7 +16,7 @@ var RhythiaX = RhythiaX || {};
   const historyRequests = new Set();
   const HISTORY_CLEAR_KEY = 'rhythiax_history_clear_generation';
   RhythiaX.getVpsSyncMode = getSyncMode;
-  if (typeof chrome !== 'undefined') chrome.storage?.onChanged?.addListener((changes, area) => {
+  chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local') return;
     if (changes.rhythiaxDataSettings || changes[HISTORY_CLEAR_KEY]) {
       privacyRevision++;
@@ -24,12 +24,12 @@ var RhythiaX = RhythiaX || {};
     }
   });
 
-  /**
-   * Append an entry to local diagnostic log (last 30 entries).
-   * Schema: { date: string, visited: string, timeToReach: string, status: string }
-   */
-  function appendDiagnosticLog(entry) {
-    if (typeof chrome === 'undefined' || !chrome.storage?.local) return;
+  // One line of the connection log the popup shows, the last 30 kept. ms is null when no answer came.
+  function logVisit(id, date, ms, status, statusText, username = null) {
+    const entry = {
+      timestamp: Date.now(), date, playerId: id, username, visited: username ? `${username} (#${id})` : `#${id}`,
+      latencyMs: ms, timeToReach: ms === null ? 'Failed' : `${(ms / 1000).toFixed(2)}s`, status, statusText,
+    };
     try {
       chrome.storage.local.get({ [LOG_KEY]: [] }, res => {
         const list = Array.isArray(res[LOG_KEY]) ? res[LOG_KEY] : [];
@@ -45,17 +45,16 @@ var RhythiaX = RhythiaX || {};
    * @returns {Promise<string>}
    */
   async function getSyncMode() {
-    if (typeof chrome === 'undefined' || !chrome.storage?.local) return 'local-only';
     try {
       const res = await new Promise(resolve => {
         chrome.storage.local.get(['rhythiaxDataSettings'], result => {
-          resolve(chrome.runtime?.lastError ? null : result);
+          resolve(chrome.runtime.lastError ? null : result);
         });
       });
       if (!res) return 'local-only';
       // The consent and a mode that goes online (shared/consent.js); anything else stays on this device.
       const settings = res.rhythiaxDataSettings;
-      return RhythiaX.Consent?.historyAllowed?.(settings) === true ? settings.syncMode : 'local-only';
+      return RhythiaX.Consent.historyAllowed(settings) ? settings.syncMode : 'local-only';
     } catch (_) {
       return 'local-only';
     }
@@ -64,44 +63,43 @@ var RhythiaX = RhythiaX || {};
   // How the given maps play, from the history service's map catalog (shared/vps-client.js: POST /api/maps/kinds,
   // up to 100 maps a request, carried by the background with this installation's key). Online history only; maps
   // the service has not read are left out, and nothing is downloaded here. Map key -> { kind, quantum }.
-  const Vps = () => RhythiaX.VpsClient;
+  const Vps = RhythiaX.VpsClient;
   // Answers are kept for this page (a map the service has not read as null), so Playstyle and the Scores hub
   // never ask for the same map twice; a change of the history choice drops them. They are also saved in the
   // list of map types both looks keep in Rhythia's site storage, so neither asks again for a year.
   const kindsMemo = new Map();
   let kindsRevision = -1;
-  const savedKind = e => { const s = Vps().styleOf(e); return s && { kind: s.kind, quantum: s.quantum }; };
+  const savedKind = e => { const s = Vps.styleOf(e); return s && { kind: s.kind, quantum: s.quantum }; };
   // Keys whose request is on its way: a second caller waits for it instead of asking again.
   const kindsPending = new Map();
   // Without online history: map types worked out in this browser, when the player turned them on in the popup
   // (shared/map-kinds-basic.js; approximate, without Techs). A map's file address comes from its details
   // (core/beatmap-meta.js keeps it) or from Rhythia's map page, by song id or by map number.
   async function basicFileOf(key, signal) {
-    const meta = await Promise.resolve(RhythiaX.resolveBeatmapMeta?.(key, { signal })).catch(() => null);
+    const meta = await RhythiaX.resolveBeatmapMeta(key, { signal }).catch(() => null);
     if (meta?.file) return meta.file;
     const byNumber = /^\d+$/.test(key);
-    const res = await (RhythiaX.Net?.fetch || fetch)(`https://production.rhythia.com/api/${byNumber ? 'getBeatmapPage' : 'getBeatmapPageById'}`, {
+    const res = await RhythiaX.Net.fetch(`https://production.rhythia.com/api/${byNumber ? 'getBeatmapPage' : 'getBeatmapPageById'}`, {
       method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, signal,
       body: JSON.stringify(byNumber ? { id: Number(key), session: '' } : { mapId: key, session: '' }),
     });
     if (!res.ok) throw Object.assign(new Error(`Rhythia: HTTP ${res.status}`), { status: res.status });
     return (await res.json())?.beatmap?.beatmapFile || null;
   }
-  const basicKinds = (keys, signal, fileOf = basicFileOf) => (RhythiaX.MapKindsBasic ? RhythiaX.MapKindsBasic.kinds(keys, { signal, fileOf }) : Promise.resolve(new Map()));
+  const basicKinds = (keys, signal, fileOf = basicFileOf) => RhythiaX.MapKindsBasic.kinds(keys, { signal, fileOf });
   // True when map types come from this browser: This device and the setting on.
-  RhythiaX.basicMapKindsOn = async () => Boolean(RhythiaX.MapKindsBasic) && (await getSyncMode()) === 'local-only' && (await RhythiaX.MapKindsBasic.enabled());
+  RhythiaX.basicMapKindsOn = async () => (await getSyncMode()) === 'local-only' && (await RhythiaX.MapKindsBasic.enabled());
 
   RhythiaX.fetchVpsMapKinds = async function (keys, signal) {
     const out = new Map();
     const all = [...new Set(keys)].filter(key => typeof key === 'string' && key && key.length <= 512);
     if (!all.length) return out;
     if ((await getSyncMode()) === 'local-only') return basicKinds(all, signal);
-    if (!RhythiaX.Net?.fetch || !Vps()) return out;
     if (kindsRevision !== privacyRevision) { kindsMemo.clear(); kindsPending.clear(); kindsRevision = privacyRevision; }
-    const list = [], waits = [], saved = Vps().readSaved();
+    const list = [], waits = [], saved = Vps.readSaved();
     for (const key of all) {
       if (kindsMemo.has(key)) { if (kindsMemo.get(key)) out.set(key, kindsMemo.get(key)); continue; }
-      if (Vps().fresh(saved[key])) {
+      if (Vps.fresh(saved[key])) {
         const kind = savedKind(saved[key]);
         kindsMemo.set(key, kind);
         if (kind) out.set(key, kind);
@@ -119,7 +117,7 @@ var RhythiaX = RhythiaX || {};
   // Each answer is shown and kept as it comes; what was answered before a failure or an abort is saved too.
   async function askKinds(list, signal, out) {
     const revision = privacyRevision, answered = new Map();
-    await Vps().kinds(RhythiaX.Net.fetch, list, signal, got => {
+    await Vps.kinds(RhythiaX.Net.fetch, list, signal, got => {
       for (const [key, s] of got) {
         const kind = s?.kind ? { kind: s.kind, quantum: s.quantum === true } : null;
         if (kind) out.set(key, kind);
@@ -127,7 +125,7 @@ var RhythiaX = RhythiaX || {};
         answered.set(key, s);
       }
     }).catch(() => {});
-    Vps().save(answered);
+    Vps.save(answered);
   }
 
   // Answers about one player from the history service, with online history only: the service's answer, kept for half
@@ -137,7 +135,7 @@ var RhythiaX = RhythiaX || {};
   const playerPending = new Map();
   const PLAYER_FRESH_MS = 30 * 60 * 1000;
   async function playerAnswer(name, id, ask) {
-    if ((await getSyncMode()) === 'local-only' || !RhythiaX.Net?.fetch || !Vps()) return { available: false, reason: 'off' };
+    if ((await getSyncMode()) === 'local-only') return { available: false, reason: 'off' };
     const key = `${name}:${id}:${privacyRevision}`, hit = playerMemo.get(key);
     if (hit && Date.now() - hit.at < PLAYER_FRESH_MS) return hit.body;
     if (playerPending.has(key)) return playerPending.get(key);
@@ -157,13 +155,13 @@ var RhythiaX = RhythiaX || {};
   RhythiaX.fetchVpsCompare = async function (playerId, mode, signal) {
     const id = parseInt(playerId, 10);
     if (!(id > 0) || !['lock', 'spin', 'vr'].includes(mode)) return null;
-    return playerAnswer(mode, id, keep => Vps().compare(RhythiaX.Net.fetch, id, mode, signal, keep));
+    return playerAnswer(mode, id, keep => Vps.compare(RhythiaX.Net.fetch, id, mode, signal, keep));
   };
   // The Lock top's skills against the players ranked near it (GET /api/player/:id/insight), for Playstyle.
   RhythiaX.fetchVpsInsight = async function (playerId, signal) {
     const id = parseInt(playerId, 10);
     if (!(id > 0)) return null;
-    return playerAnswer('insight', id, keep => Vps().insight(RhythiaX.Net.fetch, id, signal, keep));
+    return playerAnswer('insight', id, keep => Vps.insight(RhythiaX.Net.fetch, id, signal, keep));
   };
 
   // How one map plays (POST /api/maps/plays with its hash and id, with the key), as Exodus' map page shows it:
@@ -180,11 +178,10 @@ var RhythiaX = RhythiaX || {};
       const got = (await basicKinds([key], signal, (k, s) => basicFileOf(Number(id) > 0 ? String(Number(id)) : k, s))).get(key);
       return got ? { state: 'basic', kind: got.kind, quantum: got.quantum } : { state: 'off' };
     }
-    if (!RhythiaX.Net?.fetch || !Vps()) return { state: 'off' };
     const num = Number(id), memo = `${key}|${num || ''}|${privacyRevision}`;
     if (playsMemo.has(memo)) return playsMemo.get(memo);
     try {
-      const res = await Vps().plays(RhythiaX.Net.fetch, key, id, signal);
+      const res = await Vps.plays(RhythiaX.Net.fetch, key, id, signal);
       if (!res.ok) return null;
       const body = await res.json();
       if (!body || typeof body.state !== 'string') return null;
@@ -207,13 +204,13 @@ var RhythiaX = RhythiaX || {};
   const searchError = err => (!err?.reason ? err : new Error(SEARCH_SAYS[err.reason] || `The history service did not answer (HTTP ${err.status}).`));
   let mapSearchTypes = null;
   RhythiaX.fetchVpsMapSearchTypes = async function (signal) {
-    if ((await getSyncMode()) === 'local-only' || !RhythiaX.Net?.fetch || !Vps()) return null;
-    if (!mapSearchTypes) mapSearchTypes = await Vps().searchTypes(RhythiaX.Net.fetch, signal).catch(err => { throw searchError(err); });
+    if ((await getSyncMode()) === 'local-only') return null;
+    if (!mapSearchTypes) mapSearchTypes = await Vps.searchTypes(RhythiaX.Net.fetch, signal).catch(err => { throw searchError(err); });
     return mapSearchTypes;
   };
   RhythiaX.fetchVpsMapSearch = async function (query, signal) {
-    if ((await getSyncMode()) === 'local-only' || !RhythiaX.Net?.fetch || !Vps()) return null;
-    return Vps().search(RhythiaX.Net.fetch, query, signal).catch(err => { throw searchError(err); });
+    if ((await getSyncMode()) === 'local-only') return null;
+    return Vps.search(RhythiaX.Net.fetch, query, signal).catch(err => { throw searchError(err); });
   };
 
   /**
@@ -241,17 +238,7 @@ var RhythiaX = RhythiaX || {};
     const nowStr = new Date().toLocaleString();
 
     if (syncMode === 'local-only') {
-      appendDiagnosticLog({
-        timestamp: Date.now(),
-        date: nowStr,
-        playerId: id,
-        username: null,
-        visited: `#${id}`,
-        latencyMs: 0,
-        timeToReach: '0.00s',
-        status: 'neutral',
-        statusText: 'Local Only'
-      });
+      logVisit(id, nowStr, 0, 'neutral', 'Local Only');
       return null;
     }
 
@@ -294,7 +281,7 @@ var RhythiaX = RhythiaX || {};
 
     try {
       const url = `${VPS_BASE_URL}/api/player/${id}/history`;
-      const response = await (RhythiaX.Net?.fetch || fetch)(url, {
+      const response = await RhythiaX.Net.fetch(url, {
         method: 'GET',
         headers: {
           'Accept': 'application/json',
@@ -304,36 +291,15 @@ var RhythiaX = RhythiaX || {};
       });
 
       const elapsedMs = Math.round(performance.now() - startTime);
-      const elapsedSec = (elapsedMs / 1000).toFixed(2) + 's';
 
       if (revision !== privacyRevision || signal.aborted) return null;
       if (response.status === 404) {
-        appendDiagnosticLog({
-          timestamp: Date.now(),
-          date: nowStr,
-          playerId: id,
-          username: null,
-          visited: `#${id}`,
-          latencyMs: elapsedMs,
-          timeToReach: elapsedSec,
-          status: 'warning',
-          statusText: 'History unavailable'
-        });
+        logVisit(id, nowStr, elapsedMs, 'warning', 'History unavailable');
         return withStatus ? { unavailable: true } : null;
       }
 
       if (!response.ok) {
-        appendDiagnosticLog({
-          timestamp: Date.now(),
-          date: nowStr,
-          playerId: id,
-          username: null,
-          visited: `#${id}`,
-          latencyMs: elapsedMs,
-          timeToReach: elapsedSec,
-          status: 'error',
-          statusText: `HTTP ${response.status}`
-        });
+        logVisit(id, nowStr, elapsedMs, 'error', `HTTP ${response.status}`);
         return null;
       }
 
@@ -341,21 +307,7 @@ var RhythiaX = RhythiaX || {};
       if (revision !== privacyRevision || signal.aborted) return null;
       if (!data || !Array.isArray(data.history)) return null;
 
-      const playerLabel = data.player?.username 
-        ? `${data.player.username} (#${id})`
-        : `#${id}`;
-
-      appendDiagnosticLog({
-        timestamp: Date.now(),
-        date: nowStr,
-        playerId: id,
-        username: data.player?.username || null,
-        visited: playerLabel,
-        latencyMs: elapsedMs,
-        timeToReach: elapsedSec,
-        status: 'ok',
-        statusText: '200 OK'
-      });
+      logVisit(id, nowStr, elapsedMs, 'ok', '200 OK', data.player?.username || null);
 
       return {
         player: data.player || null,
@@ -365,22 +317,7 @@ var RhythiaX = RhythiaX || {};
     } catch (err) {
       if (revision !== privacyRevision) return null;
       const isTimeout = err.name === 'AbortError' || err.name === 'MaxWaitError';
-      
-      appendDiagnosticLog({
-        timestamp: Date.now(),
-        date: nowStr,
-        playerId: id,
-        username: null,
-        visited: `#${id}`,
-        latencyMs: null,
-        timeToReach: 'Failed',
-        status: 'error',
-        statusText: isTimeout ? 'Timeout' : 'Network Offline'
-      });
-
-      if (typeof RhythiaX.log === 'function') {
-        RhythiaX.log(`VPS history fetch skipped for #${id}:`, isTimeout ? 'timeout' : err.message);
-      }
+      logVisit(id, nowStr, null, 'error', isTimeout ? 'Timeout' : 'Network Offline');
       return null;
     }
   }

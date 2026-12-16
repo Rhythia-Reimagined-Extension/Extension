@@ -20,4 +20,3 @@ RhythiaX.themePresets['rhythia-reimagined'] = {
   shadow: '0 18px 45px rgba(8,3,18,.38)',
   radius: '16px',
 };
-RhythiaX.themePresets.reimagined = RhythiaX.themePresets['rhythia-reimagined'];

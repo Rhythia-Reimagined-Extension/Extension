@@ -19,8 +19,7 @@ const SITE = 'https://www.rhythia.com';
 const DISCORD = 'https://discord.com/invite/rhythiagame';
 const DISCORD_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="flex:none;fill:currentColor"><path d="M20.32 4.37A19.8 19.8 0 0 0 15.4 2.8a13.8 13.8 0 0 0-.63 1.3 18.4 18.4 0 0 0-5.52 0 13 13 0 0 0-.64-1.3 19.7 19.7 0 0 0-4.93 1.53C.53 9.05-.32 13.6.1 18.1a19.9 19.9 0 0 0 6.04 3.05c.49-.66.92-1.37 1.3-2.1a12.9 12.9 0 0 1-2.05-.98l.5-.39a14.2 14.2 0 0 0 12.2 0l.5.39c-.65.39-1.34.72-2.05.98.37.73.81 1.44 1.3 2.1a19.8 19.8 0 0 0 6.04-3.05c.5-5.2-.84-9.72-3.56-13.73ZM8.02 15.33c-1.18 0-2.16-1.08-2.16-2.42s.96-2.42 2.16-2.42c1.21 0 2.18 1.09 2.16 2.42 0 1.34-.96 2.42-2.16 2.42Zm7.97 0c-1.18 0-2.15-1.08-2.15-2.42s.95-2.42 2.15-2.42c1.21 0 2.18 1.09 2.16 2.42 0 1.34-.95 2.42-2.16 2.42Z"/></svg>';
 const Data = () => RhythiaX.ExodusData;
-const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const fmt = (n, d = 0) => Number(n || 0).toLocaleString('en-US', {minimumFractionDigits: d, maximumFractionDigits: d});
+const esc = RhythiaX.escapeHtml, fmt = RhythiaX.formatFixed;
 const pct = (n, d = 0) => `${fmt(n * 100, d)}%`;
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // Rhythia stores some times without a zone; those are UTC.
@@ -80,29 +79,43 @@ const socialLink = value => {
     return u.protocol === 'https:' && SOCIAL_HOSTS.some(d => h === d || h.endsWith(`.${d}`)) ? u.toString() : null;
   } catch (_) { return null; }
 };
-const MODES = {normal: ['Lock', 'lock.png'], spin: ['Spin', 'spincam.png'], vr: ['VR', 'vr.png']};
-// Rhythia's mod art (as on its score pages). Pitch lock has no art there and is left out as well.
-const MOD_ART = {mod_hardrock: ['hardrock', 'Hard Rock'], mod_nofail: ['nofail', 'No Fail'], mod_sudden_death: ['suddendeath', 'Sudden Death'], mod_auto_restart: ['autorestart', 'Auto Restart'],
-  mod_chaos: ['chaos', 'Chaos'], mod_360: ['360', '360'], mod_full_360: ['360', '360'], mod_vr: ['vr', 'Virtual Reality'], mod_spin: ['spin', 'Spin'], spin: ['spin', 'Spin'],
-  mod_ghost: ['ghost', 'Ghost'], mod_mirror: ['mirrorx', 'Mirror X'], mod_mirror_y: ['mirrory', 'Mirror Y']};
+// Each mode: its name, its icon, then the player fields of its RP, position and change.
+const MODES = {normal: ['Lock', 'lock.png', 'rp', 'position', 'change'], spin: ['Spin', 'spincam.png', 'spinRp', 'spinPosition', 'spinChange'], vr: ['VR', 'vr.png', 'vrRp', 'vrPosition', 'vrChange']};
+// Rhythia's mod art (as on its score pages): the picture's name, then the mod's. Rhythia shows no other mod, Pitch lock
+// included, and neither does Exodus.
+const MOD_ART = {hardrock: ['hardrock', 'Hard Rock'], nofail: ['nofail', 'No Fail'], suddendeath: ['suddendeath', 'Sudden Death'], autorestart: ['aurorestart', 'Auto Restart'],
+  chaos: ['chaos', 'Chaos'], '360': ['360', '360'], vr: ['vr', 'Virtual Reality'], spin: ['spin', 'Spin'], ghost: ['ghost', 'Ghost'],
+  mirrorx: ['mirrorx', 'Mirror X'], mirrory: ['mirrory', 'Mirror Y'], mirrorxy: ['mirrorxy', 'Mirror XY']};
+// A mod in any of the forms it comes in (mod_sudden_death, Sudden Death, mod_full_360) as one key of MOD_ART.
+const MOD_SAME = {mirror: 'mirrorx', full360: '360'};
+const modKey = m => { const k = String(m).toLowerCase().replace(/^mod[_\s-]*/, '').replace(/[\s_-]+/g, ''); return MOD_SAME[k] || k; };
+const modName = k => MOD_ART[k][1];
+// A play's mods with art, as keys; Mirror X and Mirror Y together are Mirror XY, as on Rhythia.
+function modKeys(s) {
+  const ks = new Set((s.mods || []).map(modKey));
+  if (ks.has('mirrorx') && ks.has('mirrory')) { ks.delete('mirrorx'); ks.delete('mirrory'); ks.add('mirrorxy'); }
+  return [...ks].filter(k => MOD_ART[k]);
+}
 const SPEED_ART = {'0.75': 'minusminusminus', '0.80': 'minusminus', '0.87': 'minus', '1.15': 'plus', '1.25': 'plusplus', '1.35': 'plusplusplus', '1.45': 'plusplusplusplus'};
 const SPEED_C = {'1.45': 'var(--sp145)', '1.35': 'var(--sp135)', '1.25': 'var(--sp125)', '1.15': 'var(--sp115)', '0.87': 'var(--sp087)', '0.80': 'var(--sp080)', '0.75': 'var(--sp075)'};
-function mods(s) {
-  const out = [], k = Number(s.speed || 1).toFixed(2), list = s.mods || [];
-  if (k !== '1.00') out.push(`<span class="mc spdc" style="--c:${SPEED_C[k] || 'var(--sp100)'}" data-tip="<b>Speed ${k}×</b><small>Mod</small>">${SPEED_ART[k] ? `<img src="${SITE}/modspeed${SPEED_ART[k]}.png" alt="${k}×">` : `${k}×`}</span>`);
-  const both = list.includes('mod_mirror') && list.includes('mod_mirror_y');
-  const keys = list.filter(m => !(both && (m === 'mod_mirror' || m === 'mod_mirror_y'))).filter(m => MOD_ART[m]);
-  if (both) keys.push('mirrorxy');
-  if (s.spin && !list.includes('mod_spin') && !list.includes('spin')) keys.push('mod_spin');
-  for (const m of keys) { const [art, label] = m === 'mirrorxy' ? ['mirrorxy', 'Mirror XY'] : MOD_ART[m]; out.push(`<span class="mc" data-tip="<b>${esc(label)}</b><small>Mod</small>"><img src="${SITE}/mod${art}.png" alt="${esc(label)}"></span>`); }
-  return out.length ? `<span class="mods">${out.join('')}</span>` : '<span class="cap">—</span>';
+// A speed mod (k: '1.15' and so on) as Rhythia's art for it.
+const speedChip = k => `<span class="mc spdc" style="--c:${SPEED_C[k] || 'var(--sp100)'}" data-tip="<b>Speed ${k}×</b><small>Mod</small>">${SPEED_ART[k] ? `<img src="${SITE}/modspeed${SPEED_ART[k]}.png" alt="${k}×">` : `${k}×`}</span>`;
+// A play's speed and mods as Rhythia's art, Spin also when only the play's flag says so; none: what shows without any.
+function mods(s, none = '<span class="cap">—</span>') {
+  const k = Number(s.speed || 1).toFixed(2), keys = modKeys(s);
+  if (s.spin && !keys.includes('spin')) keys.push('spin');
+  const out = keys.map(m => { const [art, label] = MOD_ART[m]; return `<span class="mc" data-tip="<b>${label}</b><small>Mod</small>"><img src="${SITE}/mod${art}.png" alt="${label}"></span>`; });
+  if (k !== '1.00') out.unshift(speedChip(k));
+  return out.length ? `<span class="mods">${out.join('')}</span>` : none;
 }
+const ico = id => `<svg class="ico" aria-hidden="true"><use href="#i-${id}"/></svg>`;
 const flag = c => c ? `<img class="v-flag" src="${SITE}/flags/${esc(c)}.svg" alt="${esc(c)}">` : '';
 
 // ─── Country picker (leaderboards, map leaderboards) ───
 const CODES = 'AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS XK YE YT ZA ZM ZW'.split(' ');
-const REGION = (() => { try { return new Intl.DisplayNames(['en'], {type: 'region'}); } catch (_) { return null; } })();
-const countryName = c => { try { return REGION?.of(c) || c; } catch (_) { return c; } };
+const REGION = new Intl.DisplayNames(['en'], {type: 'region'});
+// A code Rhythia sent that is no region code at all makes of() throw: it is shown as it is.
+const countryName = c => { try { return REGION.of(c); } catch (_) { return c; } };
 let COUNTRIES = null;
 // Line icons only: a globe for Global, a chevron, a check for the chosen country.
 const GLOBE = '<svg class="b-globe" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/></svg>';
@@ -269,6 +282,9 @@ function menuSelect(R, {signal}) {
 // A picture's address as a whole CSS url("…") token for a style attribute: escaped for a double-quoted
 // CSS string first (backslash, quote, line breaks and other control characters), then for the attribute,
 // so no address can close the string and add declarations of its own.
+// Rhythia's notice before community maps or skins, acknowledged for a week under Rhythia's own key, so either site counts.
+const noticeOk = key => { try { const v = JSON.parse(localStorage.getItem(key) || 'null'); return v?.version === 1 && v.expiresAt > Date.now(); } catch (_) { return false; } };
+const acceptNotice = key => { try { localStorage.setItem(key, JSON.stringify({version: 1, expiresAt: Date.now() + 7 * 864e5})); } catch (_) {} };
 const cssUrl = v => esc(`url("${String(v ?? '').replace(/[\\"]/g, c => '\\' + c).replace(/[\u0000-\u001F\u007F]/g, c => `\\${c.charCodeAt(0).toString(16)} `)}")`);
 const av = (url, cls = 'v-av') => `<i class="${cls}" style="background-image:${cssUrl(url || '')}"></i>`;
 const accTxt = a => a == null ? '—' : `${fmt(a, 2)}%`;
@@ -387,7 +403,7 @@ const playsNote = 'Shares are by note count.';
 function turnOnline(btn, e, say, done, signal) {
   if (!btn || btn.disabled) return false;
   btn.disabled = true;
-  Promise.resolve(RhythiaX.CommunityConsentNotice?.turnOn?.(e)).then(ok => {
+  RhythiaX.CommunityConsentNotice.turnOn(e).then(ok => {
     if (signal?.aborted) return;
     if (!ok) { btn.disabled = false; say('Online history not turned on. Try again.'); return; }
     done?.();
@@ -499,12 +515,12 @@ const mapTile = (m, i) => { const [dl, dc] = diff(m.difficulty), [sl, sc] = stat
 // Page numbers under a list. range ({perPage, total, noun}) names the rows shown instead of the page, as the
 // leaderboard, maps, clans and skins do: "51–100 of 1,234 maps". A … between numbers opens a field for any page
 // (core/shell.js pageJump).
-const pager = (p, pages, label, range) => {
+const pager = (p, pages, range) => {
   if (pages <= 1) return '';
   const nums = [...new Set([1, 2, p - 1, p, p + 1, pages - 1, pages])].filter(n => n >= 1 && n <= pages).sort((a, b) => a - b);
   const shown = range
     ? `${fmt((p - 1) * range.perPage + 1)}–${fmt(Math.min(p * range.perPage, range.total))} of ${fmt(range.total)}${range.noun ? ` ${esc(range.noun)}` : ''}`
-    : `Page ${fmt(p)} of ${fmt(pages)}${label ? ` · ${label}` : ''}`;
+    : `Page ${fmt(p)} of ${fmt(pages)}`;
   return `<div class="pager"><span class="num">${shown}</span><div class="pages">
     <button type="button" data-page="${p - 1}" ${p === 1 ? 'disabled' : ''} aria-label="Previous page">‹</button>
     ${nums.map((n, i) => `${i && n - nums[i - 1] > 1 ? `<button type="button" class="pg-gap" data-pgap="${pages}" aria-label="Choose a page" data-tip="Choose a page">…</button>` : ''}<button type="button" data-page="${n}" ${n === p ? 'aria-current="page"' : ''}>${fmt(n)}</button>`).join('')}
@@ -690,7 +706,7 @@ function selector(R, sig, {say, mapsOf, zipName = 'maps'}) {
     else { const m = mapsOf().find(x => String(x.id) === id); S.picked.set(id, {id, title: m?.title || a.querySelector('.plate b')?.textContent || 'Untitled map', file: m?.file || ''}); }
     paint();
   }, {capture: true, ...sig});
-  return {button, paint, active: () => S.on};
+  return {button, active: () => S.on};
 }
 
 const pages = RhythiaX.ExodusPages = RhythiaX.ExodusPages || {};
@@ -811,9 +827,10 @@ dialog.cmp.cd-dlg{width:min(480px,calc(100vw - 32px))}
 .v-atl-mark{width:9px;height:9px;flex:none;fill:currentColor;color:var(--accent)}
 .v-atl.in{cursor:default;color:var(--good)}
 .v-atl.in .v-atl-mark{color:var(--good)}
-.v-atl-new{display:flex;gap:8px;margin-top:14px}
-.v-atl-new input{flex:1;min-width:0;height:38px;padding:0 12px;border:0;border-radius:4px;background:var(--field);box-shadow:inset 0 0 0 1px var(--line-2);color:var(--text);font:inherit;outline:none}
-.v-atl-new input:focus{box-shadow:inset 0 0 0 1px var(--accent)}
+.v-atl-new{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.v-atl-new>input{flex:1;min-width:0;height:38px;padding:0 12px;border:0;border-radius:4px;background:var(--field);box-shadow:inset 0 0 0 1px var(--line-2);color:var(--text);font:inherit;outline:none}
+.v-atl-new>input:focus{box-shadow:inset 0 0 0 1px var(--accent)}
+.v-atl-game{flex-basis:100%;margin:4px 0 0}
 .v-vote{position:relative;display:inline-flex;align-items:stretch;height:38px;border-radius:4px;overflow:hidden;background:var(--panel-2)}
 [data-variant="lines"] .v-vote{background:none;box-shadow:inset 0 0 0 1px var(--rule-2);border-radius:3px}
 .v-vb{display:inline-flex;align-items:center;gap:7px;padding:0 13px 2px;border:0;background:none;color:var(--text-2);font:inherit;font-weight:600;cursor:pointer;transition:background-color .15s,color .15s}
@@ -836,8 +853,8 @@ dialog.cmp.cd-dlg{width:min(480px,calc(100vw - 32px))}
 .v-ring > span{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
 .v-ring b{font-size:44px;font-weight:850;line-height:1;color:var(--g);letter-spacing:-.03em}
 .v-ring small{margin-top:4px;font-size:13px;color:var(--text-2);font-weight:650}
-.v-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-top:32px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
-.v-kpis > div{padding:16px 20px;border-left:1px solid var(--line)}
+.v-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-top:32px;border-top:var(--rule-w) solid var(--line);border-bottom:var(--rule-w) solid var(--line)}
+.v-kpis > div{padding:16px 20px;border-left:var(--rule-w) solid var(--line)}
 .v-kpis > div:first-child{border-left:0;padding-left:2px}
 .v-kpis small{display:block;font-size:12.5px;font-weight:600;color:var(--muted)}
 .v-kpis b{display:block;margin-top:4px;font-size:24px;font-weight:800;letter-spacing:-.02em}
@@ -906,7 +923,7 @@ dialog.cmp.cd-dlg{width:min(480px,calc(100vw - 32px))}
 .v-tagw svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
 .v-tagnew{border:0;font:inherit;cursor:pointer;color:var(--accent-2)}
 /* Edit map: the map file and video, then deleting, each under a line. */
-.em-more,.em-danger{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding-top:14px;border-top:1px solid var(--line)}
+.em-more,.em-danger{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding-top:14px;border-top:var(--rule-w) solid var(--line)}
 .em-more p,.em-danger p{margin:0}
 .cd-body .b-switch{margin-left:0}
 .cd-body .b-switch span{display:flex;flex-direction:column;line-height:1.3}
@@ -984,7 +1001,7 @@ dialog.cmp.cd-dlg{width:min(480px,calc(100vw - 32px))}
 .v-table.busy{opacity:.6;transition:opacity .2s .35s}
 [data-variant="lines"] .v-table{padding:0}
 .v-cols,.v-row{display:grid;grid-template-columns:44px minmax(0,1fr) 84px 84px 64px 150px 110px;align-items:center;gap:12px}
-.v-cols{padding:10px 12px;font-size:12px;font-weight:600;color:var(--muted);border-bottom:1px solid var(--line)}
+.v-cols{padding:10px 12px;font-size:12px;font-weight:600;color:var(--muted);border-bottom:var(--rule-w) solid var(--line)}
 .v-row{position:relative;padding:9px 12px;border-radius:4px;transition:background-color .15s}
 .v-row + .v-row{box-shadow:0 -1px 0 var(--line)}
 .v-row:hover{background:rgba(var(--ink),.045)}
@@ -1041,7 +1058,7 @@ img[data-link]:hover{opacity:.75}
 .v-com header b{font-weight:700}
 .v-com header a:hover b{color:var(--accent-2)}
 .v-com p{margin:4px 0 0;line-height:1.55;color:var(--text-2);overflow-wrap:anywhere}
-[data-variant="lines"] .v-com{background:none;box-shadow:none;border-radius:0;border-top:1px solid var(--rule);padding:14px 0}
+[data-variant="lines"] .v-com{background:none;box-shadow:none;border-radius:0;border-top:var(--rule-w) solid var(--rule);padding:14px 0}
 .v-com.reply{margin-left:48px}
 .v-com.reply .v-av{width:28px;height:28px}
 [data-variant="lines"] .v-com.reply{border-top:0;border-left:2px solid var(--rule);padding:10px 0 10px 14px}
@@ -1054,7 +1071,7 @@ img[data-link]:hover{opacity:.75}
 /* On its own row (the title too long beside it) the buttons stay at the right end, as beside the title. */
 .v-maps-links{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-left:auto}
 .v-mbar{display:flex;flex-direction:column;gap:12px;margin-top:32px;padding-top:16px;padding-bottom:16px;position:relative}
-.v-mbar::before,.v-mbar::after{content:"";position:absolute;left:24px;right:24px;height:1px;background:var(--line)}
+.v-mbar::before,.v-mbar::after{content:"";position:absolute;left:24px;right:24px;height:var(--rule-w);background:var(--line)}
 .v-mbar::before{top:0}.v-mbar::after{bottom:0}
 .v-mrow{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px}
 .v-mq{flex:1 1 280px;height:42px}
@@ -1140,5 +1157,5 @@ img[data-link]:hover{opacity:.75}
 // The small Atlas mark on buttons that talk to the Atlas app (map and collection pages).
 const ATLAS_MARK = '<svg class="v-atl-mark" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 .8 9.2 5 5 9.2.8 5z"/></svg>';
 
-return {failure, SITE, DISCORD, DISCORD_SVG, Data, ATLAS_MARK, esc, cssUrl, fillTip, fmt, pct, REDUCED, when, ago, fullDate, timeLeft, mmss, diff, status, grade, GRADE_C, TITLES, titleIndex, titleOf, aboutLinks, withoutLinks, SOCIAL_HOSTS, socialLink, MODES, mods, flag, countryName, countryPicker, menuSelect, av, accTxt, tips, toast, nativeEl, whenEl, shell, slot, playsHtml, playsNote, playsMissing, turnOnline, typeLead, NEAR_TOP, BASIC_TIP, PREVIEW_SPEEDS, REPLAY_SPEEDS, speedLabel, ask, accountState, COMMENT_MAX, COMMENT_LINES, cleanComment, commentLines, commentThread, row, slugify, rhythiaCode, plainText, mapTile, pager, spreadHtml, hoursMin, dropBroken, avgStars, morph, page, pickCollection, selector, get css() { return css + selectCss + styles.join(''); }};
+return {failure, SITE, DISCORD, DISCORD_SVG, Data, ATLAS_MARK, esc, cssUrl, fillTip, fmt, pct, REDUCED, when, ago, fullDate, timeLeft, mmss, diff, status, grade, GRADE_C, TITLES, titleIndex, titleOf, aboutLinks, withoutLinks, SOCIAL_HOSTS, socialLink, MODES, mods, modKeys, modName, speedChip, ico, flag, noticeOk, acceptNotice, countryName, countryPicker, menuSelect, av, accTxt, tips, toast, nativeEl, whenEl, shell, slot, playsHtml, playsNote, playsMissing, turnOnline, typeLead, NEAR_TOP, BASIC_TIP, PREVIEW_SPEEDS, REPLAY_SPEEDS, speedLabel, ask, accountState, COMMENT_MAX, COMMENT_LINES, cleanComment, commentLines, commentThread, row, slugify, rhythiaCode, plainText, mapTile, pager, spreadHtml, hoursMin, dropBroken, avgStars, morph, page, pickCollection, selector, get css() { return css + selectCss + styles.join(''); }};
 })();

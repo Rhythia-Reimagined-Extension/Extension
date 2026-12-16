@@ -33,28 +33,24 @@ function restoreRecentWeightedRp(scoreSets) {
 }
 
 // ─── Authentication token resolver ────────────
-// Rhythia's signed-in session, read as Exodus reads it (shared/rhythia-session.js); without that file
-// nobody is signed in.
-RhythiaX.getRhythiaAuthToken = () => RhythiaX.RhythiaSession?.token?.() || '';
+// Rhythia's signed-in session, read as Exodus reads it (shared/rhythia-session.js).
+RhythiaX.getRhythiaAuthToken = () => RhythiaX.RhythiaSession.token();
 
-// Rhythia's page's own answer for the same request, if it has a fresh one (page-api-bridge.js); else null.
-// On that player's page it first gives the page up to waitMs to start the same request.
+// Rhythia's page's own pinned scores, if it has a fresh answer (page-api-bridge.js); else null. Shown only, never
+// kept in history: a page script could make that answer up. On that player's page it first gives the page up to
+// waitMs to start the same request.
 function pageAnswer(endpoint, playerId, session, waitMs) {
-  return RhythiaX.PageApi?.take(endpoint, Number(playerId), Boolean(session), waitMs).catch(() => null) || Promise.resolve(null);
+  return RhythiaX.PageApi.take(endpoint, Number(playerId), Boolean(session), waitMs).catch(() => null);
 }
 
 // Invalidate score sets cache in memory and sessionStorage
 RhythiaX.invalidatePlayerScoreSets = function (playerId) {
-  RhythiaX.PageApi?.forget();
+  RhythiaX.PageApi.forget();
   if (!playerId) return;
   const id = String(playerId).trim();
-  if (RhythiaX.scoreSetsMemoryCache) {
-    RhythiaX.scoreSetsMemoryCache.delete(id);
-  }
+  RhythiaX.scoreSetsMemoryCache.delete(id);
   try {
-    if (typeof sessionStorage !== 'undefined') {
-      sessionStorage.removeItem('rhythiax_score_sets_' + id);
-    }
+    sessionStorage.removeItem('rhythiax_score_sets_' + id);
   } catch (_) {}
 };
 
@@ -68,7 +64,7 @@ RhythiaX.fetchPlayerScoreSets = async function (playerId, signal) {
     return null;
   }
   const id = String(playerId).trim();
-  const cached = RhythiaX.getCachedPlayerScoreSets(id);
+  const cached = fetchedScoreSets(id);
   if (cached) return cached;
 
   if (RhythiaX.scoreSetsInFlight.has(id)) {
@@ -80,7 +76,7 @@ RhythiaX.fetchPlayerScoreSets = async function (playerId, signal) {
     try {
       const sessionToken = RhythiaX.getRhythiaAuthToken();
       const [scoresResp, pinnedResp] = await Promise.all([
-        (RhythiaX.Net?.fetch || fetch)('https://production.rhythia.com/api/getUserScores', {
+        RhythiaX.Net.fetch('https://production.rhythia.com/api/getUserScores', {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
           signal: request.signal,
@@ -88,7 +84,7 @@ RhythiaX.fetchPlayerScoreSets = async function (playerId, signal) {
         }),
         // Rhythia's page asks for the pinned scores too; its answer is used when it has one (page-api-bridge.js).
         pageAnswer('getPinnedScores', playerId, sessionToken, 1000).then(data => data ? { ok: true, json: async () => data } :
-          (RhythiaX.Net?.fetch || fetch)('https://production.rhythia.com/api/getPinnedScores', {
+          RhythiaX.Net.fetch('https://production.rhythia.com/api/getPinnedScores', {
             method: 'POST',
             headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
             signal: request.signal,
@@ -179,7 +175,7 @@ RhythiaX.fetchPlayerScoreSets = async function (playerId, signal) {
         scoreLimit: 200,
       };
       restoreRecentWeightedRp(result);
-      RhythiaX.setCachedPlayerScoreSets?.(id, result);
+      RhythiaX.setCachedPlayerScoreSets(id, result);
       return result;
     } catch (err) {
       if (err?.name !== 'AbortError') RhythiaX.captureError(err, 'REST fetch failed');
@@ -199,7 +195,7 @@ RhythiaX.fetchUserProfile = async function (playerId, signal) {
     return null;
   }
   const id = String(playerId).trim();
-  const cached = RhythiaX.getCachedUserProfile(id);
+  const cached = fetchedUserProfile(id);
   if (cached) return cached;
 
   if (RhythiaX.userProfileInFlight.has(id)) {
@@ -209,20 +205,16 @@ RhythiaX.fetchUserProfile = async function (playerId, signal) {
   const fetchPromise = (async () => {
     const request = createApiRequestSignal(signal);
     try {
-      const session = RhythiaX.getRhythiaAuthToken();
-      let data = await pageAnswer('getProfile', playerId, session, 400);
-      if (!data) {
-        const resp = await (RhythiaX.Net?.fetch || fetch)('https://production.rhythia.com/api/getProfile', {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
-          signal: request.signal,
-          body: JSON.stringify({ id: Number(playerId), session }),
-        });
-        if (!resp.ok) return null;
-        data = await resp.json();
-      }
+      const resp = await RhythiaX.Net.fetch('https://production.rhythia.com/api/getProfile', {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+        signal: request.signal,
+        body: JSON.stringify({ id: Number(playerId), session: RhythiaX.getRhythiaAuthToken() }),
+      });
+      if (!resp.ok) return null;
+      const data = await resp.json();
       const user = data?.user || null;
-      if (user) RhythiaX.setCachedUserProfile?.(id, user);
+      if (user) RhythiaX.setCachedUserProfile(id, user);
       return user;
     } catch (err) {
       if (err?.name !== 'AbortError') RhythiaX.captureError(err, 'Profile API fetch failed');
@@ -251,7 +243,7 @@ function leaderboardPage(page) {
   const request = createApiRequestSignal();
   const ask = (async () => {
     try {
-      const resp = await (RhythiaX.Net?.fetch || fetch)('https://production.rhythia.com/api/getLeaderboard', {
+      const resp = await RhythiaX.Net.fetch('https://production.rhythia.com/api/getLeaderboard', {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
         signal: request.signal,
@@ -287,7 +279,7 @@ RhythiaX.fetchLeaderboardPlaces = async function (places, signal) {
 // Players whose name matches (Rhythia's enhancedSearch, the search Rhythia's own top bar uses), for Compare's
 // player search: id, username, avatar_url and flag, without their rank. Throws when Rhythia does not answer.
 RhythiaX.searchPlayers = async function (text, signal) {
-  const resp = await (RhythiaX.Net?.fetch || fetch)('https://production.rhythia.com/api/enhancedSearch', {
+  const resp = await RhythiaX.Net.fetch('https://production.rhythia.com/api/enhancedSearch', {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
     signal,
@@ -302,44 +294,14 @@ RhythiaX.searchPlayers = async function (text, signal) {
 RhythiaX.prefetchPlayerData = function (playerId) {
   if (!validPlayerId(playerId)) return;
   // Exodus loads its own profile data.
-  if (RhythiaX.exodusShowing?.()) return;
+  if (RhythiaX.exodusShowing()) return;
   const id = String(playerId).trim();
-  if (!RhythiaX.getCachedPlayerScoreSets(id) && !RhythiaX.scoreSetsInFlight.has(id)) {
+  if (!fetchedScoreSets(id) && !RhythiaX.scoreSetsInFlight.has(id)) {
     RhythiaX.fetchPlayerScoreSets(id).catch(() => null);
   }
-  if (!RhythiaX.getCachedUserProfile(id) && !RhythiaX.userProfileInFlight.has(id)) {
+  if (!fetchedUserProfile(id) && !RhythiaX.userProfileInFlight.has(id)) {
     RhythiaX.fetchUserProfile(id).catch(() => null);
   }
-};
-
-RhythiaX.mergeWeightedRp = function (scoreSets, sourceScores) {
-  const weightedById = new Map();
-  (sourceScores || []).forEach(score => {
-    const raw = String(score.weightedRp ?? '').trim();
-    const value = /\d/.test(raw)
-      ? (RhythiaX.parseLocalizedNumber ? RhythiaX.parseLocalizedNumber(raw) : Number.parseFloat(raw.replace(/,/g, '')))
-      : Number.NaN;
-    if (score.scoreId && Number.isFinite(value) && value > 0) {
-      weightedById.set(String(score.scoreId), {
-        weightedRp: String(value),
-        rankIndex: score.rankIndex,
-        weightPercent: score.weightPercent,
-      });
-    }
-  });
-  [scoreSets?.scores, scoreSets?.ratingScores, scoreSets?.topScores, scoreSets?.pinnedScores].forEach(scores => {
-    (scores || []).forEach(score => {
-      const verified = weightedById.get(String(score.scoreId));
-      if (!verified) return;
-      const current = RhythiaX.parseLocalizedNumber
-        ? RhythiaX.parseLocalizedNumber(score.weightedRp)
-        : Number.parseFloat(String(score.weightedRp ?? '').replace(/,/g, ''));
-      if (!Number.isFinite(current) || current <= 0) score.weightedRp = verified.weightedRp;
-      if (verified.rankIndex !== undefined) score.rankIndex = verified.rankIndex;
-      if (verified.weightPercent !== undefined) score.weightPercent = verified.weightPercent;
-    });
-  });
-  return scoreSets;
 };
 
 const PLAYER_MEMORY_CACHE_MAX_ENTRIES = 32;
@@ -388,7 +350,17 @@ class PlayerMemoryCache extends Map {
 RhythiaX.scoreSetsMemoryCache = new PlayerMemoryCache(RhythiaX.scoreSetsMemoryCache);
 RhythiaX.userProfileMemoryCache = new PlayerMemoryCache(RhythiaX.userProfileMemoryCache);
 
-// The same entries also live in the tab's sessionStorage, so a reload can paint at once.
+// Answers this tab fetched itself: the only ones the fetch functions return, so the only ones history keeps.
+function fetchedScoreSets(id) {
+  const entry = RhythiaX.scoreSetsMemoryCache.get(id);
+  return entry ? restoreRecentWeightedRp(entry.data) : null;
+}
+function fetchedUserProfile(id) {
+  return RhythiaX.userProfileMemoryCache.get(id)?.data || null;
+}
+
+// The same entries also live in the tab's sessionStorage, so a reload can paint at once. Rhythia's page can write
+// there too, so what it holds is only drawn (getCached*), never taken as an answer.
 // That storage is small and shared with Rhythia, so before each write the cache's expired
 // entries go and at most PLAYER_MEMORY_CACHE_MAX_ENTRIES of the newest stay. Only keys with
 // the cache's own prefix are read. An entry is written as {"data":...,"time":N}, so its time
@@ -406,7 +378,6 @@ function sessionPlayerCacheTime(raw) {
 }
 
 function pruneSessionPlayerCache(prefix, id) {
-  if (typeof sessionStorage.key !== 'function') return;
   const now = Date.now();
   const keys = [];
   for (let i = 0; i < sessionStorage.length; i++) {
@@ -426,14 +397,13 @@ function pruneSessionPlayerCache(prefix, id) {
 RhythiaX.getCachedPlayerScoreSets = function (playerId) {
   if (!playerId) return null;
   const id = String(playerId).trim();
-  const memoryEntry = RhythiaX.scoreSetsMemoryCache.get(id);
-  if (memoryEntry) return restoreRecentWeightedRp(memoryEntry.data);
+  const fetched = fetchedScoreSets(id);
+  if (fetched) return fetched;
   try {
-    const raw = typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('rhythiax_score_sets_' + id) : null;
+    const raw = sessionStorage.getItem('rhythiax_score_sets_' + id);
     if (raw) {
       const entry = JSON.parse(raw);
       if (entry && Number.isFinite(entry.time) && Date.now() - entry.time < PLAYER_MEMORY_CACHE_TTL_MS) {
-        RhythiaX.scoreSetsMemoryCache.set(id, entry);
         return restoreRecentWeightedRp(entry.data);
       }
       sessionStorage.removeItem('rhythiax_score_sets_' + id);
@@ -448,24 +418,21 @@ RhythiaX.setCachedPlayerScoreSets = function (playerId, data) {
   const entry = { data, time: Date.now() };
   RhythiaX.scoreSetsMemoryCache.set(id, entry);
   try {
-    if (typeof sessionStorage !== 'undefined') {
-      pruneSessionPlayerCache('rhythiax_score_sets_', id);
-      sessionStorage.setItem('rhythiax_score_sets_' + id, JSON.stringify(entry));
-    }
+    pruneSessionPlayerCache('rhythiax_score_sets_', id);
+    sessionStorage.setItem('rhythiax_score_sets_' + id, JSON.stringify(entry));
   } catch (_) {}
 };
 
 RhythiaX.getCachedUserProfile = function (playerId) {
   if (!playerId) return null;
   const id = String(playerId).trim();
-  const memoryEntry = RhythiaX.userProfileMemoryCache.get(id);
-  if (memoryEntry) return memoryEntry.data;
+  const fetched = fetchedUserProfile(id);
+  if (fetched) return fetched;
   try {
-    const raw = typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('rhythiax_user_profile_' + id) : null;
+    const raw = sessionStorage.getItem('rhythiax_user_profile_' + id);
     if (raw) {
       const entry = JSON.parse(raw);
       if (entry && Number.isFinite(entry.time) && Date.now() - entry.time < PLAYER_MEMORY_CACHE_TTL_MS) {
-        RhythiaX.userProfileMemoryCache.set(id, entry);
         return entry.data;
       }
       sessionStorage.removeItem('rhythiax_user_profile_' + id);
@@ -480,9 +447,7 @@ RhythiaX.setCachedUserProfile = function (playerId, data) {
   const entry = { data, time: Date.now() };
   RhythiaX.userProfileMemoryCache.set(id, entry);
   try {
-    if (typeof sessionStorage !== 'undefined') {
-      pruneSessionPlayerCache('rhythiax_user_profile_', id);
-      sessionStorage.setItem('rhythiax_user_profile_' + id, JSON.stringify(entry));
-    }
+    pruneSessionPlayerCache('rhythiax_user_profile_', id);
+    sessionStorage.setItem('rhythiax_user_profile_' + id, JSON.stringify(entry));
   } catch (_) {}
 };

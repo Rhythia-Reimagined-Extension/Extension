@@ -28,13 +28,10 @@ var RhythiaX = RhythiaX || {};
   }
 
   function message(payload) {
-    if (typeof chrome === 'undefined' || !RhythiaX.RuntimeBridge?.sendMessage) return Promise.resolve(null);
     return RhythiaX.RuntimeBridge.sendMessage(payload).then(response => response?.ok ? response : null).catch(() => null);
   }
 
   RhythiaX.CompareStore = {
-    maxPlayers: MAX_PLAYERS,
-    normalize,
     read() {
       return message({ type: 'rhythiax-compare-list-get' }).then(response => normalize(response?.list));
     },

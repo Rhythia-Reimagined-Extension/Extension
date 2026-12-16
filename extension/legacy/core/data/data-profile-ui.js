@@ -8,8 +8,7 @@
 var RhythiaX = RhythiaX || {};
 
 function invalidateVisibleHistory(playerId) {
-  if (typeof document === 'undefined') return;
-  const currentId = RhythiaX.PageRouteContext?.playerId?.() || window.location?.pathname?.match(/\/player\/([^/]+)/)?.[1];
+  const currentId = RhythiaX.PageRouteContext.playerId();
   if (playerId && currentId && String(currentId) !== String(playerId)) return;
   document.querySelectorAll('.rhythiax-history-row, .rhythiax-profile-history-delta').forEach(node => node.remove());
   document.querySelectorAll('[data-rhythiax-history-rendered]').forEach(node => node.replaceChildren());
@@ -33,29 +32,23 @@ const HISTORY_CLEARED_PREFIXES = ['rhythiaxData:entry:', VPS_HISTORY_CACHE_PREFI
 let historyRedrawTimer = null;
 let historyClearSettling = false;
 
-function currentHistoryPlayerId() {
-  if (typeof window === 'undefined') return '';
-  return window.location?.pathname?.match(/^\/player\/(\d+)/)?.[1] || '';
-}
-
 function redrawVisibleHistory() {
-  const playerId = currentHistoryPlayerId();
-  if (!playerId || document.documentElement?.classList?.contains('rhythiax-exodus')) return;
+  const playerId = RhythiaX.PageRouteContext.playerId();
+  if (!playerId || RhythiaX.exodusShowing()) return;
   // A profile still being composed draws its history itself, with the new settings.
   if (String(RhythiaX.profileHistoryContext?.playerId || '') !== playerId) return;
-  Promise.resolve(RhythiaX.applyProfileHistoryIndicators?.(playerId)).catch(() => {});
+  RhythiaX.applyProfileHistoryIndicators(playerId).catch(() => {});
   document.querySelectorAll('.rhythiax-pane-ranking').forEach(pane => {
-    Promise.resolve(RhythiaX.renderInlineRankHistory?.(pane, playerId, { redraw: true })).catch(() => {});
+    RhythiaX.renderInlineRankHistory(pane, playerId, { redraw: true }).catch(() => {});
   });
   document.querySelectorAll('.rhythiax-pane-stats .rhythiax-history-pane').forEach(pane => {
-    Promise.resolve(RhythiaX.renderInlineProgressHistory?.(pane, playerId, { redraw: true })).catch(() => {});
+    RhythiaX.renderInlineProgressHistory(pane, playerId, { redraw: true }).catch(() => {});
   });
-  RhythiaX.PlaystyleSummary?.reRender();
-  RhythiaX.PlaystyleView?.reRender();
+  RhythiaX.PlaystyleSummary.reRender();
+  RhythiaX.PlaystyleView.reRender();
 }
 
 function scheduleVisibleHistoryRedraw(delay = HISTORY_REDRAW_DELAY_MS) {
-  if (typeof document === 'undefined' || typeof setTimeout !== 'function') return;
   if (historyRedrawTimer) clearTimeout(historyRedrawTimer);
   historyRedrawTimer = setTimeout(() => {
     historyRedrawTimer = null;
@@ -67,12 +60,12 @@ function scheduleVisibleHistoryRedraw(delay = HISTORY_REDRAW_DELAY_MS) {
 // The online-history choice itself is redrawn by CommunityConsentNotice.onChoice (below). Whether settings
 // hold the consent is shared/consent.js's rule; without it nothing counts as consent.
 function isCommunityConsentChoice(change) {
-  const given = settings => RhythiaX.Consent?.given?.(settings) === true;
-  return Boolean(RhythiaX.CommunityConsentNotice) && !given(change?.oldValue) && given(change?.newValue);
+  const given = RhythiaX.Consent.given;
+  return !given(change?.oldValue) && given(change?.newValue);
 }
 
 // Clearing persisted history also invalidates cached responses in open tabs.
-if (typeof chrome !== 'undefined') chrome.storage?.onChanged?.addListener((changes, area) => {
+chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== 'local') return;
   if (changes.rhythiaxDataSettings || changes.rhythiax_history_clear_generation) {
     RhythiaX.VpsHistoryCache.bumpRevision();
@@ -95,9 +88,9 @@ if (typeof chrome !== 'undefined') chrome.storage?.onChanged?.addListener((chang
       const id = Number(key.slice(VPS_HISTORY_CACHE_PREFIX.length));
       // The redraw reads the stored empty entry, not this tab's earlier answer.
       RhythiaX._vpsPlayerHistoryCache.delete(id);
-      RhythiaX.PlaystyleLoader?.invalidatePlayer?.(id);
+      RhythiaX.PlaystyleLoader.invalidatePlayer(id);
       invalidateVisibleHistory(id);
-      if (currentHistoryPlayerId() === String(id)) redraw = true;
+      if (RhythiaX.PageRouteContext.playerId() === String(id)) redraw = true;
     }
     if (historyClearSettling && change.newValue === undefined && HISTORY_CLEARED_PREFIXES.some(prefix => key.startsWith(prefix))) {
       cleared = true;
@@ -143,7 +136,7 @@ function dataUiDeltaClass(delta, rank) {
   return rank ? (positive ? 'negative' : 'positive') : (positive ? 'positive' : 'negative');
 }
 
-function dataUiAppendDelta(valueElement, delta, rank = false, edited = false) {
+function dataUiAppendDelta(valueElement, delta, rank = false) {
   const existing = valueElement.querySelector('.rhythiax-profile-history-delta');
   if (delta === null) {
     if (existing) existing.remove();
@@ -154,7 +147,7 @@ function dataUiAppendDelta(valueElement, delta, rank = false, edited = false) {
   if (deltaType === 'positive') text = String(delta).replace(/^[▲+]\s*/, '').trim();
   else if (deltaType === 'negative') text = String(delta).replace(/^[▼-]\s*/, '').trim();
 
-  const deltaTitle = edited ? 'This value was edited locally' : (rank ? (deltaType === 'positive' ? `Climbed ${text} rank${text === '1' ? '' : 's'}` : (deltaType === 'negative' ? `Dropped ${text} rank${text === '1' ? '' : 's'}` : 'No change')) : (deltaType === 'positive' ? `+${text}` : (deltaType === 'negative' ? `-${text}` : 'No change')));
+  const deltaTitle = (rank ? (deltaType === 'positive' ? `Climbed ${text} rank${text === '1' ? '' : 's'}` : (deltaType === 'negative' ? `Dropped ${text} rank${text === '1' ? '' : 's'}` : 'No change')) : (deltaType === 'positive' ? `+${text}` : (deltaType === 'negative' ? `-${text}` : 'No change')));
 
   // In-place reconciliation: if element already exists with the same deltaType, update text and title without recreating node
   if (existing && existing.classList.contains(deltaType)) {
@@ -196,7 +189,7 @@ function dataUiAppendDelta(valueElement, delta, rank = false, edited = false) {
 
 function dataUiProfileCard(label) {
   const targetLabel = label.toLowerCase();
-  const headerArea = typeof RhythiaX.findHeaderRankArea === 'function' ? RhythiaX.findHeaderRankArea() : null;
+  const headerArea = RhythiaX.findHeaderRankArea();
   if (headerArea) {
     const labelElement = Array.from(headerArea.querySelectorAll('div, span, p')).find(element => (
       element.children?.length === 0 && element.textContent?.trim().toLowerCase() === targetLabel
@@ -206,8 +199,7 @@ function dataUiProfileCard(label) {
     }
   }
 
-  const root = (typeof document !== 'undefined' && typeof document.querySelector === 'function' && document.querySelector('.max-w-\\[1120px\\], .max-w-\\[1100px\\], main')) || (typeof document !== 'undefined' && typeof document.querySelectorAll === 'function' ? document : null);
-  if (!root) return null;
+  const root = document.querySelector('.max-w-\\[1120px\\], .max-w-\\[1100px\\], main') || document;
   const labelElement = Array.from(root.querySelectorAll('div, span, p')).find(element => {
     if (element.closest('.rhythiax-reimagined-stats-body, .rhythiax-reimagined-metrics-grid, .rhythiax-stats-panel')) return false;
     return element.children?.length === 0 && element.textContent?.trim().toLowerCase() === targetLabel;
@@ -292,7 +284,7 @@ function dataUiApplyCard(card, current, reference, key, rank) {
 }
 
 function dataUiProfileIsCurrent(playerId, navigationToken, revision) {
-  const routeId = RhythiaX.PageRouteContext?.playerId?.();
+  const routeId = RhythiaX.PageRouteContext.playerId();
   return (revision === undefined || revision === RhythiaX.VpsHistoryCache.revision()) && navigationToken === RhythiaX.navigationToken
     && (!routeId || String(routeId) === String(playerId));
 }
@@ -354,10 +346,10 @@ RhythiaX.applyProfileHistoryIndicators = async function (playerId, livePoint) {
 };
 
 // After the online-history choice, the open profile's history views load again.
-RhythiaX.CommunityConsentNotice?.onChoice(() => {
-  const playerId = window.location.pathname.match(/^\/player\/(\d+)/)?.[1];
-  if (!playerId || RhythiaX.exodusShowing?.()) return;
-  RhythiaX._vpsPlayerHistoryCache?.clear();
+RhythiaX.CommunityConsentNotice.onChoice(() => {
+  const playerId = RhythiaX.PageRouteContext.playerId();
+  if (!playerId || RhythiaX.exodusShowing()) return;
+  RhythiaX._vpsPlayerHistoryCache.clear();
   // During a clear, the redraw waiting for its removal draws these views.
   if (!historyClearSettling) scheduleVisibleHistoryRedraw();
 });

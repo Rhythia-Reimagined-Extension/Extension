@@ -32,25 +32,37 @@ RhythiaX.AtlasLink = (function () {
     return KINDS.includes(kind) && Number.isInteger(n) && n > 0 && n < 1e10 ? `atlas://install/${kind}/${n}` : '';
   }
 
-  // Whether the background is connected to Atlas, asked when the page opens and when it is shown again.
-  let connected = false;
+  // Whether the background is connected to Atlas, asked while Install in Atlas is on: when the page opens, when it is
+  // shown again and when the switch is turned on. Off, the tab leaves the background asleep.
+  let on = false, connected = false;
   function ask() {
+    if (!on) return;
     try {
       chrome.runtime.sendMessage({ type: 'rhythiax-atlas-status' })
         .then(s => { connected = s?.state === 'connected'; }, () => { connected = false; });
     } catch (_) { connected = false; }
   }
 
+  // The popup switch modules.atlasLinks.
+  function follow(modules) {
+    const was = on;
+    on = modules?.atlasLinks === true;
+    if (!on) connected = false;
+    else if (!was) ask();
+  }
+
+  // Exodus links hold the Atlas mark next to the text: the link's own markup comes back after the message.
   function say(link, text) {
-    const label = link.dataset.rhythiaxAtlasLabel || link.textContent;
+    const label = link.dataset.rhythiaxAtlasLabel || link.innerHTML;
     link.dataset.rhythiaxAtlasLabel = label;
     link.textContent = text;
     clearTimeout(link.rhythiaxAtlasTimer);
-    link.rhythiaxAtlasTimer = setTimeout(() => { link.textContent = label; }, SAY_MS);
+    link.rhythiaxAtlasTimer = setTimeout(() => { link.innerHTML = label; }, SAY_MS);
   }
 
   function clicked(e) {
-    const link = e.target?.closest?.('a[href]');
+    // Exodus pages sit in a shadow root, where e.target here is its host: the first node of the path is the one clicked.
+    const link = e.composedPath()[0].closest?.('a[href]');
     const m = link && SHAPE.exec(link.getAttribute('href'));
     if (!m || !connected || !e.isTrusted || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return;
     e.preventDefault();
@@ -65,11 +77,12 @@ RhythiaX.AtlasLink = (function () {
   }
 
   // Once per tab, even when both looks load this file.
-  if (typeof document !== 'undefined' && typeof chrome !== 'undefined' && chrome.runtime?.sendMessage && !RhythiaX.atlasClicks) {
+  if (!RhythiaX.atlasClicks) {
     RhythiaX.atlasClicks = true;
     document.addEventListener('click', clicked, true);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) ask(); });
-    ask();
+    chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && changes.rhythiaxModules) follow(changes.rhythiaxModules.newValue); });
+    chrome.storage.local.get('rhythiaxModules').then(got => follow(got.rhythiaxModules));
   }
 
   return { LABEL, TIP, href };

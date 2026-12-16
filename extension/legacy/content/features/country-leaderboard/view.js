@@ -6,22 +6,9 @@ var RhythiaX = RhythiaX || {};
   const POPOVER_CLASS = 'rhythiax-country-leaderboard-popover';
   const ACTION_CLASS = 'rhythiax-country-leaderboard-action';
   const CLOSE_DURATION = 180;
-  const FALLBACK_NAMES = {
-    BR: 'Brazil',
-    GB: 'United Kingdom',
-    PL: 'Poland',
-  };
-  let countryNames = null;
+  const countryNames = new Intl.DisplayNames(['en'], { type: 'region' });
   let active = null;
   let popoverSequence = 0;
-
-  try {
-    countryNames = typeof Intl.DisplayNames === 'function'
-      ? new Intl.DisplayNames(['en'], { type: 'region' })
-      : null;
-  } catch (_) {
-    countryNames = null;
-  }
 
   function countryFromLink(link) {
     if (!link || !link.querySelector('img[src*="/flags/"]')) return null;
@@ -35,11 +22,6 @@ var RhythiaX = RhythiaX || {};
     const match = url.pathname.match(/^\/leaderboards\/([A-Za-z]{2})\/?$/);
     if (!match) return null;
     return match[1].toUpperCase();
-  }
-
-  function countryName(code) {
-    const name = countryNames?.of(code);
-    return name && name !== code ? name : FALLBACK_NAMES[code] || code;
   }
 
   function setTriggerState(trigger, expanded, popover) {
@@ -89,7 +71,7 @@ var RhythiaX = RhythiaX || {};
   }
 
   function createPopover(trigger, code) {
-    const name = countryName(code);
+    const name = countryNames.of(code);
     const popover = document.createElement('div');
     const popoverId = `rhythiax-country-leaderboard-${code.toLowerCase()}-${++popoverSequence}`;
     const flag = trigger.querySelector('img');
@@ -142,7 +124,7 @@ var RhythiaX = RhythiaX || {};
 
   document.addEventListener('click', event => {
     // While Exodus shows the page, a click is Exodus' own.
-    if (RhythiaX.ClassicIdle?.isSuspended?.()) return;
+    if (RhythiaX.ClassicIdle.isSuspended()) return;
     const target = event.target instanceof Element ? event.target : null;
     if (!target) return;
 
@@ -174,7 +156,7 @@ var RhythiaX = RhythiaX || {};
       return;
     }
     if (event.key === 'Tab' && active.popover) {
-      RhythiaX.trapFocus?.(active.popover, event);
+      RhythiaX.trapFocus(active.popover, event);
     }
   }, true);
 
@@ -182,5 +164,5 @@ var RhythiaX = RhythiaX || {};
   window.addEventListener('scroll', positionPopover, true);
   window.addEventListener('popstate', closePopover);
   // Exodus took the page: an open popover closes with it.
-  RhythiaX.ClassicIdle?.onSuspend?.(closePopover);
+  RhythiaX.ClassicIdle.onSuspend(closePopover);
 })();

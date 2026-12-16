@@ -12,8 +12,7 @@
 var RhythiaX = RhythiaX || {};
 
 (function () {
-  if (RhythiaX.Notices || typeof document === 'undefined' || typeof window === 'undefined') return;
-  if (window.top && window.top !== window) return;
+  if (RhythiaX.Notices) return;
 
   const html = document.documentElement;
   let host = null, shadow = null, stack = null, observer = null, sheet = null, built = null;
@@ -80,9 +79,9 @@ var RhythiaX = RhythiaX || {};
   // Rhythia redraws parts of the body; the stack goes back if it was taken out, unless the extension was
   // reloaded or removed under this page (its runtime has no id then).
   function attach() {
-    if (!host || !cards.size || !document.body || typeof chrome === 'undefined' || !chrome.runtime?.id) return;
+    if (!host || !cards.size || !document.body || !chrome.runtime.id) return;
     if (!host.isConnected) document.body.appendChild(host);
-    if (!observer && typeof MutationObserver === 'function') {
+    if (!observer) {
       observer = new MutationObserver(records => {
         if (records.some(r => r.type === 'attributes')) paint();
         if (!host.isConnected) attach();

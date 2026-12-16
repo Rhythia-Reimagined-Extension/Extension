@@ -199,9 +199,6 @@ body[data-rhythiax-theme] #root [class*="text-blue-400"] { color: var(--rhythiax
 :where(html[data-rhythiax-own-theme]) body[data-rhythiax-theme] :is(#root, [role="dialog"], [data-radix-popper-content-wrapper]) :is(.accent-blue-400, .accent-blue-500) {
   accent-color: var(--rhythiax-accent) !important;
 }
-:where(html[data-rhythiax-own-theme]) body[data-rhythiax-theme] :is(#root, [role="dialog"], [data-radix-popper-content-wrapper]) .decoration-blue-400\/40 {
-  text-decoration-color: color-mix(in srgb, var(--rhythiax-accent) 40%, transparent) !important;
-}
 :where(html[data-rhythiax-own-theme]) body[data-rhythiax-theme] :is(#root, [role="dialog"], [data-radix-popper-content-wrapper]) :is(.text-indigo-300, .text-sky-400) {
   color: var(--rhythiax-accent) !important;
 }

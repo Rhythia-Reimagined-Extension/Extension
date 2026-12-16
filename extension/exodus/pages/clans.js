@@ -81,7 +81,7 @@ function clans(host, ctx) {
   }
   function pager() {
     const d = S.data; if (!d || d.total <= d.perPage) return '';
-    return pageNumbers(S.q.page, Math.ceil(d.total / d.perPage), '', {perPage: d.perPage, total: d.total, noun: 'clans'});
+    return pageNumbers(S.q.page, Math.ceil(d.total / d.perPage), {perPage: d.perPage, total: d.total, noun: 'clans'});
   }
   function render() {
     if (ac.signal.aborted) return;
@@ -109,7 +109,8 @@ function clans(host, ctx) {
     } catch (err) {
       if (seq !== S.seq || ac.signal.aborted) return;
       S.loading = false;
-      if (!S.data) { $('#v-cltab').innerHTML = `<div class="empty" style="padding:72px 0"><b>Could not load clans.</b>${esc(err.message)}</div>`; return; }
+      // A list saved for another search or page is not shown under this one.
+      if (!snap) { S.data = null; refresh(); $('#v-cltab').innerHTML = `<div class="empty" style="padding:72px 0"><b>Could not load clans.</b>${esc(err.message)}</div>`; return; }
       ui.toast('Showing the saved list; Rhythia did not answer.');
     }
     S.loading = false;
@@ -244,6 +245,8 @@ function clan(host, ctx) {
   }
   async function load(fresh = false) {
     const seq = ++S.seq, mode = S.mode;
+    // A Show more still being read belongs to the clan as it was.
+    S.more = false;
     if (!fresh) {
       const snap = await Data().clanSnapshot(id, mode).catch(() => null);
       if (seq !== S.seq) return;
@@ -270,7 +273,10 @@ function clan(host, ctx) {
       const list = await Data().clanScores(id, S.mode, S.scorePage + 1, ac.signal);
       if (seq !== S.seq) return;
       S.scorePage++; S.scores = [...S.scores, ...list.filter(s => !S.scores.some(x => x.id === s.id))];
-    } catch (err) { if (!ac.signal.aborted) ui.toast(`Could not load more scores: ${err.message}`); }
+    } catch (err) {
+      if (seq !== S.seq || ac.signal.aborted) return;
+      ui.toast(`Could not load more scores: ${err.message}`);
+    }
     S.more = false;
     morph.outer($('#v-clsc'), scoresSec());
   }
@@ -413,7 +419,7 @@ function clan(host, ctx) {
   return {
     state: () => ({}), idle: () => !S.more, relayout() {},
     page() { const m = parseMode(new URLSearchParams(location.search).get('mode')); if (m === S.mode) return; S.mode = m; S.ranks = null; load(); },
-    destroy() { clearTimeout(findTimer); findAc?.abort(); ac.abort(); ui.hide(); if (dlg.open) dlg.close(); dlg.classList.remove('cd-dlg'); },
+    destroy() { clearTimeout(findTimer); findAc?.abort(); ac.abort(); ui.hide(); if (dlg.open) dlg.close(); },
   };
 }
 
@@ -423,7 +429,7 @@ const css = `
 .v-clin{max-width:200px}
 .v-trico{width:15px;height:15px;flex:none;fill:#eab308}
 .v-clcols,.v-clrow{display:grid;grid-template-columns:52px minmax(0,1fr) 100px 90px 100px 120px;align-items:center;gap:12px}
-.v-clcols{padding:10px 12px;font-size:12px;font-weight:600;color:var(--muted);border-bottom:1px solid var(--line)}
+.v-clcols{padding:10px 12px;font-size:12px;font-weight:600;color:var(--muted);border-bottom:var(--rule-w) solid var(--line)}
 .v-clcols span:nth-child(n+3),.v-clrow > span:nth-child(n+3){text-align:right;justify-content:flex-end}
 .v-clrow{padding:13px 12px;border-radius:4px;transition:background-color .15s}
 .v-clrow + .v-clrow{box-shadow:0 -1px 0 var(--line)}
@@ -453,7 +459,7 @@ const css = `
 .cl-mrow{display:flex;align-items:center;gap:10px;min-width:0;padding:6px 8px;border-radius:4px}
 .cl-mrow > b{flex:1;min-width:0;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cl-mrow .tag{flex:none;padding:1px 6px;border-radius:2px;font-size:11px;font-weight:700;color:var(--muted);box-shadow:inset 0 0 0 1px var(--line-2)}
-.cl-rel{display:flex;flex-direction:column;gap:2px;padding:10px 0;border-top:1px solid var(--line)}
+.cl-rel{display:flex;flex-direction:column;gap:2px;padding:10px 0;border-top:var(--rule-w) solid var(--line)}
 .cl-relh{display:flex;align-items:baseline;gap:8px;padding:0 8px}
 .cl-addb{align-self:flex-start;margin:4px 8px 0}
 .cl-find{display:flex;flex-direction:column;gap:6px;margin:4px 8px 0}
@@ -467,7 +473,7 @@ const css = `
   .v-mbar .v-modes{width:100%}.v-mbar .v-modes button{flex:1}}
 /* The clan's description, friends and rivals: one ruled row (Lines), three panels (Floating). */
 .v-clabout{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr);gap:0 32px}
-.v-clabout > .panel{padding:16px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.v-clabout > .panel{padding:16px 0;border-top:var(--rule-w) solid var(--line);border-bottom:var(--rule-w) solid var(--line)}
 [data-variant="float"] .v-clabout > .panel{padding:16px 20px;border:0}
 .v-cldesc{line-height:1.55;color:var(--text-2);overflow-wrap:anywhere}
 .v-cldesc a{color:var(--accent-2);font-weight:600}
@@ -482,11 +488,11 @@ const css = `
 .v-clcty{display:flex;flex-wrap:wrap;gap:4px 14px}
 .v-clcty span{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--text-2)}
 /* Members (three columns) and top scores (two), each column read downwards. */
-.v-cmcols,.v-cscols{display:grid;grid-auto-flow:column;column-gap:32px;border-top:1px solid var(--line)}
+.v-cmcols,.v-cscols{display:grid;grid-auto-flow:column;column-gap:32px;border-top:var(--rule-w) solid var(--line)}
 .v-cmcols{grid-template-columns:repeat(3,minmax(0,1fr))}
 .v-cscols{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:40px}
 [data-variant="float"] :is(.v-cmcols,.v-cscols){padding:4px 20px;border-top:0}
-.v-cm,.v-cs{position:relative;display:grid;grid-template-columns:24px 32px minmax(0,1fr) auto;align-items:center;gap:10px;min-width:0;padding:10px 0 12px;border-bottom:1px solid var(--line)}
+.v-cm,.v-cs{position:relative;display:grid;grid-template-columns:24px 32px minmax(0,1fr) auto;align-items:center;gap:10px;min-width:0;padding:10px 0 12px;border-bottom:var(--rule-w) solid var(--line)}
 .v-cs{padding:10px 0}
 .v-cm .v-av,.v-cs .v-av{width:32px;height:32px}
 .v-cm .pos,.v-cs .pos{font-size:12.5px;text-align:right}

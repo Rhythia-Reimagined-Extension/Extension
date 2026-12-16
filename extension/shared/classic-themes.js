@@ -74,7 +74,7 @@ RhythiaX.ClassicThemes = (function () {
     if (raw.bg && typeof raw.bg === 'object' && raw.bg.local === true && raw.image === true) {
       t.bg = { local: true, name: String(raw.bg.name || '').slice(0, 80), video: raw.bg.video === true };
       t.image = true;
-    } else if (raw.bg && typeof raw.bg === 'object' && RhythiaX.ThemePictures?.css(raw.bg.sample)) t.bg = { sample: raw.bg.sample };
+    } else if (raw.bg && typeof raw.bg === 'object' && RhythiaX.ThemePictures.css(raw.bg.sample)) t.bg = { sample: raw.bg.sample };
     t.base = baseOf(t);
     return t;
   }
@@ -138,7 +138,7 @@ RhythiaX.ClassicThemes = (function () {
     const video = Boolean(T.bg?.local && T.bg.video && kind === 'video');
     const picture = Boolean(T.bg?.local && !T.bg.video && kind === 'picture');
     // A picture that comes with the extension (shared/theme-pictures.js): drawn in CSS, nothing to check or read.
-    const sample = T.bg?.sample ? RhythiaX.ThemePictures?.css(T.bg.sample) || '' : '';
+    const sample = T.bg?.sample ? RhythiaX.ThemePictures.css(T.bg.sample) : '';
     const gradient = stops.length > 1;
     // A gradient from light to dark: no text colour reads well on both ends.
     const mixed = gradient && new Set(stops.map(c => X.inkFor([c]))).size > 1;

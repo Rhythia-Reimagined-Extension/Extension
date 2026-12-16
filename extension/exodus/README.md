@@ -56,12 +56,12 @@ in this order:
 | `boot.css` | Hides Rhythia's page before it paints and colours the page while Exodus starts. |
 | `../shared/net.js` | `RhythiaX.Net.fetch`. Shared request limits for Rhythia's API and the VPS, across tabs. A caller that would rather fail than wait passes `maxWait` (ms); the request then fails with an error named `MaxWaitError` (with `retryAt`, when the limit says when it frees up). |
 | `../shared/consent.js` | `RhythiaX.Consent`. Whether the player allowed online history and profile visit reports. |
-| `../shared/rhythia-session.js` | `RhythiaX.RhythiaSession`. Who is signed in to Rhythia (`core/data.js` sends it); missing means signed out. |
+| `../shared/rhythia-session.js` | `RhythiaX.RhythiaSession`. Who is signed in to Rhythia (`core/data.js` sends it). |
 | `../shared/grades.js` | `RhythiaX.Grades`. A score's grade letter: Rhythia's own when it sent one, otherwise from the accuracy. |
 | `../shared/game-terms.js` | `RhythiaX.GameTerms`. Rhythia's title rule and the names and tips of map types, the same in both looks. |
 | `../shared/app-icon.js` | `RhythiaX.APP_ICON`. The extension's icon as a data URL, for the Creator of Reimagined badge and the logo Easter egg. |
 | `../shared/settings/schema.js` | `RhythiaX.SettingsSchema`. Every popup setting, where it is saved and which look uses it. |
-| `../shared/colour.js` | `RhythiaX.Colour`. Colour maths, the check a saved background must pass, background placing, and reading a file picked in the theme editor. |
+| `../shared/colour.js` | `RhythiaX.Colour`. Colour maths, the check a saved background must pass, background placing, and reading a file picked in the theme editor and asking there before a step that cannot be undone. |
 | `../shared/uploads.js` | `RhythiaX.Uploads`. The last 6 pictures, GIFs and videos uploaded in either theme editor. |
 | `../shared/theme-pictures.js` | `RhythiaX.ThemePictures`. Background pictures that come with the extension, drawn in code, shared with Classic; `exodus-themes.js` lists them among its built-in pictures. |
 | `../shared/exodus-themes.js` | `RhythiaX.ExodusThemes`. Own themes: presets, the colours worked out from a theme, what may be saved. |
@@ -84,7 +84,7 @@ in this order:
 | `core/own-theme.js` | `RhythiaX.ExodusOwnTheme`. The CSS an own theme adds to the page (`css()`, `pictureCss()`), and the shell's part of own themes: the theme in use, its background picture or video, and the theme editor's hand-off with saving and removing. |
 | `core/dock.js` | `RhythiaX.ExodusDock`. Lays Rhythia's own player (map preview, score replay) over a slot of the Exodus page once it is ready, and shows its loading steps there until then. |
 | `core/flair.js` | `RhythiaX.ExodusFlair`. Motion that belongs to no page: the 67, 69 and 420 Easter eggs and the logo swap (popup switch Easter eggs), and the supporter hearts beating. Started by `core/shell.js`. |
-| `../seasonal/season.js`, `../seasonal/christmas/*.js` | The seasonal events (`RhythiaX.Season`, `RhythiaX.Christmas` and its parts): the files Classic loads too, but without `pins.js` (Classic only) and `themes.js` (popup only). See `../seasonal/README.md`. |
+| `../seasonal/season.js`, `../seasonal/christmas/*.js` | The seasonal events (`RhythiaX.Season`, `RhythiaX.Christmas` and its parts): the files Classic loads too, but without `pins.js` (Classic only). See `../seasonal/README.md`. |
 | `core/season.js` | `RhythiaX.ExodusSeason`. Exodus' part of a seasonal event: where the snow, the background and the garland go, the page colour, each player's decoration drawn with CSS on Exodus' own avatars (the profile's moving), snow on the panels in Floating and on the lines in Lines, the Title panel in candy-cane stripes. While the event runs `.exo` is see-through and its colour is a layer at the back (`html.rhythiax-exodus-season`, `boot.css`); the companion shows only then (`core/shell.js`). Started by `core/shell.js`. |
 | `core/notify.js` | `RhythiaX.ExodusNotify`. The header's bell for a signed-in player: Rhythia's notifications, clan invites answered there, Mark as read. Started by `core/shell.js`. |
 | `core/shell.js` | `RhythiaX.Exodus`. The header (navigation, the pages menu on a narrow screen, search, the account menu), the footer on every page, and the page shown at each address. |
@@ -219,6 +219,10 @@ the page Exodus shows.
   loaded from the web: `core/own-theme.js` (`loadFont`) asks the background for the files (`rhythiax-font`, as a
   content script cannot read them without making them readable by the page too) and adds them to the page with
   `FontFace`, only once a theme in use or the editor needs them.
+- Every line on Exodus' pages (borders and 1px separators) is `--rule-w` wide: 1px (`base.css`), and in Lines the
+  popup's Line width (`exodus.lineWidth`): `applyLook` sets `data-lines` on `.exo` and `lines.css` turns it into
+  `--rule-w`, so a change only restyles the page. A new line uses `var(--rule-w)` too. The snow lying on the lines
+  (`core/season.js`) follows the same width.
 - Panels can be see-through (`panelClear`, up to 20%) with blur behind (`panelBlur`, up to 20px). A hidden
   banner (`bannerMode` none, or others' with "mine") takes its space with it: the hero moves up under the bar.
 - An uploaded picture is its own sheet (`<style id="ownpic">`, `--own-pic`), written only when it changes; the

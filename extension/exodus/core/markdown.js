@@ -90,7 +90,7 @@ function blocks(lines, opts) {
       const fence = m[1], body = [];
       for (i++; i < lines.length && !lines[i].trim().startsWith(fence); i++) body.push(lines[i]);
       i++;
-      out.push(`<pre><code${m[2] ? ` data-lang="${esc(m[2])}"` : ''}>${esc(body.join('\n'))}</code></pre>`);
+      out.push(`<pre><code>${esc(body.join('\n'))}</code></pre>`);
       continue;
     }
     if ((m = line.match(/^(#{1,6})\s+(.*?)\s*#*\s*$/))) {
@@ -213,14 +213,14 @@ const css = `
 .md code{padding:1px 6px;border-radius:3px;background:var(--panel-3);color:var(--text);font:500 .88em ui-monospace,SFMono-Regular,Consolas,monospace}
 .md pre{margin:0 0 16px;padding:14px 16px;border-radius:5px;background:var(--field);box-shadow:inset 0 0 0 1px var(--line);overflow:auto}
 .md pre code{padding:0;background:none;font-size:13px;line-height:1.6}
-.md hr{border:0;border-top:1px solid var(--line);margin:24px 0}
+.md hr{border:0;border-top:var(--rule-w) solid var(--line);margin:24px 0}
 .md blockquote{margin:0 0 14px;padding:4px 0 4px 16px;border-left:3px solid var(--line-2)}
 .md img{display:block;max-width:100%;height:auto;margin:12px 0;border-radius:4px}
 .md video{display:block;max-width:100%;border-radius:4px;margin:12px 0}
 .md .md-table{margin:0 0 16px;overflow-x:auto;border-radius:5px;box-shadow:inset 0 0 0 1px var(--line)}
 .md table{width:100%;border-collapse:collapse;font-size:14px}
 .md th{text-align:left;padding:10px 14px;color:var(--text);font-weight:650;background:var(--panel-2)}
-.md td{padding:9px 14px;border-top:1px solid var(--line);vertical-align:top}
+.md td{padding:9px 14px;border-top:var(--rule-w) solid var(--line);vertical-align:top}
 .md-box{margin:0 0 16px;padding:12px 16px;border-radius:5px;background:var(--panel);border-left:3px solid var(--c);box-shadow:inset 0 0 0 1px var(--line);--c:var(--muted)}
 .md-box.tip{--c:#34d399}.md-box.info,.md-box.note,.md-box.important{--c:#60a5fa}.md-box.warning,.md-box.caution{--c:#f59e0b}.md-box.danger{--c:#f87171}
 .md-box-l{display:block;margin-bottom:4px;font-size:11.5px;font-weight:750;letter-spacing:.06em;text-transform:uppercase;color:var(--c)}

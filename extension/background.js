@@ -41,7 +41,7 @@ const NOTICE_CHOICES = ['local-only', 'hybrid-no-reports'];
 const RETIRED_KEYS = { local: ['rhythiaxMasterActive', 'rhythiax_pinned_scores'], sync: ['rhythiax_pinned_scores'] };
 function removeRetiredKeys() {
   for (const [area, keys] of Object.entries(RETIRED_KEYS)) {
-    try { Promise.resolve(chrome.storage[area]?.remove(keys)).catch(() => {}); } catch (_) {}
+    chrome.storage[area].remove(keys).catch(() => {});
   }
 }
 
@@ -53,20 +53,20 @@ function sweepRetention() {
   });
 }
 
-chrome.runtime.onInstalled?.addListener(() => {
-  Promise.resolve(RhythiaX.runDataMigrations?.()).catch(err => {
+chrome.runtime.onInstalled.addListener(() => {
+  RhythiaX.runDataMigrations().catch(err => {
     console.warn('RhythiaX: Migration onInstalled failed:', err);
   });
   removeRetiredKeys();
   sweepRetention();
 });
 
-chrome.runtime.onStartup?.addListener(() => {
-  Promise.resolve(RhythiaX.runDataMigrations?.()).catch(() => {});
+chrome.runtime.onStartup.addListener(() => {
+  RhythiaX.runDataMigrations().catch(() => {});
   sweepRetention();
 });
 
-Promise.resolve(RhythiaX.runDataMigrations?.()).catch(() => {});
+RhythiaX.runDataMigrations().catch(() => {});
 sweepRetention();
 
 RhythiaX.Engines.start();
@@ -107,7 +107,7 @@ async function releaseNotes() {
   try { dev = (await chrome.management.getSelf()).installType === 'development'; } catch (_) {}
   if (dev) return { dev, local, online: null };
   const { rhythiaxDataSettings: ds } = await chrome.storage.local.get('rhythiaxDataSettings');
-  if (RhythiaX.Consent?.historyAllowed(ds) !== true) return { dev, local, online: null };
+  if (!RhythiaX.Consent.historyAllowed(ds)) return { dev, local, online: null };
   if (!releasesOnline || Date.now() >= releasesOnline.until) {
     const late = {};
     let wait;
@@ -143,16 +143,21 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
   // The link with the Atlas app (background/atlas-bridge.js): its state for the popup and Rhythia tabs (asking
-  // also reconnects), pairing and unpairing from the popup only, and "Install in Atlas" clicks from a Rhythia tab.
+  // also reconnects), pairing (Connect, then the code Atlas shows) and unpairing from the popup only, and "Install in
+  // Atlas" clicks from a Rhythia tab.
   if (message?.type === 'rhythiax-atlas-status') {
     if (!isInternalPage(sender, 'popup/popup.html') && !isRhythiaContentScript(sender)) return false;
     RhythiaX.AtlasBridge.wake().then(sendResponse, () => sendResponse(RhythiaX.AtlasBridge.status()));
     return true;
   }
-  if (message?.type === 'rhythiax-atlas-pair' || message?.type === 'rhythiax-atlas-forget') {
+  const atlasPopup = {
+    'rhythiax-atlas-pair': () => RhythiaX.AtlasBridge.pair(),
+    'rhythiax-atlas-code': m => RhythiaX.AtlasBridge.confirm(m.code),
+    'rhythiax-atlas-forget': () => RhythiaX.AtlasBridge.forget(),
+  }[message?.type];
+  if (atlasPopup) {
     if (!isInternalPage(sender, 'popup/popup.html')) return false;
-    const act = message.type === 'rhythiax-atlas-pair' ? RhythiaX.AtlasBridge.pair() : RhythiaX.AtlasBridge.forget();
-    act.then(sendResponse, () => sendResponse(RhythiaX.AtlasBridge.status()));
+    atlasPopup(message).then(sendResponse, () => sendResponse(RhythiaX.AtlasBridge.status()));
     return true;
   }
   if (message?.type === 'rhythiax-atlas-install') {
@@ -215,12 +220,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     // Read-only storage still lets the popup open: it locks only the history settings, and offers Repair
     // when the cause is damaged history (repairable).
     const readOnlyAnswer = error => {
-      const health = RhythiaX.getDataStorageHealth?.();
+      const health = RhythiaX.getDataStorageHealth();
       return health?.readOnly
         ? { ok: false, readOnly: true, repairable: health.repairable === true, error: health.error || error || 'Local data validation failed.' }
         : null;
     };
-    Promise.resolve(RhythiaX.runDataMigrations?.())
+    RhythiaX.runDataMigrations()
       .then(() => sendResponse(readOnlyAnswer() || { ok: true }))
       .catch(error => sendResponse(readOnlyAnswer(String(error?.message || error)) || { ok: false, error: String(error?.message || error) }));
     return true;
@@ -259,12 +264,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
   if (message?.type === 'rhythiax-compare-list-get') {
-    const sessionStore = chrome.storage?.session || (typeof browser !== 'undefined' ? browser.storage?.session : null);
-    if (!sessionStore) {
-      sendResponse({ ok: true, list: [] });
-      return true;
-    }
-    sessionStore.get({ [RHYTHIAX_COMPARE_SESSION_KEY]: [] }, result => {
+    chrome.storage.session.get({ [RHYTHIAX_COMPARE_SESSION_KEY]: [] }, result => {
       const list = Array.isArray(result?.[RHYTHIAX_COMPARE_SESSION_KEY])
         ? result[RHYTHIAX_COMPARE_SESSION_KEY]
         : [];
@@ -273,18 +273,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
   if (message?.type === 'rhythiax-compare-list-set') {
-    const sessionStore = chrome.storage?.session || (typeof browser !== 'undefined' ? browser.storage?.session : null);
-    if (!sessionStore) {
-      sendResponse({ ok: false, error: 'Session storage unavailable' });
-      return true;
-    }
     const list = (Array.isArray(message.list) ? message.list : [])
       .map(item => ({ id: String(item?.id || '').trim(), username: String(item?.username || 'Unknown player').trim() }))
       .filter(item => item.id)
       .slice(-4);
-    sessionStore.set({ [RHYTHIAX_COMPARE_SESSION_KEY]: list }, () => {
-      const err = chrome?.runtime?.lastError || (typeof browser !== 'undefined' ? browser.runtime?.lastError : null);
-      sendResponse({ ok: !err });
+    chrome.storage.session.set({ [RHYTHIAX_COMPARE_SESSION_KEY]: list }, () => {
+      sendResponse({ ok: !chrome.runtime.lastError });
     });
     return true;
   }

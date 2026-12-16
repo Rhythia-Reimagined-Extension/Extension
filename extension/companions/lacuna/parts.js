@@ -27,5 +27,5 @@ RhythiaX.Pets.lacuna = Object.assign(RhythiaX.Pets.lacuna || {}, (function () {
 .lac.still *{animation:none!important;transition:none!important}
 @media (prefers-reduced-motion:reduce){.lac *,.lac .fig,.lac .shadow{animation:none!important}}`;
 
-  return { looks: RhythiaX.Pets.lacuna?.looks || {}, partsCss: css, partsLate: late };
+  return { looks: RhythiaX.Pets.lacuna.looks || {}, partsCss: css, partsLate: late };
 })());

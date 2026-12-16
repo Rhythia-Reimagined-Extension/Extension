@@ -27,7 +27,7 @@ function map(host, ctx) {
   // game or Install, and Add to an Atlas collection while Atlas runs.
   const {ATLAS_MARK} = RhythiaX.ExodusKit;
   function atlasLink() {
-    const href = RhythiaX.ExodusPrefs?.modules?.atlasLinks === true && RhythiaX.AtlasLink?.href('map', id);
+    const href = RhythiaX.ExodusPrefs?.modules?.atlasLinks === true && RhythiaX.AtlasLink.href('map', id);
     if (!href) return '';
     const A = S.atlas;
     if (!A?.paired) return `<a class="btn" href="${esc(href)}" data-tip="<b>${RhythiaX.AtlasLink.LABEL}</b><small>${RhythiaX.AtlasLink.TIP}</small>">${RhythiaX.AtlasLink.LABEL}</a>`;
@@ -190,7 +190,7 @@ function map(host, ctx) {
   const zoneKind = type => (/jump/i.test(type) ? 'jump' : /tech/i.test(type) ? 'tech' : 'stream');
   function zoneLine(a) {
     const curve = Array.isArray(a.curve) ? a.curve : [], end = Math.max(1, a.duration || 0), top = Math.max(1, ...curve);
-    const zones = (Array.isArray(a.zones) ? a.zones : []).map(([start, stop, type, notes]) => ({start, end: stop, type: String(type || ''), kind: zoneKind(type), notes, nps: notes / Math.max(.001, (stop - start) / 1000)}));
+    const zones = (Array.isArray(a.zones) ? a.zones : []).map(([start, stop, type, notes]) => ({start: Number(start), end: Number(stop), type: String(type || ''), kind: zoneKind(type), notes: Number(notes), nps: notes / Math.max(.001, (stop - start) / 1000)}));
     const pts = curve.map((v, i) => `${((i + .5) / curve.length * 1000).toFixed(1)},${(60 - v / top * 54).toFixed(1)}`).join(' ');
     return `<div class="v-zl"><svg viewBox="0 0 1000 60" preserveAspectRatio="none" aria-hidden="true"><polygon points="0,60 ${pts} 1000,60"/></svg>
       <div class="v-zr">${zones.map(z => `<button type="button" class="k-${z.kind}" style="left:${(z.start / end * 100).toFixed(3)}%;width:${Math.max(.15, (z.end - z.start) / end * 100).toFixed(3)}%" data-zone="${z.start}" data-tip="<b>${esc(z.type)} · ${mmss(z.start)}–${mmss(z.end)}</b><small>${fmt(z.nps, 1)} notes/s · ${fmt(z.notes)} notes · click to play from here</small>"></button>`).join('')}</div>
@@ -283,25 +283,30 @@ function map(host, ctx) {
     if (!ac.signal.aborted) redraw('#v-board-sec', boardSec());
   }
 
+  // A visit paints the saved page (or a skeleton) at once. Edit map, Qualify, Veto and Rhythia's Update window read
+  // the map again: the page stays as it is until it is in, with the board for the mode, country and Friends shown.
   async function load() {
-    const snap = await Data().pageSnapshot(`map:${id}:normal`).catch(() => null);
+    const again = Boolean(S.d);
+    const snap = again ? null : await Data().pageSnapshot(`map:${id}:normal`).catch(() => null);
     S.me = await Data().signedIn().catch(() => null);
     if (ac.signal.aborted) return;
     // A saved page is the Global board: shown faded while a country's board loads.
     if (snap) { S.d = snap; S.busy = Boolean(S.country); render(); }
-    else $('#body').innerHTML = '<div class="container v-sk"><div class="skeleton" style="height:220px;border-radius:6px"></div><div class="skeleton" style="height:160px;border-radius:6px;margin-top:24px"></div></div>';
+    else if (!again) $('#body').innerHTML = '<div class="container v-sk"><div class="skeleton" style="height:220px;border-radius:6px"></div><div class="skeleton" style="height:160px;border-radius:6px;margin-top:24px"></div></div>';
+    // Another board chosen meanwhile (loadBoard) keeps its own answer.
+    const {mode, country, friends} = S, chosen = () => S.mode === mode && S.country === country && S.friends === friends;
     let d = null;
-    try { d = await Data().mapPage(id, 'normal', S.me?.id || 0, ac.signal, !S.country, S.country); } catch (err) {
+    try { d = await Data().mapPage(id, mode, S.me?.id || 0, ac.signal, !country && mode === 'normal', country, friends); } catch (err) {
       if (ac.signal.aborted) return;
       if (!S.d) { $('#body').innerHTML = `<div class="container"><div class="empty" style="padding:120px 0"><b>Could not load this map</b>${esc(err.message)}<div style="margin-top:16px"><button class="btn" type="button" data-native-x>Show Rhythia's page</button></div></div></div>`; return; }
       // The saved map stays, and its votes, comments and how it plays are still asked for.
       ui.toast('Showing the saved map; Rhythia did not answer.');
-      if (S.busy) { S.busy = false; S.country = ''; redraw('#v-board-sec', boardSec()); }
+      if (snap && country && chosen()) { S.busy = false; S.country = ''; redraw('#v-board-sec', boardSec()); }
     }
     if (ac.signal.aborted) return;
     if (d) {
       const was = S.d;
-      S.d = d; S.busy = false;
+      if (chosen()) { S.d = d; S.busy = false; } else S.d = {...d, scores: was.scores, mine: was.mine};
       if (!was) render();
       else { S.enter = false; morph($('#hero'), hero(d.map)); redraw('#v-rank-sec', rankSec(d.map)); redrawAbout(); redraw('#v-board-sec', boardSec()); }
     }
@@ -323,19 +328,21 @@ function map(host, ctx) {
   const dlg = R.getElementById('cmp');
   const closeBtn = '<button class="iconbtn" type="button" data-close aria-label="Close"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button>';
   const openPick = () => K().pickCollection(R, sig, {maps: [{id, title: S.d.map.title}], say: ui.toast});
-  // Add to an Atlas collection (Atlas runs and is paired): its collections, or a new one by name.
+  // Add to an Atlas collection (Atlas runs and is paired): its collections, or a new one by name, which In game puts in the
+  // game too (Atlas installs the map if the game lacks it).
   let atlasPick = null;
   function atlasPickHtml() {
     const p = atlasPick, list = p.list;
     const body = list === false ? '<p class="cap">Atlas did not answer. Is it still running?</p>' : !list ? '<div class="skeleton" style="height:120px;border-radius:5px"></div>'
-      : list.length ? `<div class="v-colls">${list.map(x => `<button type="button" class="v-coll" data-atlas-coll="${esc(x.id)}" ${p.busy ? 'disabled' : ''}><b>${esc(x.name)}</b><span class="cap num">${p.busy === String(x.id) ? 'Adding…' : `${fmt(x.maps)} ${x.maps === 1 ? 'map' : 'maps'}`}</span></button>`).join('')}</div>`
+      : list.length ? `<div class="v-colls">${list.map(x => `<button type="button" class="v-coll" data-atlas-coll="${esc(x.id)}" ${p.busy ? 'disabled' : ''}><b>${esc(x.name)}</b><span class="cap num">${p.busy === String(x.id) ? 'Adding…' : `${x.game ? 'In game · ' : ''}${fmt(x.maps)} ${x.maps === 1 ? 'map' : 'maps'}`}</span></button>`).join('')}</div>`
       : '<p class="cap">No Atlas collections yet. Name your first one.</p>';
     return `<div class="cmp-head"><h2 id="cmp-title">Add to an Atlas collection</h2>${closeBtn}</div><div class="cmp-body"><p class="cap v-collmap">${esc(S.d.map.title)}</p>${body}
-      <form class="v-atl-new" id="atl-new"><input id="atl-name" maxlength="80" placeholder="New collection" aria-label="New collection name" ${p.busy ? 'disabled' : ''}><button class="btn" type="submit" ${p.busy ? 'disabled' : ''}>${p.busy === 'new' ? 'Adding…' : 'Add'}</button></form></div>`;
+      <form class="v-atl-new" id="atl-new"><input id="atl-name" maxlength="80" placeholder="New collection" aria-label="New collection name" ${p.busy ? 'disabled' : ''}><button class="btn" type="submit" ${p.busy ? 'disabled' : ''}>${p.busy === 'new' ? 'Adding…' : 'Add'}</button>
+      <label class="b-switch v-atl-game"><input type="checkbox" id="atl-game" ${p.game ? 'checked' : ''} ${p.busy ? 'disabled' : ''}><i aria-hidden="true"></i><span>In game</span></label></form></div>`;
   }
   const redrawAtlasPick = () => { if (atlasPick && dlg.open) morph(dlg, atlasPickHtml()); };
   function openAtlasPick() {
-    atlasPick = {list: null, busy: ''};
+    atlasPick = {list: null, busy: '', game: false};
     dlg.setAttribute('aria-labelledby', 'cmp-title'); dlg.classList.add('v-colldlg');
     dlg.innerHTML = atlasPickHtml(); dlg.showModal();
     chrome.runtime.sendMessage({type: 'rhythiax-atlas-collections'}).then(list => { if (atlasPick) { atlasPick.list = Array.isArray(list) ? list : false; redrawAtlasPick(); } }, () => { if (atlasPick) { atlasPick.list = false; redrawAtlasPick(); } });
@@ -348,9 +355,13 @@ function map(host, ctx) {
     try { r = await chrome.runtime.sendMessage({type: 'rhythiax-atlas-collect', id, title: m.title, mapper: m.mapper, ...by}); } catch (_) {}
     if (!atlasPick) return;
     if (!r?.ok) { atlasPick.busy = ''; redrawAtlasPick(); ui.toast('Atlas could not add it. Is it still running?'); return; }
-    dlg.close(); ui.toast(r.added ? `Added to ${r.name} in Atlas.` : `Already in ${r.name} in Atlas.`);
+    dlg.close();
+    const then = r.problem ? `. ${r.problem}` : r.installing ? '. Installing the map; the collection goes in the game after you close Rhythia.'
+      : r.game ? '. It goes in the game once Rhythia is closed.' : ' in Atlas.';
+    ui.toast(`${r.added ? 'Added to' : 'Already in'} ${r.name}${then}`);
   }
-  dlg.addEventListener('submit', e => { if (e.target.id === 'atl-new') { e.preventDefault(); const name = dlg.querySelector('#atl-name')?.value.trim(); if (name) atlasAdd({name}); } }, sig);
+  dlg.addEventListener('submit', e => { if (e.target.id === 'atl-new') { e.preventDefault(); const name = dlg.querySelector('#atl-name')?.value.trim(); if (name) atlasAdd({name, game: atlasPick.game}); } }, sig);
+  dlg.addEventListener('change', e => { if (e.target.id === 'atl-game' && atlasPick) atlasPick.game = e.target.checked; }, sig);
   dlg.addEventListener('close', () => { if (atlasPick) { atlasPick = null; dlg.classList.remove('v-colldlg'); } if (team || editing) { team = null; editing = null; dlg.classList.remove('cd-dlg'); } }, sig);
   // Qualify (a confirm) and Veto (a reason) for Team Ranked.
   // Edit map: the owner's description, content label and online offset, saved together (only what changed), and
@@ -508,13 +519,17 @@ function map(host, ctx) {
     S.posting = k; redraw('#v-com-sec', commentsSec());
     try {
       await Data().postComment(id, text, parent);
+      // Another page may be on screen by now, with a comment section of its own.
+      if (ac.signal.aborted) return;
       S.draft[k] = '';
       if (k === 'reply') S.replyTo = null;
       S.comments = await Data().comments(id, ac.signal).catch(() => S.comments);
+      if (ac.signal.aborted) return;
       S.posting = '';
       redraw('#v-com-sec', commentsSec());
       ui.toast(k === 'reply' ? 'Reply posted.' : 'Comment posted.');
     } catch (err) {
+      if (ac.signal.aborted) return;
       S.posting = '';
       redraw('#v-com-sec', commentsSec());
       ui.toast(`Could not post: ${failure(err)}`);
@@ -525,7 +540,7 @@ function map(host, ctx) {
 
   return {
     state: () => ({}), idle: () => !S.posting && !dlg.open && !team, relayout() {}, page() {},
-    destroy() { ac.abort(); clearTimeout(poll); clearInterval(tick); ui.hide(); S.dock?.release(); if (dlg.open) dlg.close(); dlg.classList.remove('v-colldlg'); },
+    destroy() { ac.abort(); clearTimeout(poll); clearInterval(tick); ui.hide(); S.dock?.release(); if (dlg.open) dlg.close(); },
   };
 }
 
@@ -540,8 +555,8 @@ const css = `
 .v-mpg.folded{grid-template-columns:minmax(0,1fr)}
 .v-mpg #v-plays-sec .sec-head{margin-bottom:12px}
 .v-mpg .v-plays{gap:12px}
-.v-mpg .v-facts{flex-direction:column;gap:0;margin-top:6px;border-top:1px solid var(--line)}
-.v-mpg .v-facts > div{justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}
+.v-mpg .v-facts{flex-direction:column;gap:0;margin-top:6px;border-top:var(--rule-w) solid var(--line)}
+.v-mpg .v-facts > div{justify-content:space-between;padding:9px 0;border-bottom:var(--rule-w) solid var(--line)}
 .v-mpg .v-facts small{font-size:13.5px;color:var(--text-2)}
 .v-mpg .v-pbar{margin-top:10px}
 .v-mpg .v-tneed{margin:0;align-items:flex-start;text-align:left}
@@ -559,17 +574,17 @@ const css = `
 .v-rank #v-rank-left{color:var(--accent-2)}
 .v-rank p{margin:2px 0 0;max-width:72ch;line-height:1.55}
 .v-rank p a{color:var(--accent-2)}
-.v-rank-at{display:flex;flex-direction:column;align-items:flex-end;flex:none;padding-left:24px;border-left:1px solid var(--line);cursor:help}
+.v-rank-at{display:flex;flex-direction:column;align-items:flex-end;flex:none;padding-left:24px;border-left:var(--rule-w) solid var(--line);cursor:help}
 .v-rank-at small{font-size:12px;color:var(--muted)}
 .v-rank-at b{font-size:18px;font-weight:750}
 .v-team{display:flex;align-items:center;justify-content:flex-end;gap:12px}
 .v-vetos{padding:20px 24px;box-shadow:inset 0 0 0 1px rgba(229,72,77,.3)}
 .v-vetos h3{margin:0 0 10px;font-size:15px;font-weight:750;color:var(--bad)}
-.v-veto{padding:12px 0;border-top:1px solid var(--line)}
+.v-veto{padding:12px 0;border-top:var(--rule-w) solid var(--line)}
 .v-veto p{margin:0;line-height:1.55;color:var(--text-2);overflow-wrap:anywhere}
 .v-veto p + p{margin-top:4px}
 .v-veto a{color:var(--accent-2)}
-@media (max-width:640px){.v-rank{flex-direction:column;align-items:flex-start}.v-rank-at{align-items:flex-start;padding:12px 0 0;border-left:0;border-top:1px solid var(--line);width:100%}}
+@media (max-width:640px){.v-rank{flex-direction:column;align-items:flex-start}.v-rank-at{align-items:flex-start;padding:12px 0 0;border-left:0;border-top:var(--rule-w) solid var(--line);width:100%}}
 `;
 
 K().page('map', map, css);

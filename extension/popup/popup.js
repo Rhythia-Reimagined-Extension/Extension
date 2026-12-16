@@ -83,27 +83,12 @@
     chev: '<path d="M9 5l7 7-7 7"/>',
   };
   const svg = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[k] || ''}</svg>`;
-  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const esc = RhythiaX.escapeHtml;
   const POLICY = 'https://shuriel.com/policies/reimagined/history/#privacy';
 
-  // ─── Messages to open Rhythia tabs ───
-  function notifyActiveTabs(message) {
-    if (!chrome.tabs?.query) return;
-    const sent = new Set();
-    const send = tabs => {
-      (tabs || []).forEach(t => {
-        if (t?.id && !sent.has(t.id)) {
-          sent.add(t.id);
-          Promise.resolve(chrome.tabs.sendMessage(t.id, message)).catch(() => {});
-        }
-      });
-    };
-    Promise.resolve(chrome.tabs.query({ url: ['*://*.rhythia.com/*', '*://rhythia.com/*'] })).then(send).catch(() => {});
-  }
-
   // ─── Reading ───
-  // The one consent rule (shared/consent.js); without it the choice counts as not made.
-  const hasCommunityConsent = () => RhythiaX.Consent?.given(store.rhythiaxDataSettings) === true;
+  // The one consent rule (shared/consent.js).
+  const hasCommunityConsent = () => RhythiaX.Consent.given(store.rhythiaxDataSettings);
 
   function readAll() {
     store.rhythiaxDataSettings = { ...DEFAULT_DATA_SETTINGS, ...(store.rhythiaxDataSettings || {}) };
@@ -183,7 +168,6 @@
     const response = await chrome.runtime.sendMessage({ type: 'rhythiax-community-consent', choice });
     if (!response?.ok) throw new Error('Community settings could not be saved.');
     store.rhythiaxDataSettings = { ...DEFAULT_DATA_SETTINGS, ...response.value };
-    notifyActiveTabs({ type: 'rhythiax-history-settings' });
   }
 
   // The storage values one setting changes, worked out over vals (the popup's store, or Load a file's copy of
@@ -202,7 +186,7 @@
       next = { [X.CHRISTMAS_KEY]: { ...(vals[X.CHRISTMAS_KEY] || {}), [a]: value } };
       // Switching the event on or off is this season's answer, as the card's buttons are: the page's card is not shown
       // after it, and a Turn off is not undone when the season starts (seasonal/christmas/christmas.js newSeason).
-      const S = RhythiaX.Season, id = a === 'on' && S?.current(vals);
+      const S = RhythiaX.Season, id = a === 'on' && S.current(vals);
       if (id) next[S.NOTICE_KEY] = S.seasonTag(id);
     }
     else if (head === 'companion') next = { [X.COMPANION_KEY]: { ...X.companionOptions(vals), [a]: value } };
@@ -225,8 +209,7 @@
     return next;
   }
 
-  // Open Classic tabs follow rhythiaxModules and rhythiaxModuleOptions through storage.onChanged
-  // (legacy/core/modules.js), so module and option changes send no message.
+  // Open tabs follow these writes through storage.onChanged, so a change sends no message.
   async function write(key, value) {
     const [head, a] = key.split('.');
     if (head === 'data') {
@@ -246,10 +229,6 @@
     const next = patchFor(store, key, value);
     if (!next) return;
     await chrome.storage.local.set(next);
-    if (key === 'theme') {
-      notifyActiveTabs({ type: 'rhythiax-theme', theme: value });
-      notifyActiveTabs({ type: 'rhythiax-theme-changed', theme: value });
-    }
   }
 
   async function set(key, value) {
@@ -374,7 +353,7 @@
   // as the volume (all the way down is off).
   const sectionsOn = () => V.popupLayout !== 'tabs';
   const SECTIONS = [
-    { id: 'look', name: 'Look', icon: 'look', keys: ['theme', 'exodus.style', 'exodus.font', 'exodus.scoresView', 'options.scoreCards.playerView', 'exodus.homeVideo', 'popupLayout'] },
+    { id: 'look', name: 'Look', icon: 'look', keys: ['theme', 'exodus.style', 'exodus.lineWidth', 'exodus.font', 'exodus.scoresView', 'options.scoreCards.playerView', 'exodus.homeVideo', 'popupLayout'] },
     { id: 'christmas', name: 'Christmas', icon: 'tree', event: 'christmas', keys: ['christmas.on', 'christmas.snow', 'christmas.scene', 'christmas.lights', 'christmas.decor',
       'christmas.supporters', 'christmas.click', '|Companion', 'companion.pet', 'companion.lacunaLook', 'companion.catPose', 'companion.volume'] },
     { id: 'profiles', name: 'Profiles', icon: 'user', keys: ['modules.playerCompare', 'modules.statHistory', 'modules.titleProgression', 'modules.advancedStats', 'modules.friendsList'] },
@@ -529,7 +508,7 @@
 
   // While Christmas runs: its three themes (seasonal/christmas/themes.js). One is pressed when it is the own theme in use.
   function seasonThemes() {
-    if (season() !== 'christmas' || !RhythiaX.ChristmasThemes) return '';
+    if (season() !== 'christmas') return '';
     const M = OWN(), on = M.active(store), XT = RhythiaX.ChristmasThemes;
     return `<div class="tiles n3" role="group" aria-label="Christmas themes">${XT.LIST.map((d, i) => {
       const p = XT.tile(d);
@@ -555,7 +534,7 @@
   // Own themes of the look in use, made in its theme editor on the page.
   // While Christmas runs its themes are in their own group, so their copies in the player's list are not shown again
   // under Yours (a copy renamed or with another picture is the player's own and stays). After the event they are back.
-  const seasonCopy = t => season() === 'christmas' && Boolean(RhythiaX.ChristmasThemes?.LIST.some(d => RhythiaX.ChristmasThemes.made(look, t, d)));
+  const seasonCopy = t => season() === 'christmas' && RhythiaX.ChristmasThemes.LIST.some(d => RhythiaX.ChristmasThemes.made(look, t, d));
   const ownShown = () => OWN().list(store).filter(t => !seasonCopy(t));
   function ownThemes() {
     const M = OWN(), on = store[M.ACTIVE_KEY] || '';
@@ -634,20 +613,20 @@
     return `<div class="item ${on ? '' : 'off'}" style="--i:${i}" data-key="atlasBridge">
       <div class="mod"><span class="tx"><b>Atlas</b><small>${esc(sw.desc)}</small></span>${control(sw)}</div>
       <div class="subs ${on ? 'open' : ''}"><div><div class="opts">
-        <div class="opt inline"><span class="opt-l">Connection<small id="atlasNote">…</small></span><span id="atlasAct"></span></div>
+        <div class="opt inline"><span class="opt-l">Connection<small id="atlasNote">…</small></span><span class="opt-acts" id="atlasAct"></span></div>
         <div id="atlasOpts"></div>
       </div></div></div></div>`;
   }
 
   let atlasPoll = null;
   let atlasCatchUp = 0;
-  async function loadAtlas(act) {
+  async function loadAtlas(act, more) {
     const note = document.getElementById('atlasNote'), slot = document.getElementById('atlasAct');
     if (!note) { clearTimeout(atlasPoll); return; }
     let st = { state: 'off' };
     // Off, nothing is asked: the background has nothing to say then.
     if (V['modules.atlasLinks'] === true) {
-      try { st = await chrome.runtime.sendMessage({ type: act || 'rhythiax-atlas-status' }); } catch (_) { st = null; }
+      try { st = await chrome.runtime.sendMessage({ type: act || 'rhythiax-atlas-status', ...more }); } catch (_) { st = null; }
     }
     if (!document.getElementById('atlasNote')) return;
     const btn = (a, label) => `<button class="btn mini" type="button" data-act="${a}">${label}</button>`;
@@ -655,7 +634,8 @@
     const say = {
       off: ['', ''],
       unpaired: [st?.note ? esc(st.note) : 'Not connected. With Atlas open, connect once; then installs go straight to it.', btn('atlas-pair', 'Connect')],
-      pairing: [`Say yes in Atlas. It shows the code ${esc(st?.code || '')}.`, btn('atlas-forget', 'Cancel')],
+      pairing: [st?.note ? esc(st.note) : 'Type the code Atlas shows.',
+        '<input class="code-in" id="atlasCode" maxlength="4" autocomplete="off" spellcheck="false" aria-label="Code from Atlas">' + btn('atlas-code', 'OK') + btn('atlas-forget', 'Cancel')],
       waiting: [st?.note ? esc(st.note) : 'Paired. Connects by itself when Atlas is open.', btn('atlas-retry', 'Try now') + btn('atlas-forget', 'Disconnect')],
       connected: [`Connected${st?.atlas ? ` to Atlas ${esc(st.atlas)}` : ''}.`, btn('atlas-forget', 'Disconnect')],
       denied: [esc(st?.note || 'Atlas did not allow it.'), btn('atlas-pair', 'Try again')],
@@ -663,7 +643,10 @@
     // Written only when it changed: the card is asked again every 1.5 s while waiting, and rewriting it
     // each time made it blink and dropped the hover on its buttons.
     if (note.innerHTML !== say[0]) note.innerHTML = say[0];
-    if (slot.innerHTML !== say[1]) slot.innerHTML = say[1];
+    if (slot.innerHTML !== say[1]) {
+      slot.innerHTML = say[1];
+      document.getElementById('atlasCode')?.focus();
+    }
     // Settings that only make sense with Atlas (inCard in shared/settings/schema.js) show once it is paired.
     const opts = document.getElementById('atlasOpts');
     const kids = X.SETTINGS.filter(s => s.inCard === 'atlasBridge' && s.key !== 'modules.atlasLinks' && fits(s));
@@ -676,6 +659,9 @@
     else if (st?.state === 'off' && V['modules.atlasLinks'] === true && atlasCatchUp++ < 10) atlasPoll = setTimeout(() => loadAtlas(), 400);
     if (st?.state !== 'off') atlasCatchUp = 0;
   }
+  // The code Atlas shows while pairing, typed into the card (OK or Enter).
+  const sendAtlasCode = () => loadAtlas('rhythiax-atlas-code', { code: document.getElementById('atlasCode').value });
+  document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'atlasCode') sendAtlasCode(); });
 
 
   function item(s, i) {
@@ -853,19 +839,19 @@
   // drawings; the stage shows the chosen companion moving, and plays with it on a click.
   let pets = [];
   function mountPets() {
-    pets.forEach(p => p.destroy?.());
+    pets.forEach(p => p.destroy());
     pets = [];
-    if (!RhythiaX.Pets || !body.querySelector('[data-pet-pv], [data-pet-stage]')) return;
+    if (!body.querySelector('[data-pet-pv], [data-pet-stage]')) return;
     if (!document.getElementById('petCss')) {
       document.head.insertAdjacentHTML('beforeend', `<style id="petCss">${Object.values(RhythiaX.Pets).map(k => k.css || '').join('')}</style>`);
     }
-    RhythiaX.PetSounds?.setEnabled(V['companion.sound']);
-    RhythiaX.PetSounds?.setVolume(V['companion.volume'] / 100);
+    RhythiaX.PetSounds.setEnabled(V['companion.sound']);
+    RhythiaX.PetSounds.setVolume(V['companion.volume'] / 100);
     const options = X.companionOptions(store);
     const make = (slot, kind, still, size, extra) => {
       const sayEl = slot.querySelector('.pet-say');
       const p = RhythiaX.Pets[kind].create({
-        sound: n => RhythiaX.PetSounds?.play(n), shift: () => {}, options: { ...options, ...extra }, still,
+        sound: n => RhythiaX.PetSounds.play(n), shift: () => {}, options: { ...options, ...extra }, still,
         say: t => { if (!sayEl) return; sayEl.textContent = t; sayEl.classList.remove('on'); void sayEl.offsetWidth; sayEl.classList.add('on'); },
       });
       // Scaled to fit the slot's height and width, standing on its floor.
@@ -1022,6 +1008,7 @@
     if (t.dataset.act === 'reset') return resetDefaults();
     if (t.dataset.act === 'pet-home') return chrome.storage.local.remove(Object.values(RhythiaX.Companion.PLACE_KEYS));
     if (t.dataset.act === 'atlas-pair') return loadAtlas('rhythiax-atlas-pair');
+    if (t.dataset.act === 'atlas-code') return sendAtlasCode();
     if (t.dataset.act === 'atlas-forget') return loadAtlas('rhythiax-atlas-forget');
     if (t.dataset.act === 'atlas-retry') return loadAtlas();
     if (t.dataset.act === 'export') return exportBackup();
@@ -1038,7 +1025,7 @@
   // The volume slider shows its value while it moves and saves when it is let go.
   document.addEventListener('input', e => {
     const r = e.target.closest?.('[data-range]');
-    if (r) { r.nextElementSibling.textContent = `${r.value}%`; RhythiaX.PetSounds?.setVolume(r.value / 100); }
+    if (r) { r.nextElementSibling.textContent = `${r.value}%`; RhythiaX.PetSounds.setVolume(r.value / 100); }
   });
   document.addEventListener('change', async e => {
     const r = e.target.closest?.('[data-range]');
@@ -1046,10 +1033,10 @@
     const n = Number(r.value);
     if (sectionsOn() && r.dataset.range === 'companion.volume') {
       if (!await set('companion.sound', n > 0)) return;
-      RhythiaX.PetSounds?.setEnabled(n > 0);
+      RhythiaX.PetSounds.setEnabled(n > 0);
       if (!n) return;
     }
-    if (await set(r.dataset.range, n)) RhythiaX.PetSounds?.play('cubePick');
+    if (await set(r.dataset.range, n)) RhythiaX.PetSounds.play('cubePick');
   });
 
   // ─── Storage ───
@@ -1159,7 +1146,7 @@
       const settings = await chrome.storage.local.get(BACKUP_KEYS);
       const pics = imageKeys(settings);
       const images = pics.length ? await chrome.storage.local.get(pics) : {};
-      const file = { app: BACKUP, kind: 'settings', version: manifest.version || '', saved: new Date().toISOString(), settings, images };
+      const file = { app: BACKUP, kind: 'settings', version: manifest.version, saved: new Date().toISOString(), settings, images };
       const url = URL.createObjectURL(new Blob([JSON.stringify(file)], { type: 'application/json' }));
       const a = document.createElement('a');
       a.href = url; a.download = `reimagined-settings-${new Date().toISOString().slice(0, 10)}.json`;
@@ -1177,8 +1164,8 @@
   async function pickFile() {
     const input = document.getElementById('importFile');
     const firefox = typeof browser !== 'undefined' && typeof browser.runtime?.getBrowserInfo === 'function';
-    if (firefox && !PAGE_TAB && chrome.tabs?.create) {
-      const os = await Promise.resolve(chrome.runtime.getPlatformInfo?.()).then(p => p?.os, () => '');
+    if (firefox && !PAGE_TAB) {
+      const os = await chrome.runtime.getPlatformInfo().then(p => p.os, () => '');
       if (os !== 'android') {
         await chrome.tabs.create({ url: chrome.runtime.getURL('popup/popup.html?tab=data') });
         window.close();
@@ -1231,7 +1218,6 @@
       await chrome.storage.local.set(set);
       Object.assign(store, await chrome.storage.local.get(STORE_KEYS));
       readAll();
-      notifyActiveTabs({ type: 'rhythiax-theme-changed', theme: V.theme });
       render(false);
       toast('Settings and themes loaded.');
     } catch (err) {
@@ -1299,7 +1285,6 @@
       await chrome.storage.local.remove('rhythiaxRetentionSweepAt');
       Object.assign(store, await chrome.storage.local.get(STORE_KEYS));
       readAll();
-      notifyActiveTabs({ type: 'rhythiax-theme-changed', theme: 'reimagined' });
       render(false);
       toast('Settings reset.');
     } catch (_) {
@@ -1321,9 +1306,9 @@
   });
 
   // Version from the manifest, release title (e.g. "Exodus") from the packaged changelog.
-  const manifest = chrome.runtime.getManifest?.() || {};
+  const manifest = chrome.runtime.getManifest();
   const verEl = document.getElementById('ver');
-  verEl.textContent = manifest.version || '';
+  verEl.textContent = manifest.version;
   fetch('../changelog.md').then(r => r.text()).then(text => {
     const lines = block => block.split(/\r?\n/).map(l => l.trim());
     const entry = text.split(/^---\s*$/m).map(lines).find(b => b.includes(`version: ${manifest.version}`));
@@ -1333,7 +1318,7 @@
     verEl.innerHTML = '';
     const t = document.createElement('span');
     t.className = 'ver-title'; t.textContent = ` · ${title}`;
-    verEl.append(manifest.version || '', t);
+    verEl.append(manifest.version, t);
     verEl.title = `${manifest.version} · ${title}`;
   }).catch(() => {});
   document.addEventListener('change', e => {

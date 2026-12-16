@@ -6,8 +6,8 @@ var RhythiaX = RhythiaX || {};
 
 // ─── Cleanup stale injected elements ─────────
 RhythiaX.cleanupStaleElements = function (preserveCards) {
-  RhythiaX.cleanupOfficialStats?.();
-  RhythiaX.cleanupFriendsQuickList?.();
+  RhythiaX.cleanupOfficialStats();
+  RhythiaX.cleanupFriendsQuickList();
   RhythiaX.qsa('.rhythiax-friends-quick-panel').forEach(el => el.remove());
   RhythiaX.qsa('.rhythiax-friends-quick-backdrop').forEach(el => el.remove());
   RhythiaX.qsa('.rhythiax-absolute-date').forEach(el => el.remove());
@@ -18,16 +18,16 @@ RhythiaX.cleanupStaleElements = function (preserveCards) {
     RhythiaX.qsa('.rhythiax-history-row').forEach(el => el.remove());
   }
   RhythiaX.qsa('.rhythiax-compare-profile-button').forEach(el => el.remove());
-  if (RhythiaX.isModuleEnabled && !RhythiaX.isModuleEnabled('playerCompare')) {
+  if (!RhythiaX.isModuleEnabled('playerCompare')) {
     RhythiaX.qsa('.rhythiax-compare-tray').forEach(el => el.remove());
-    RhythiaX.CompareView?.cleanupModal?.();
+    RhythiaX.CompareView.cleanupModal();
   }
   if (!preserveCards) {
-    RhythiaX.TitleProgression?.Service?.cleanup?.();
+    RhythiaX.TitleProgression.Service.cleanup();
     RhythiaX.qsa('.rhythiax-title-progression-host').forEach(el => el.remove());
   }
   if (preserveCards) return;
-  RhythiaX.ScoreCardService?.resetScoresHub?.();
+  RhythiaX.ScoreCardService.resetScoresHub();
   RhythiaX.qsa('.rhythiax-card-btn-native-actions').forEach(btn => {
     if (btn._rhythiaxPlaceholder && btn._rhythiaxPlaceholder.parentNode) {
       btn.classList.remove('rhythiax-card-btn', 'rhythiax-card-btn-native-actions');

@@ -19,10 +19,10 @@ var RhythiaX = RhythiaX || {};
 
   function invalidatePlayer(playerId) {
     _memoryCache.delete(Number(playerId));
-    if (typeof chrome !== 'undefined') chrome.storage?.local?.remove?.(`${HISTORY_CACHE_PREFIX}${playerId}`);
+    chrome.storage.local.remove(`${HISTORY_CACHE_PREFIX}${playerId}`);
   }
 
-  if (typeof chrome !== 'undefined') chrome.storage?.onChanged?.addListener((changes, area) => {
+  chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local') return;
     if (changes.rhythiaxDataSettings || changes.rhythiax_history_clear_generation) {
       revision++;
@@ -37,7 +37,6 @@ var RhythiaX = RhythiaX || {};
 
   // Removes stored copies that expired, are from an older cache version, or go over the entry and size budget.
   function pruneStorageCache(afterWrite = false) {
-    if (typeof chrome === 'undefined' || !chrome.storage?.local) return;
     const since = Date.now() - prunedAt;
     if (!afterWrite && since >= 0 && since < HISTORY_CACHE_PRUNE_MS) return;
     prunedAt = Date.now();
@@ -54,11 +53,10 @@ var RhythiaX = RhythiaX || {};
           || retained >= HISTORY_CACHE_MAX_ENTRIES || bytes + size > HISTORY_CACHE_MAX_BYTES) obsolete.push(key);
         else { retained++; bytes += size; }
       }
-      if (obsolete.length) chrome.storage.local.remove?.(obsolete);
+      if (obsolete.length) chrome.storage.local.remove(obsolete);
     };
     // Only this cache's keys are read where the browser can list key names (shared/data/data-repository.js).
-    if (typeof RhythiaX.dataStorageGetPrefixed === 'function') RhythiaX.dataStorageGetPrefixed(HISTORY_CACHE_PREFIX).then(prune).catch(() => {});
-    else chrome.storage.local.get(null, prune);
+    RhythiaX.dataStorageGetPrefixed(HISTORY_CACHE_PREFIX).then(prune).catch(() => {});
   }
 
   function historyNumber(value) {
@@ -98,11 +96,10 @@ var RhythiaX = RhythiaX || {};
   }
 
   async function getStorageCache(playerId, mode) {
-    if (typeof chrome === 'undefined' || !chrome.storage?.local) return null;
     return new Promise(resolve => {
       const key = `rhythiax_ps_hist_${playerId}`;
       chrome.storage.local.get([key], res => {
-        if (chrome.runtime?.lastError || !res?.[key]) {
+        if (chrome.runtime.lastError || !res?.[key]) {
           resolve(null);
           return;
         }
@@ -111,7 +108,7 @@ var RhythiaX = RhythiaX || {};
           && Date.now() - (entry.timestamp || 0) >= 0 && Date.now() - (entry.timestamp || 0) < (mode === 'local-only' ? HISTORY_CACHE_TTL_MS : 60 * 1000)) {
           resolve(entry.points || null);
         } else {
-          chrome.storage.local.remove?.(key);
+          chrome.storage.local.remove(key);
           resolve(null);
         }
       });
@@ -119,7 +116,7 @@ var RhythiaX = RhythiaX || {};
   }
 
   function setStorageCache(playerId, points, mode, sources) {
-    if (typeof chrome === 'undefined' || !chrome.storage?.local || !Array.isArray(points)) return;
+    if (!Array.isArray(points)) return;
     const key = `rhythiax_ps_hist_${playerId}`;
     try {
       chrome.storage.local.set({
@@ -136,18 +133,12 @@ var RhythiaX = RhythiaX || {};
 
   function getAuthoritativeLiveRank() {
     const domain = RhythiaX.PlaystyleDomain;
-    let liveRank = null;
-    if (typeof RhythiaX.extractPlayerData === 'function') {
-      const p = RhythiaX.extractPlayerData();
-      liveRank = domain ? domain.parseNumber(p?.globalRank) : null;
-    }
-    if (!liveRank && typeof document !== 'undefined') {
-      const headerEl = typeof RhythiaX.findHeaderRankArea === 'function' ? RhythiaX.findHeaderRankArea() : null;
+    let liveRank = domain.parseNumber(RhythiaX.extractPlayerData()?.globalRank);
+    if (!liveRank) {
+      const headerEl = RhythiaX.findHeaderRankArea();
       if (headerEl) {
-        const cleanRank = typeof RhythiaX.extractCleanRankText === 'function'
-          ? RhythiaX.extractCleanRankText(headerEl)
-          : null;
-        if (cleanRank && domain) liveRank = domain.parseNumber(cleanRank);
+        const cleanRank = RhythiaX.extractCleanRankText(headerEl);
+        if (cleanRank) liveRank = domain.parseNumber(cleanRank);
       }
     }
     return liveRank;
@@ -156,11 +147,11 @@ var RhythiaX = RhythiaX || {};
   function sanitizeHistoryPoints(pts, authoritativeLiveRank) {
     if (!Array.isArray(pts) || !pts.length) return pts;
     const domain = RhythiaX.PlaystyleDomain;
-    const live = domain ? domain.parseNumber(authoritativeLiveRank) : null;
+    const live = domain.parseNumber(authoritativeLiveRank);
     if (!live || live <= 0) return pts;
     const todayStr = new Date().toISOString().slice(0, 10);
     return pts.map(p => {
-      let r = domain ? domain.parseNumber(p.rank) : Number(p.rank);
+      let r = domain.parseNumber(p.rank);
       // Historical ranks are observations, even when they share digits with
       // today's rank. Only today's point may use the authoritative live value.
       if (p.date === todayStr && r !== live) {
@@ -181,7 +172,7 @@ var RhythiaX = RhythiaX || {};
     const id = parseInt(playerId, 10);
     if (!Number.isSafeInteger(id) || id <= 0) return [];
     const startedRevision = revision;
-    const settings = typeof RhythiaX.getDataSettings === 'function' ? await RhythiaX.getDataSettings() : { syncMode: 'hybrid' };
+    const settings = await RhythiaX.getDataSettings();
     const mode = settings?.syncMode || 'local-only';
     if (startedRevision !== revision) return [];
     pruneStorageCache();
@@ -221,39 +212,35 @@ var RhythiaX = RhythiaX || {};
     try {
       let points = [];
 
-      const localRecord = mode !== 'cloud-only' && typeof RhythiaX.getDataRecord === 'function'
+      const localRecord = mode !== 'cloud-only'
         ? await RhythiaX.getDataRecord(id).catch(() => null)
         : null;
 
       let vpsData = null;
-      if (mode !== 'local-only' && typeof RhythiaX.getCachedVpsHistory === 'function') {
+      if (mode !== 'local-only') {
         vpsData = await RhythiaX.getCachedVpsHistory(id).catch(() => null);
-      } else if (mode !== 'local-only' && typeof RhythiaX.fetchVpsPlayerHistory === 'function') {
-        vpsData = await RhythiaX.fetchVpsPlayerHistory(id, { timeout: 2500 }).catch(() => null);
       }
       if (startedRevision !== revision) return finish([]);
 
-      if (typeof RhythiaX.buildMergedRankHistory === 'function') {
-        const merged = RhythiaX.buildMergedRankHistory(vpsData?.history, localRecord);
-        if (Array.isArray(merged) && merged.length > 0) {
-          points = merged.map(p => {
-            const m = p.metrics || p;
-            const rankVal = m.globalRank ?? m.rank ?? p.globalRank ?? p.rank;
-            const accVal = m.avgAccuracy ?? p.avgAccuracy;
-            const rpVal = m.weightedRp ?? m.rhythmPoints ?? m.skillPoints ?? p.rp;
-            return {
-              date: p.date,
-              timestamp: p.timestamp || (p.date ? new Date(p.date).getTime() : Date.now()),
-              rank: domain ? domain.parseNumber(rankVal) : Number(rankVal),
-              avgAccuracy: domain ? domain.parseNumber(accVal) : Number(accVal),
-              rp: historyNumber(rpVal),
-              playCount: historyNumber(m.playCount ?? p.playCount),
-            };
-          }).filter(p => p.rank > 0 || p.rp > 0);
-        }
+      const merged = RhythiaX.buildMergedRankHistory(vpsData?.history, localRecord);
+      if (Array.isArray(merged) && merged.length > 0) {
+        points = merged.map(p => {
+          const m = p.metrics || p;
+          const rankVal = m.globalRank ?? m.rank ?? p.globalRank ?? p.rank;
+          const accVal = m.avgAccuracy ?? p.avgAccuracy;
+          const rpVal = m.weightedRp ?? m.rhythmPoints ?? m.skillPoints ?? p.rp;
+          return {
+            date: p.date,
+            timestamp: p.timestamp || (p.date ? new Date(p.date).getTime() : Date.now()),
+            rank: domain.parseNumber(rankVal),
+            avgAccuracy: domain.parseNumber(accVal),
+            rp: historyNumber(rpVal),
+            playCount: historyNumber(m.playCount ?? p.playCount),
+          };
+        }).filter(p => p.rank > 0 || p.rp > 0);
       }
 
-      // If buildMergedRankHistory wasn't available, fallback to raw VPS/local
+      // Nothing merged: the history service's days or this device's as they are.
       if (!points.length) {
         let rawHistory = [];
         if (vpsData && Array.isArray(vpsData.history)) {
@@ -270,8 +257,8 @@ var RhythiaX = RhythiaX || {};
           return {
             date: p.date,
             timestamp: p.timestamp || (p.date ? new Date(p.date).getTime() : Date.now()),
-            rank: domain ? domain.parseNumber(rankVal) : Number(rankVal),
-            avgAccuracy: domain ? domain.parseNumber(accVal) : Number(accVal),
+            rank: domain.parseNumber(rankVal),
+            avgAccuracy: domain.parseNumber(accVal),
             rp: historyNumber(rpVal),
             playCount: historyNumber(m.playCount ?? p.playCount),
           };
@@ -306,9 +293,7 @@ var RhythiaX = RhythiaX || {};
 
       return finish(points);
     } catch (err) {
-      if (typeof RhythiaX.log === 'function') {
-        RhythiaX.log('Playstyle history resolution caught non-fatal error:', err.message);
-      }
+      RhythiaX.log('Playstyle history resolution caught non-fatal error:', err.message);
       return finish([]);
     }
   }

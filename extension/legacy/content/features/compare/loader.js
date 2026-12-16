@@ -33,7 +33,7 @@ var RhythiaX = RhythiaX || {};
     const player = { ...(item.player || {}) };
     if (player.globalRank && player.countryRank && player.country) return player;
     try {
-      const record = await RhythiaX.DataStoreBridge?.getRecord(item.id);
+      const record = await RhythiaX.DataStoreBridge.getRecord(item.id);
       const snapshots = [...(record?.history?.openDay?.captures || []), ...Object.values(record?.history?.daily || {})]
         .sort((left, right) => (Number(left?.capturedAt) || 0) - (Number(right?.capturedAt) || 0));
       const metrics = snapshots[snapshots.length - 1]?.metrics || snapshots[snapshots.length - 1] || {};
@@ -64,7 +64,6 @@ var RhythiaX = RhythiaX || {};
   }
 
   function extractProfileAvatarFromDom() {
-    if (typeof document === 'undefined') return '';
     const selectors = [
       'div[class*="top-[-80px]"] img',
       'div[class*="left-4 top-3"] img',
@@ -87,7 +86,6 @@ var RhythiaX = RhythiaX || {};
   }
 
   function extractProfileRankFromDom() {
-    if (typeof document === 'undefined') return { globalRank: '', countryRank: '', country: '' };
     let globalRank = '';
     let countryRank = '';
     let country = '';
@@ -96,20 +94,10 @@ var RhythiaX = RhythiaX || {};
     for (const btn of buttons) {
       const text = btn.textContent || '';
       if (!globalRank && /\bglobal\b/i.test(text)) {
-        if (typeof RhythiaX.extractCleanRankText === 'function') {
-          globalRank = RhythiaX.extractCleanRankText(btn);
-        } else {
-          const match = text.match(/#\s*([0-9,]+)/);
-          if (match) globalRank = '#' + match[1].replace(/,/g, '');
-        }
+        globalRank = RhythiaX.extractCleanRankText(btn);
       }
       if (!countryRank && /\bcountry\b/i.test(text)) {
-        if (typeof RhythiaX.extractCleanRankText === 'function') {
-          countryRank = RhythiaX.extractCleanRankText(btn);
-        } else {
-          const match = text.match(/#\s*([0-9,]+)/);
-          if (match) countryRank = '#' + match[1].replace(/,/g, '');
-        }
+        countryRank = RhythiaX.extractCleanRankText(btn);
       }
     }
 
@@ -124,12 +112,11 @@ var RhythiaX = RhythiaX || {};
 
   RhythiaX.CompareLoader = {
     playerId,
-    isContextInvalidated,
     currentPlayer(player) {
       const profile = playerData(player);
       let username = profile.username;
       const ctxPlayer = RhythiaX.profileHistoryContext?.player;
-      const fresh = RhythiaX.extractPlayerData?.();
+      const fresh = RhythiaX.extractPlayerData();
       const domAvatar = extractProfileAvatarFromDom();
       const domRank = extractProfileRankFromDom();
 
@@ -172,23 +159,20 @@ var RhythiaX = RhythiaX || {};
 
       if (!avatar || !globalRank) {
         try {
-          const fetchFn = RhythiaX.RhythiaApiBridge?.fetchUserProfile || RhythiaX.fetchUserProfile;
-          if (fetchFn) {
-            const u = await fetchFn(id);
-            if (u) {
-              if (!avatar) avatar = u.avatar_url || u.profile_image || '';
-              if (!globalRank && u.position) globalRank = '#' + u.position;
-              if (!countryRank && u.country_position) countryRank = '#' + u.country_position;
-              if (!country) country = String(u.country || u.flag || '').trim();
-              if ((!username || username === 'Unknown') && u.username) username = String(u.username).trim();
-            }
+          const u = await RhythiaX.RhythiaApiBridge.fetchUserProfile(id);
+          if (u) {
+            if (!avatar) avatar = u.avatar_url || u.profile_image || '';
+            if (!globalRank && u.position) globalRank = '#' + u.position;
+            if (!countryRank && u.country_position) countryRank = '#' + u.country_position;
+            if (!country) country = String(u.country || u.flag || '').trim();
+            if ((!username || username === 'Unknown') && u.username) username = String(u.username).trim();
           }
         } catch (_) {}
       }
 
       if (avatar !== item.avatar || globalRank !== item.globalRank || country !== item.country) {
         const updated = { ...item, username, avatar, globalRank, countryRank, country };
-        RhythiaX.CompareStore?.updatePlayerMeta?.(id, updated);
+        RhythiaX.CompareStore.updatePlayerMeta(id, updated);
         return updated;
       }
       return item;
@@ -197,7 +181,7 @@ var RhythiaX = RhythiaX || {};
       if (String(item?.id || '') !== String(playerId())) return item;
       try {
         const ctxPlayer = RhythiaX.profileHistoryContext?.player;
-        const current = ctxPlayer || RhythiaX.extractPlayerData?.();
+        const current = ctxPlayer || RhythiaX.extractPlayerData();
         const domAvatar = extractProfileAvatarFromDom();
         const domRank = extractProfileRankFromDom();
         if (!current && !domAvatar && !domRank.globalRank) return item;
@@ -237,8 +221,8 @@ var RhythiaX = RhythiaX || {};
         let userProfile = null;
         try {
           const [scoresResult, profileResult] = await Promise.all([
-            RhythiaX.RhythiaApiBridge?.fetchPlayerScoreSets(id),
-            RhythiaX.RhythiaApiBridge?.fetchUserProfile ? RhythiaX.RhythiaApiBridge.fetchUserProfile(id) : (RhythiaX.fetchUserProfile ? RhythiaX.fetchUserProfile(id) : null),
+            RhythiaX.RhythiaApiBridge.fetchPlayerScoreSets(id),
+            RhythiaX.RhythiaApiBridge.fetchUserProfile(id),
           ]);
           scoreSets = scoresResult;
           userProfile = profileResult;
@@ -273,10 +257,10 @@ var RhythiaX = RhythiaX || {};
         }
 
         if (hydrated.username && hydrated.username !== 'Unknown' && hydrated.username !== 'Unknown player') {
-          RhythiaX.CompareStore?.healPlayerUsername?.(id, hydrated.username);
+          RhythiaX.CompareStore.healPlayerUsername(id, hydrated.username);
         }
 
-        RhythiaX.CompareStore?.updatePlayerMeta?.(id, {
+        RhythiaX.CompareStore.updatePlayerMeta(id, {
           username: hydrated.username,
           avatar: hydrated.avatar,
           globalRank: hydrated.globalRank,

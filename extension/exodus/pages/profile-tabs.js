@@ -7,14 +7,13 @@
 // html() and open() when one of these tabs is shown.
 
 var RhythiaX = RhythiaX || {};
-RhythiaX.ExodusProfileParts = RhythiaX.ExodusProfileParts || {};
 
 RhythiaX.ExodusProfileParts.tabs = function mountProfileTabs(c) {
 'use strict';
 const {R, U, ctx, ac, esc, fmt, REDUCED, SITE, S, OWN, WHOSE, $, cssUrl, toast} = c;
 const Data = () => RhythiaX.ExodusData;
 const {mapTile, pager, av, morph} = RhythiaX.ExodusKit;
-const Cards = () => RhythiaX.ExodusSkinCards;
+const Cards = RhythiaX.ExodusSkinCards;
 const sig = {signal: ac.signal};
 
 // Each tab keeps what it showed, so going back to it paints at once.
@@ -24,7 +23,7 @@ const T = {
   inv: {data: null, err: '', sel: null, hue: null, saving: '', seq: 0},
 };
 // A page number button of these tabs; the profile's own [data-page] belongs to its score list.
-const tabPager = (p, pages, range) => pager(p, pages, '', range).replace(/data-page=/g, 'data-tpage=');
+const tabPager = (p, pages, range) => pager(p, pages, range).replace(/data-page=/g, 'data-tpage=');
 // A load that failed with nothing saved to show: the error and Try again, never an empty state, which would say the
 // player has nothing there.
 const failed = (what, err, tab) => `<div class="empty pt-empty"><b>The ${what} did not load</b>${esc(err)}<div class="pt-emptyact"><button class="btn" type="button" data-tab-retry="${tab}">Try again</button></div></div>`;
@@ -70,23 +69,21 @@ async function loadMaps() {
 
 /* ── Skins ── */
 function skinsBody() {
-  const t = T.skins, d = t.data, types = Cards()?.TYPES || [], one = (types.find(x => x[0] === t.type) || ['', '', 'asset'])[2];
-  if (!Cards()) return '<div class="empty pt-empty"><b>Skins are switched off</b>Turn the Skins page on in the popup to see them here.</div>';
-  if (!Cards().noticeOk()) return Cards().NOTICE;
+  const t = T.skins, d = t.data, one = (Cards.TYPES.find(x => x[0] === t.type) || ['', '', 'asset'])[2];
+  if (!Cards.noticeOk()) return Cards.NOTICE;
   if (t.err && !d) return failed('skins', t.err, 'skins');
   if (!d) return `<div class="v-skins ${t.type === 'rhs' ? 'rhs' : ''}">${skeleton(4, t.type === 'rhs' ? '4/4.1' : '4/5.6')}</div>`;
   if (!d.assets.length) return `<div class="empty pt-empty"><b>No ${esc(one)}s shared</b>${OWN ? `Skins you share on Rhythia show here.<div class="pt-emptyact"><a class="btn" href="/skins">Share a ${esc(one)}</a></div>` : `${esc(U.username)} has not shared any ${esc(one)}s.`}</div>`;
-  return `<div class="v-skins ${t.type === 'rhs' ? 'rhs' : ''} ${t.anim ? 'anim' : ''} ${t.busy ? 'busy' : ''}">${d.assets.map((a, i) => Cards().card(a, i, {open: false, by: false})).join('')}</div>${tabPager(t.page, Math.ceil(d.total / d.perPage), {perPage: d.perPage, total: d.total, noun: 'uploads'})}`;
+  return `<div class="v-skins ${t.type === 'rhs' ? 'rhs' : ''} ${t.anim ? 'anim' : ''} ${t.busy ? 'busy' : ''}">${d.assets.map((a, i) => Cards.card(a, i, {open: false, by: false})).join('')}</div>${tabPager(t.page, Math.ceil(d.total / d.perPage), {perPage: d.perPage, total: d.total, noun: 'uploads'})}`;
 }
 function skinsHtml() {
-  const t = T.skins, types = (Cards()?.TYPES || []).map(([k, l]) => [k, l, t.counts?.[k]]);
+  const t = T.skins, types = Cards.TYPES.map(([k, l]) => [k, l, t.counts?.[k]]);
   const all = t.counts ? Object.values(t.counts).reduce((a, n) => a + (n || 0), 0) : null;
   return `<div class="sec-head"><div><h2>${OWN ? 'Your skins' : 'Skins'}${all == null ? '' : ` <span class="cap num">${fmt(all)}</span>`}</h2><p class="lede">${OWN ? 'Skins and game assets you shared.' : `Skins and game assets ${esc(U.username)} shared.`}</p></div>
     <div class="right">${segs('pskins', types, t.type, 'data-ps-type')}<a class="btn mini" href="/skins?owner=${esc(U.id)}${t.type === 'rhs' ? '' : `&type=${esc(t.type)}`}">Open in Skins</a></div></div><div id="pt-body">${skinsBody()}</div>`;
 }
 async function loadSkins() {
   const t = T.skins, seq = ++t.seq, {type, page} = t;
-  if (!Cards()) return draw();
   const snap = await Data().playerSkinsSnapshot(U.id, type, page).catch(() => null);
   if (seq !== t.seq || ac.signal.aborted) return;
   if (snap) t.data = snap;
@@ -105,11 +102,11 @@ async function loadSkins() {
 // The counts on the kind tabs. Opened on an empty RHS list, the tab moves to the first kind the player shared.
 async function skinCounts() {
   const t = T.skins;
-  if (t.counts || !Cards()) return;
+  if (t.counts) return;
   const counts = await Data().skinCounts({search: '', owner: String(U.id)}, ac.signal).catch(() => null);
   if (!counts || ac.signal.aborted) return;
   t.counts = counts;
-  const first = (Cards().TYPES || []).find(([k]) => counts[k] > 0)?.[0];
+  const first = Cards.TYPES.find(([k]) => counts[k] > 0)?.[0];
   if (!t.picked && !counts[t.type] && first && first !== t.type) { t.type = first; t.page = 1; t.data = null; t.anim = true; loadSkins(); }
   else draw();
 }
@@ -199,7 +196,7 @@ async function loadInv() {
 }
 async function equip(off) {
   const t = T.inv, inv = t.data, it = inv?.items.find(x => x.id === t.sel) || inv?.items[0];
-  if (!it?.slot || t.saving || !ctx.actions?.equip) return;
+  if (!it?.slot || t.saving) return;
   t.saving = off ? 'unequip' : 'equip'; redrawDetail();
   const color = it.slot === 'nameColor' ? tint(t.hue ?? hueOf(inv.equipables?.nameColor?.color)) : undefined;
   try {
@@ -224,7 +221,7 @@ function draw() {
   const el = $('#ptab');
   if (!el || !has(S.section)) return;
   morph(el, HTML[S.section]());
-  c.inks?.();
+  c.inks();
 }
 const html = sec => `<section class="container section reveal" id="ptab" aria-label="${esc(sec)}">${HTML[sec]()}</section>`;
 // A tab was opened: what it has is shown at once and refreshed.
@@ -247,12 +244,12 @@ R.addEventListener('click', e => {
     t.page = Number(d.tpage); t.anim = true; toTop();
     return S.section === 'maps' ? loadMaps() : loadSkins();
   }
-  if (d.copy) { Cards()?.copyShare(d.copy, toast); return; }
-  if ('notice' in d) { Cards().acceptNotice(); const body = $('#pt-body'); if (body) body.innerHTML = skinsBody(); return; }
+  if (d.copy) { Cards.copyShare(d.copy, toast); return; }
+  if ('notice' in d) { Cards.acceptNotice(); const body = $('#pt-body'); if (body) body.innerHTML = skinsBody(); return; }
   if (d.invItem) { if (T.inv.sel === d.invItem) return; T.inv.sel = d.invItem; T.inv.hue = null; R.querySelectorAll('[data-inv-item]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.invItem === d.invItem))); return redrawDetail(); }
   if ('invEquip' in d) return equip(false);
   if ('invUnequip' in d) return equip(true);
-  if ('invName' in d) return ctx.account ? ctx.account() : toast('Open Settings in the header to change your name.');
+  if ('invName' in d) return ctx.account();
   if ('tabRetry' in d) return {maps: loadMaps, skins: loadSkins, inv: loadInv}[d.tabRetry]();
 }, sig);
 // Dragging the tint updates the preview and the slider's thumb without drawing the panel again.

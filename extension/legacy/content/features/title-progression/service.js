@@ -45,14 +45,14 @@ RhythiaX.TitleProgression = RhythiaX.TitleProgression || {};
     }
 
     // 1. Search for aria-label or role attribute
-    const viewGroup = root.querySelector?.('[aria-label="Title progression view"], [aria-label*="Title progression" i]');
+    const viewGroup = root.querySelector('[aria-label="Title progression view"], [aria-label*="Title progression" i]');
     if (viewGroup) {
       const outer = resolveOuterCard(viewGroup);
       if (outer) return outer;
     }
 
     // 2. Search leaf text nodes matching "Title progression"
-    const candidates = Array.from(root.querySelectorAll?.('div, h2, h3, h4, span, p') || []);
+    const candidates = Array.from(root.querySelectorAll('div, h2, h3, h4, span, p'));
     for (const el of candidates) {
       const text = (el.textContent || '').trim().toLowerCase();
       if (text === 'title progression') {
@@ -66,7 +66,7 @@ RhythiaX.TitleProgression = RhythiaX.TitleProgression || {};
 
   // The "View progression" / "Hide progression" button of the folding card.
   function progressionToggle(root) {
-    return Array.from(root?.querySelectorAll?.('button[aria-expanded]') || [])
+    return Array.from(root?.querySelectorAll('button[aria-expanded]') || [])
       .find(b => /\bprogression\b/i.test(b.textContent || '')) || null;
   }
 
@@ -103,7 +103,7 @@ RhythiaX.TitleProgression = RhythiaX.TitleProgression || {};
       const directChildren = Array.from(cardElement.children).filter(ch => ch !== host);
       for (const ch of directChildren) {
         const text = (ch.textContent || '').toLowerCase();
-        const hasButtons = ch.querySelector?.('button');
+        const hasButtons = ch.querySelector('button');
         if (!nativeHeader && (hasButtons || ch.className?.includes('justify-between') || (text.includes('progress') && text.includes('history')))) {
           nativeHeader = ch;
           nativeHeader.setAttribute('data-rhythiax-native-header', 'true');
@@ -121,13 +121,12 @@ RhythiaX.TitleProgression = RhythiaX.TitleProgression || {};
     return { nativeHeader, nativeBody, progressBtn, historyBtn };
   }
 
-  // The card is drawn from the player alone (rp, globalRank, created_at); callers that still pass the
-  // player's score sets as a third argument have it ignored.
+  // The card is drawn from the player alone (rp, globalRank, created_at).
   function mount(cardElement, playerData) {
     if (!cardElement) return false;
-    const showProgression = RhythiaX.isModuleOptionEnabled ? RhythiaX.isModuleOptionEnabled('titleProgression', 'showProgression') : true;
-    const showHistory = RhythiaX.isModuleOptionEnabled ? RhythiaX.isModuleOptionEnabled('titleProgression', 'showHistory') : true;
-    const isModuleOn = RhythiaX.isModuleEnabled ? RhythiaX.isModuleEnabled('titleProgression') : true;
+    const showProgression = RhythiaX.isModuleOptionEnabled('titleProgression', 'showProgression');
+    const showHistory = RhythiaX.isModuleOptionEnabled('titleProgression', 'showHistory');
+    const isModuleOn = RhythiaX.isModuleEnabled('titleProgression');
 
     if (!isModuleOn || (!showProgression && !showHistory)) {
       unmount(cardElement);
@@ -189,13 +188,13 @@ RhythiaX.TitleProgression = RhythiaX.TitleProgression || {};
     } catch (_) {}
   }
   function currentId() {
-    return String(RhythiaX.PageRouteContext?.playerId?.() || (typeof location === 'undefined' ? [] : location.pathname.match(/\/player\/(\d+)/) || [])[1] || '');
+    return RhythiaX.PageRouteContext.playerId();
   }
-  const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   // What #30 has, for players past 10,000 RP: one leaderboard page, which api.js keeps for ten minutes and shares
   // while it is on its way.
   function askP30(rp) {
-    if (!(rp > 10000) || typeof RhythiaX.fetchLeaderboardPlaces !== 'function') return Promise.resolve(0);
+    if (!(rp > 10000)) return Promise.resolve(0);
     return RhythiaX.fetchLeaderboardPlaces([30]).then(rows => Number(rows?.[0]?.skill_points) || 0, () => 0);
   }
   const easeOut = u => 1 - Math.pow(1 - u, 4);
@@ -207,7 +206,7 @@ RhythiaX.TitleProgression = RhythiaX.TitleProgression || {};
   // the end of the move.
   function playBar(host, id) {
     barObserver?.disconnect(); barObserver = null;
-    const el = host.querySelector?.('.rhythiax-track');
+    const el = host.querySelector('.rhythiax-track');
     if (!el) return;
     const T = View;
     const to = Number(el.dataset.rp) || 0, rank = Number(el.dataset.rank) || 0;
@@ -242,7 +241,6 @@ RhythiaX.TitleProgression = RhythiaX.TitleProgression || {};
         requestAnimationFrame(step);
       });
     };
-    if (typeof IntersectionObserver !== 'function') { go(); return; }
     barObserver = new IntersectionObserver(entries => {
       if (!entries.some(e => e.isIntersecting)) return;
       barObserver.disconnect(); barObserver = null;
@@ -267,7 +265,7 @@ RhythiaX.TitleProgression = RhythiaX.TitleProgression || {};
     if (foldObserver?.target === fold) return;
     foldObserver?.observer.disconnect();
     foldObserver = null;
-    if (!fold || typeof MutationObserver === 'undefined') return;
+    if (!fold) return;
     const observer = new MutationObserver(() => {
       const card = activeState.mountTarget;
       if (!card || !card.contains(fold)) return;
@@ -284,8 +282,8 @@ RhythiaX.TitleProgression = RhythiaX.TitleProgression || {};
     const historyContainer = cardElement.querySelector('.rhythiax-title-history-container');
     const host = cardElement.querySelector('.rhythiax-title-progression-host');
 
-    const showProgression = RhythiaX.isModuleOptionEnabled ? RhythiaX.isModuleOptionEnabled('titleProgression', 'showProgression') : true;
-    const showHistory = RhythiaX.isModuleOptionEnabled ? RhythiaX.isModuleOptionEnabled('titleProgression', 'showHistory') : true;
+    const showProgression = RhythiaX.isModuleOptionEnabled('titleProgression', 'showProgression');
+    const showHistory = RhythiaX.isModuleOptionEnabled('titleProgression', 'showHistory');
 
     const { nativeHeader, nativeBody, progressBtn, historyBtn } = getNativeElements(cardElement);
 
@@ -296,79 +294,40 @@ RhythiaX.TitleProgression = RhythiaX.TitleProgression || {};
       nativeHeader.style.display = 'none';
     }
 
-    if (view === 'map') {
-      if (showProgression) {
-        // Show Reimagined Adventure Map
-        if (mapContainer) {
-          mapContainer.style.display = 'block';
-          mapContainer.classList?.remove?.('rhythiax-view-fade-in');
-          if (typeof mapContainer.offsetWidth !== 'undefined') void mapContainer.offsetWidth;
-          mapContainer.classList?.add?.('rhythiax-view-fade-in');
-        }
-
-        if (historyContainer) historyContainer.style.display = 'none';
-        host?.classList?.remove?.('rhythiax-show-native-body');
-
-        // Hide native siblings
-        Array.from((host?.parentElement || cardElement).children).forEach(ch => {
-          if (ch === host) return;
-          ch.setAttribute('data-rhythiax-native-hidden', 'true');
-          ch.style.display = 'none';
-        });
-      } else {
-        // Fallback: Display native Rhythia progress bars
-        if (mapContainer) mapContainer.style.display = 'none';
-        if (historyContainer) historyContainer.style.display = 'none';
-        host?.classList?.add?.('rhythiax-show-native-body');
-
-        if (progressBtn) {
-          try { progressBtn.click(); } catch (_) {}
-        }
-        if (nativeBody) {
-          nativeBody.removeAttribute('data-rhythiax-native-hidden');
-          nativeBody.style.display = '';
-          nativeBody.classList?.remove?.('rhythiax-view-fade-in');
-          if (typeof nativeBody.offsetWidth !== 'undefined') void nativeBody.offsetWidth;
-          nativeBody.classList?.add?.('rhythiax-view-fade-in');
-        }
-      }
-    } else if (view === 'history') {
-      if (showHistory) {
-        // Show Reimagined History Chart
-        if (historyContainer) {
-          historyContainer.style.display = 'block';
-          historyContainer.classList?.remove?.('rhythiax-view-fade-in');
-          if (typeof historyContainer.offsetWidth !== 'undefined') void historyContainer.offsetWidth;
-          historyContainer.classList?.add?.('rhythiax-view-fade-in');
-        }
-
-        if (mapContainer) mapContainer.style.display = 'none';
-        host?.classList?.remove?.('rhythiax-show-native-body');
-
-        // Hide native siblings
-        Array.from((host?.parentElement || cardElement).children).forEach(ch => {
-          if (ch === host) return;
-          ch.setAttribute('data-rhythiax-native-hidden', 'true');
-          ch.style.display = 'none';
-        });
-      } else {
-        // Fallback: Display native Rhythia history chart
-        if (mapContainer) mapContainer.style.display = 'none';
-        if (historyContainer) historyContainer.style.display = 'none';
-        host?.classList?.add?.('rhythiax-show-native-body');
-
-        if (historyBtn) {
-          try { historyBtn.click(); } catch (_) {}
-        }
-        if (nativeBody) {
-          nativeBody.removeAttribute('data-rhythiax-native-hidden');
-          nativeBody.style.display = '';
-          nativeBody.classList?.remove?.('rhythiax-view-fade-in');
-          if (typeof nativeBody.offsetWidth !== 'undefined') void nativeBody.offsetWidth;
-          nativeBody.classList?.add?.('rhythiax-view-fade-in');
-        }
-      }
+    if (view !== 'map' && view !== 'history') return;
+    const mine = view === 'map' ? mapContainer : historyContainer;
+    const other = view === 'map' ? historyContainer : mapContainer;
+    if (other) other.style.display = 'none';
+    if (view === 'map' ? showProgression : showHistory) {
+      if (mine) fadeIn(mine, 'block');
+      host?.classList.remove('rhythiax-show-native-body');
+      // Hide native siblings
+      Array.from((host?.parentElement || cardElement).children).forEach(ch => {
+        if (ch === host) return;
+        ch.setAttribute('data-rhythiax-native-hidden', 'true');
+        ch.style.display = 'none';
+      });
+      return;
     }
+    // Ours is off: Rhythia's own progress bars or history chart, on its own tab.
+    if (mine) mine.style.display = 'none';
+    host?.classList.add('rhythiax-show-native-body');
+    const tab = view === 'map' ? progressBtn : historyBtn;
+    if (tab) {
+      try { tab.click(); } catch (_) {}
+    }
+    if (nativeBody) {
+      nativeBody.removeAttribute('data-rhythiax-native-hidden');
+      fadeIn(nativeBody, '');
+    }
+  }
+
+  // Shows a view and plays its fade from the start.
+  function fadeIn(el, display) {
+    el.style.display = display;
+    el.classList.remove('rhythiax-view-fade-in');
+    void el.offsetWidth;
+    el.classList.add('rhythiax-view-fade-in');
   }
 
   function setupTabListeners(component, cardElement) {
@@ -476,11 +435,11 @@ RhythiaX.TitleProgression = RhythiaX.TitleProgression || {};
     // 2. Restore all direct children (and those of the folding part)
     const fold = foldContent(cardElement);
     [...cardElement.children, ...(fold ? fold.children : [])].forEach(ch => {
-      ch.removeAttribute?.('data-rhythiax-native-header');
-      ch.removeAttribute?.('data-rhythiax-native-body');
-      ch.removeAttribute?.('data-rhythiax-native-hidden');
+      ch.removeAttribute('data-rhythiax-native-header');
+      ch.removeAttribute('data-rhythiax-native-body');
+      ch.removeAttribute('data-rhythiax-native-hidden');
       ch.style.display = '';
-      ch.style.removeProperty?.('display');
+      ch.style.removeProperty('display');
     });
 
     activeState.mountTarget = null;
@@ -495,36 +454,34 @@ RhythiaX.TitleProgression = RhythiaX.TitleProgression || {};
       unmount(activeState.mountTarget);
     }
     // Also clear any detached or dangling hosts and unhide native siblings
-    if (typeof document !== 'undefined') {
-      document.querySelectorAll?.('.rhythiax-title-progression-host').forEach(h => {
-        const parent = h.parentElement;
-        h.remove();
-        if (parent) {
-          Array.from(parent.children).forEach(ch => {
-            ch.removeAttribute?.('data-rhythiax-native-header');
-            ch.removeAttribute?.('data-rhythiax-native-body');
-            ch.removeAttribute?.('data-rhythiax-native-hidden');
-            ch.style.display = '';
-            ch.style.removeProperty?.('display');
-          });
-        }
-      });
-      document.querySelectorAll?.('[data-rhythiax-native-hidden="true"]').forEach(el => {
-        el.removeAttribute('data-rhythiax-native-hidden');
-        el.style.display = '';
-        el.style.removeProperty?.('display');
-      });
-      document.querySelectorAll?.('[data-rhythiax-native-header="true"]').forEach(el => {
-        el.removeAttribute('data-rhythiax-native-header');
-        el.style.display = '';
-        el.style.removeProperty?.('display');
-      });
-      document.querySelectorAll?.('[data-rhythiax-native-body="true"]').forEach(el => {
-        el.removeAttribute('data-rhythiax-native-body');
-        el.style.display = '';
-        el.style.removeProperty?.('display');
-      });
-    }
+    document.querySelectorAll('.rhythiax-title-progression-host').forEach(h => {
+      const parent = h.parentElement;
+      h.remove();
+      if (parent) {
+        Array.from(parent.children).forEach(ch => {
+          ch.removeAttribute('data-rhythiax-native-header');
+          ch.removeAttribute('data-rhythiax-native-body');
+          ch.removeAttribute('data-rhythiax-native-hidden');
+          ch.style.display = '';
+          ch.style.removeProperty('display');
+        });
+      }
+    });
+    document.querySelectorAll('[data-rhythiax-native-hidden="true"]').forEach(el => {
+      el.removeAttribute('data-rhythiax-native-hidden');
+      el.style.display = '';
+      el.style.removeProperty('display');
+    });
+    document.querySelectorAll('[data-rhythiax-native-header="true"]').forEach(el => {
+      el.removeAttribute('data-rhythiax-native-header');
+      el.style.display = '';
+      el.style.removeProperty('display');
+    });
+    document.querySelectorAll('[data-rhythiax-native-body="true"]').forEach(el => {
+      el.removeAttribute('data-rhythiax-native-body');
+      el.style.display = '';
+      el.style.removeProperty('display');
+    });
     activeState.player = null;
     activeState.mountTarget = null;
     activeState.view = 'map';

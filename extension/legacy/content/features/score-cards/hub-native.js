@@ -123,7 +123,7 @@ var RhythiaX = RhythiaX || {};
   }
 
   function hideNativeScoreSections() {
-    if (!RhythiaX.isModuleEnabled || !RhythiaX.isModuleEnabled('scoreCards')) {
+    if (!RhythiaX.isModuleEnabled('scoreCards')) {
       document.querySelectorAll('.rhythiax-native-score-section-hidden').forEach(el => {
         el.classList.remove('rhythiax-native-score-section-hidden');
         el.style.removeProperty('display');
@@ -149,7 +149,7 @@ var RhythiaX = RhythiaX || {};
     }
 
     // Also hide any section container that hosts native score cards or score skeletons
-    const nativeCards = RhythiaX.findScoreCards ? RhythiaX.findScoreCards() : [];
+    const nativeCards = RhythiaX.findScoreCards();
     for (const card of nativeCards) {
       if (card.closest('.rhythiax-scores-hub, .rhythiax-pinned-scores-section')) continue;
       const section = getSectionCard(card);

@@ -19,7 +19,7 @@ var RhythiaX = RhythiaX || {};
 (function () {
   'use strict';
 
-  if (RhythiaX.ClassicChristmas || !RhythiaX.Christmas || !RhythiaX.Season) return;
+  if (RhythiaX.ClassicChristmas) return;
   const html = document.documentElement;
   const SEASON_ATTR = 'data-rhythiax-season';
 
@@ -35,7 +35,7 @@ var RhythiaX = RhythiaX || {};
     return { left: r.left + (parseFloat(s.paddingLeft) || 0), right: r.right - (parseFloat(s.paddingRight) || 0) };
   }
   const pageColour = () => RhythiaX.Colour.parseColour(getComputedStyle(html).getPropertyValue('--rhythiax-page-bg')) || '#120b1c';
-  const showing = () => !RhythiaX.exodusShowing?.() && !RhythiaX.ClassicIdle?.isSuspended?.() && Boolean(document.body);
+  const showing = () => !RhythiaX.exodusShowing() && !RhythiaX.ClassicIdle.isSuspended() && Boolean(document.body);
 
   // Square avatars of players (Rhythia names their files user-avatar-…), from 28 to 220 px.
   // Whose: the player a link around it leads to; else the one player its row links to (Home's Top 3 players, a clan's
@@ -60,7 +60,7 @@ var RhythiaX = RhythiaX || {};
       return r.width >= 28 && r.width <= 220 && Math.abs(r.width - r.height) < 3;
     }).map(img => {
       const id = idOf(img);
-      return { el: img.parentElement?.matches('span.overflow-hidden') ? img.parentElement : img, id, rich: RhythiaX.getCachedUserProfile?.(id)?.verified === true };
+      return { el: img.parentElement?.matches('span.overflow-hidden') ? img.parentElement : img, id, rich: RhythiaX.getCachedUserProfile(id)?.verified === true };
     });
   }
 
@@ -94,11 +94,11 @@ html[${SEASON_ATTR}] #root footer > div > svg{display:none!important}`;
       pins: { find: avatars, top: () => bar()?.getBoundingClientRect().bottom || 0 },
       theme: { model: RhythiaX.ClassicThemes, name: 'classic' },
       // The companion comes and goes with the event (content/features/companion/service.js).
-      onLive: live => { html.toggleAttribute(SEASON_ATTR, Boolean(live)); RhythiaX.ClassicCompanion?.sync(); },
+      onLive: live => { html.toggleAttribute(SEASON_ATTR, Boolean(live)); RhythiaX.ClassicCompanion.sync(); },
     });
     RhythiaX.ClassicChristmas = xm;
-    RhythiaX.ClassicIdle?.onSuspend?.(() => xm.refresh());
-    RhythiaX.ClassicIdle?.onResume?.(() => xm.refresh());
+    RhythiaX.ClassicIdle.onSuspend(() => xm.refresh());
+    RhythiaX.ClassicIdle.onResume(() => xm.refresh());
     // Another page (Mixed picks another scene): content/bootstrap/route-observer.js calls xm.page(), and after each
     // batch of page changes mutated(): Rhythia draws its top bar, and the row in it, after the page starts (drawn
     // again once it is there), and avatars come and go.

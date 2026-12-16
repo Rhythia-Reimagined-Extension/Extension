@@ -15,17 +15,14 @@ const ICONS = RhythiaX.ExodusAssets.titleIcons;
 const ac = new AbortController(), sig = {signal: ac.signal};
 const U = D.profile;
 // The helpers every Exodus view shares (core/kit.js).
-const {SITE, esc, fmt, REDUCED, TITLES} = RhythiaX.ExodusKit;
-const COUNTRY = (() => { try { return new Intl.DisplayNames(['en'], {type: 'region'}).of(U.flag) || U.flag; } catch (e) { return U.flag; } })();
+const {SITE, esc, fmt, REDUCED, TITLES, ico, cssUrl} = RhythiaX.ExodusKit;
+const COUNTRY = RhythiaX.ExodusKit.countryName(U.flag);
 const $ = s => R.querySelector(s);
-// A complete url("…") token, safe inside a style attribute (core/kit.js).
-const cssUrl = x => RhythiaX.ExodusKit.cssUrl(x);
 const sgn = (n, d = 0, u = '') => n > 0 ? `+${fmt(n, d)}${u}` : n < 0 ? `−${fmt(-n, d)}${u}` : '±0' + u;
 // A rank move in places, positive when the player climbed: ▲ up, ▼ down, as the hero and the leaderboards show it,
 // so a smaller rank number never reads as a minus.
 const mv = n => n > 0 ? `▲ ${fmt(n)}` : n < 0 ? `▼ ${fmt(-n)}` : '±0';
 const tone = n => n > 0 ? 'up' : n < 0 ? 'down' : 'flat';
-const ico = id => `<svg class="ico" aria-hidden="true"><use href="#i-${id}"/></svg>`;
 const NOW = new Date(D.fetchedAt).getTime();
 const ago = iso => {
   const s = Math.max(0, (NOW - new Date(iso).getTime()) / 1000);
@@ -64,7 +61,7 @@ const artAsked = new Set([...D.pinned, ...MODES.normal.top, ...MODES.normal.reig
 // whole: a mode's lists, whose art the intro and the stats show too; else only a page of a score list.
 function wantArt(list, whole = false) {
   const ids = [...new Set(list.filter(s => !s.img && !artAsked.has(s.songId)).map(s => s.songId))];
-  if (!ids.length || !ctx.moreMeta) return;
+  if (!ids.length) return;
   ids.forEach(id => artAsked.add(id));
   ctx.moreMeta(ids).then(meta => { if (!ac.signal.aborted && meta && Object.keys(meta).length) updateMeta(meta, whole); }, () => {});
 }
@@ -175,12 +172,15 @@ function placeInks() {
 }
 
 /* ── Reveal on scroll (once) and count-up for first paint ── */
-const io = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => {
+const io = new IntersectionObserver(es => es.forEach(e => {
   if (!e.isIntersecting) return;
   e.target.classList.add('in'); io.unobserve(e.target);
   e.target.querySelectorAll('[data-count]').forEach(countUp);
-}), {rootMargin: '0px 0px -10% 0px'}) : null;
-function watch(root) { root.querySelectorAll('.reveal:not(.in)').forEach(el => io && !ctx.quiet ? io.observe(el) : el.classList.add('in')); }
+}), {rootMargin: '0px 0px -10% 0px'});
+function watch(root) { root.querySelectorAll('.reveal:not(.in)').forEach(el => ctx.quiet ? el.classList.add('in') : io.observe(el)); }
+// A supporter's ring and hearts rest while the hero is off screen, and move again a little before it is back.
+const heroIo = new IntersectionObserver(([e]) => e.target.classList.toggle('away', !e.isIntersecting), {rootMargin: '200px 0px'});
+heroIo.observe($('#hero'));
 function countUp(el) {
   const to = Number(el.dataset.count), d = Number(el.dataset.d || 0), pre = el.dataset.pre || '', suf = el.dataset.suf || '';
   delete el.dataset.count;
@@ -189,7 +189,7 @@ function countUp(el) {
   const step = t => { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 4); el.textContent = pre + fmt(to * e, d) + suf; if (k < 1) requestAnimationFrame(step); };
   requestAnimationFrame(step);
 }
-const counter = (v, d = 0, pre = '', suf = '') => `<span data-count="${v}" data-d="${d}" data-pre="${pre}" data-suf="${suf}">${pre}${fmt(v, d)}${suf}</span>`;
+const counter = (v, d = 0, pre = '', suf = '') => `<span data-count="${Number(v)}" data-d="${d}" data-pre="${pre}" data-suf="${suf}">${pre}${fmt(v, d)}${suf}</span>`;
 
 /* ── The player's text and pinned scores (the intro, the editor and the actions use them) ── */
 // The pinned scores in pin order, from every list this profile has.
@@ -354,8 +354,7 @@ function renderHero(first) {
 function alignName() {
   const name = $('#hero .name'), text = name?.firstChild;
   if (!text || text.nodeType !== 3 || !text.textContent.trim()) return;
-  const cs = getComputedStyle(name), c = document.createElement('canvas').getContext?.('2d');
-  if (!c?.measureText) return;
+  const cs = getComputedStyle(name), c = document.createElement('canvas').getContext('2d');
   c.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
   const m = c.measureText(text.textContent), r = document.createRange();
   r.selectNodeContents(text);
@@ -364,7 +363,7 @@ function alignName() {
   const base = line.top + m.fontBoundingBoxAscent, mid = base + (m.actualBoundingBoxDescent - m.actualBoundingBoxAscent) / 2;
   name.parentElement.style.setProperty('--name-mid', `${(mid - (box.top + box.height / 2)).toFixed(1)}px`);
 }
-document.fonts?.ready?.then(() => { if (!ac.signal.aborted) alignName(); });
+document.fonts.ready.then(() => { if (!ac.signal.aborted) alignName(); });
 addEventListener('resize', alignName, sig);
 // Another game mode: the rank box keeps its size (pages/profile-hero.js sizes it for every mode) and the numbers
 // rise into place.
@@ -389,7 +388,7 @@ function renderScores(anim, keepFocus) {
 }
 // After a filter or the order changes: the bar redrawn as it is, the rows coming in.
 function refilter() { renderScores(false); const b = $('#score-body'); if (b) b.innerHTML = scoreBody(true); }
-function refreshIntro() { const el = $('#intro'); if (!el) return; el.classList.add('in'); morph.outer(el, intro()); c.title?.mount(); foldBio(); }
+function refreshIntro() { const el = $('#intro'); if (!el) return; el.classList.add('in'); morph.outer(el, intro()); c.title.mount(); foldBio(); }
 // A bio taller than the fold shows Show more; pictures in it can change that once they load.
 // The showcase (Top play and the items) then goes under the shorter of About and the title, so neither column
 // leaves an empty space beside the other.
@@ -410,7 +409,7 @@ function renderBody() {
   put($('#body'), html + '<div style="height:96px"></div>', !soft);
   renderStats(); renderRp(); renderScores();
   if (tabs.has(S.section)) { inks(); tabs.open(S.section); }
-  watch($('#body')); c.title?.mount(); foldBio();
+  watch($('#body')); c.title.mount(); foldBio();
 }
 function renderRp() { const el = $('#rp'); if (el) put(el, rpChart()); const n = $('#near'); if (n) { const h = nearSection(); n.hidden = !h; put(n, h); } }
 // Profile and Scores are two addresses on Rhythia; the other tabs stay on the profile's.
@@ -422,7 +421,7 @@ function setSection(sec, push) {
   const path = `/player/${U.id}${sec === 'scores' ? '/scores' : ''}`, q = new URLSearchParams();
   if (sec !== 'scores' && sec !== 'profile') q.set('tab', sec);
   if (S.mode !== 'normal') q.set('mode', S.mode);
-  if (push && location.pathname.replace(/\/$/, '') !== path) ctx.go?.(path + (q.toString() ? `?${q}` : ''));
+  if (push && location.pathname.replace(/\/$/, '') !== path) ctx.go(path + (q.toString() ? `?${q}` : ''));
   else writeView();
 }
 
@@ -581,7 +580,7 @@ const onlineOffer = text => `<div class="online-offer"><span>${text}</span><butt
 RhythiaX.ExodusData.historyAllowed().then(async ok => {
   if (ok || ac.signal.aborted) return;
   S.offline = true;
-  S.basic = (await RhythiaX.MapKindsBasic?.enabled?.()) === true;
+  S.basic = await RhythiaX.MapKindsBasic.enabled();
   if (!ac.signal.aborted) { renderStats(); renderRp(); }
 }, () => {});
 const c = {R, D, ctx, ac, U, ICONS, SITE, esc, fmt, REDUCED, TITLES, COUNTRY, $, cssUrl, sgn, mv, tone, ico, ago, utc, dm, onlineOffer,
@@ -621,7 +620,7 @@ R.addEventListener('click', e => {
   if (d.menu) return d.menu === 'profile' ? openMore(t) : openMenu(t, d.menu);
   if (t.hasAttribute('data-report')) return openReport();
   if (t.hasAttribute('data-report-close')) return $('#cmp').close();
-  if (t.hasAttribute('data-copy-profile')) { closeMenu(); const url = `https://www.rhythia.com/player/${U.id}`; navigator.clipboard?.writeText(url).then(() => toast('Profile link copied.'), () => toast(url)); return; }
+  if (t.hasAttribute('data-copy-profile')) { closeMenu(); const url = `https://www.rhythia.com/player/${U.id}`; navigator.clipboard.writeText(url).then(() => toast('Profile link copied.'), () => toast(url)); return; }
   // Online history from a page that needs it: the same choice as the card (shared/community-consent.js), and the
   // shell draws the profile again with it.
   if ('online' in d) { RhythiaX.ExodusKit.turnOnline(t, e, toast, null, ac.signal); return; }
@@ -699,7 +698,7 @@ R.addEventListener('click', e => {
   if (d.page) { S.page = Number(d.page); $('#score-body').innerHTML = scoreBody(true); const el = $('#scores'); scrollTo({top: el.getBoundingClientRect().top + scrollY - 72, behavior: REDUCED ? 'auto' : 'smooth'}); }
 }, sig);
 R.addEventListener('submit', e => { if (e.target.id === 'rp-form') { e.preventDefault(); sendReport(); } }, sig);
-$('#cmp')?.addEventListener('close', e => e.target.classList.remove('rp-dlg'), sig);
+$('#cmp').addEventListener('close', e => e.target.classList.remove('rp-dlg'), sig);
 R.addEventListener('input', e => {
   if (e.target.id === 'rp-note') report.note = e.target.value;
   if (e.target.id === 'bio-input') { S.draft.bio = e.target.value; $('#bio-count').textContent = `${fmt(e.target.value.length)} / 10,000`; }
@@ -730,12 +729,6 @@ document.addEventListener('keydown', e => {
   if (e.key === '/' && onPage && !e.ctrlKey && !e.metaKey && !e.altKey && !tgt.isContentEditable && !tgt.closest?.('input, textarea, select, [contenteditable]')) { const q = $('#q'); if (q) { e.preventDefault(); q.focus(); } }
 }, sig);
 addEventListener('resize', () => inks(), sig);
-R.addEventListener('error', e => {
-  const img = e.target;
-  if (img?.tagName !== 'IMG' || !img.dataset.fb) return;
-  const el = document.createElement('b');
-  el.textContent = img.alt; img.replaceWith(el);
-}, {capture: true, signal: ac.signal});
 R.addEventListener('mousedown', e => { if (e.target.closest('#suggest')) e.preventDefault(); }, sig);
 R.addEventListener('load', e => { if (e.target?.closest?.('.bio')) foldBio(); }, {capture: true, signal: ac.signal});
 addEventListener('resize', foldBio, sig);
@@ -760,7 +753,7 @@ if (!ctx.quiet) $('#hero .hero')?.classList.add('enter');
 wantMeta(S.mode);
 // Report profile visits (the popup's switch, off unless turned on): this player's history starts being kept
 // (shared/visit-report.js checks the choice and sends each player at most once an hour). A quiet refresh is the same visit.
-if (!ctx.quiet) RhythiaX.reportVpsPlayerVisit?.(U.id);
+if (!ctx.quiet) RhythiaX.reportVpsPlayerVisit(U.id);
 // ?friends (the account menu's Friends, Rhythia's /friends): the owner's friends window opens, and the word leaves
 // the address so a reload does not open it again.
 function friendsFromUrl() {
@@ -774,7 +767,7 @@ friendsFromUrl();
 return {
   state: () => Object.fromEntries(VIEW_KEYS.map(k => [k, S[k]])),
   // Safe to swap in fresh data only while nothing is open or half-done.
-  idle: () => !S.editing && !S.busy && !c.title?.busy() && !R.querySelector('dialog[open], .menu, #faq') && !R.activeElement?.matches?.('input, textarea, select'),
+  idle: () => !S.editing && !S.busy && !c.title.busy() && !R.querySelector('dialog[open], .menu, #faq') && !R.activeElement?.matches?.('input, textarea, select'),
   relayout: () => inks(),
   // The address moved between the profile and its scores page: switch in place, no reload.
   // The tab and mode come from the address too (urlView): a link or Back to ?tab=inventory opens that tab.
@@ -792,11 +785,11 @@ return {
     setHistory(list);
     renderHero();
     // The Title panel's 30 days come from it too; a panel still moving picks it up when it stops.
-    if (!c.title?.busy()) refreshIntro();
+    if (!c.title.busy()) refreshIntro();
     if (!R.querySelector('#stats .faq')) renderStats();
   },
   destroy() {
-    ac.abort(); io?.disconnect(); closeMenu(); hideTip(); clearTimeout(unfriendTimer);
+    ac.abort(); io.disconnect(); heroIo.disconnect(); $('#hero').classList.remove('away'); closeMenu(); hideTip(); clearTimeout(unfriendTimer);
     R.querySelectorAll('dialog[open]').forEach(dl => dl.close());
   },
 };

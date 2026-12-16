@@ -209,12 +209,12 @@ RhythiaX.ChristmasDecor = (function () {
   function table(o) {
     if (!o || o.decor === 'off') return Array(SLOTS).fill('');
     if (o.decor !== 'mix') return Array(SLOTS).fill(o.decor);
-    const ids = ORDER.filter(d => WEIGHT[o.mix?.[d]] ?? 2), total = ids.reduce((n, d) => n + (WEIGHT[o.mix?.[d]] ?? 2), 0);
+    const ids = ORDER.filter(d => WEIGHT[o.mix[d]]), total = ids.reduce((n, d) => n + WEIGHT[o.mix[d]], 0);
     const out = Array(SLOTS).fill('');
     if (!total) return out;
     // Each one's share of the slots, rounded down, then the slots left over to the largest remainders, so the shares
     // differ by at most one slot from what the weights give.
-    const exact = ids.map(d => SLOTS * (WEIGHT[o.mix?.[d]] ?? 2) / total), n = exact.map(Math.floor);
+    const exact = ids.map(d => SLOTS * WEIGHT[o.mix[d]] / total), n = exact.map(Math.floor);
     exact.map((e, i) => [e - n[i], i]).sort((a, b) => b[0] - a[0]).slice(0, SLOTS - n.reduce((a, b) => a + b, 0)).forEach(([, i]) => n[i]++);
     let k = 0;
     ids.forEach((d, i) => { for (let j = 0; j < n[i]; j++) out[SHUFFLED[k++]] = d; });

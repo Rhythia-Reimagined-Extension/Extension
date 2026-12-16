@@ -7,7 +7,7 @@ var RhythiaX = RhythiaX || {};
 // Runs fn once, a frame after Rhythia changes something under root (children, class or aria state),
 // or after timeoutMs when nothing changes. Used instead of trying again at fixed delays after a click.
 RhythiaX.afterNativeChange = function (root, fn, timeoutMs = 1000) {
-  if (!root || typeof MutationObserver === 'undefined') { fn(); return; }
+  if (!root) { fn(); return; }
   let done = false, frame = false;
   const finish = () => {
     if (done) return;
@@ -19,8 +19,7 @@ RhythiaX.afterNativeChange = function (root, fn, timeoutMs = 1000) {
   const observer = new MutationObserver(() => {
     if (frame) return;
     frame = true;
-    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(finish);
-    else setTimeout(finish, 0);
+    requestAnimationFrame(finish);
   });
   observer.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'aria-selected', 'aria-pressed', 'data-state'] });
   const timer = setTimeout(finish, timeoutMs);

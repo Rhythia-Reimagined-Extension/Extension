@@ -14,7 +14,7 @@ RhythiaX.apiAbortController = null;
 // Exodus shows the page while <html> has the class rhythiax-exodus. That class is the one signal Classic
 // reads from the other look; it never uses Exodus' globals or files.
 RhythiaX.exodusShowing = function () {
-  return typeof document !== 'undefined' && document.documentElement?.classList?.contains('rhythiax-exodus') === true;
+  return document.documentElement.classList.contains('rhythiax-exodus');
 };
 
 // Classic stays idle while Exodus shows the page. content/bootstrap/route-observer.js suspends and resumes
@@ -25,7 +25,7 @@ RhythiaX.ClassicIdle = (function () {
   const handlers = { suspend: [], resume: [] };
   function run(list) {
     list.forEach(fn => {
-      try { fn(); } catch (error) { RhythiaX.captureError?.(error, 'Classic suspend or resume step failed'); }
+      try { fn(); } catch (error) { RhythiaX.captureError(error, 'Classic suspend or resume step failed'); }
     });
   }
   return {

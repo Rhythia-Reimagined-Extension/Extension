@@ -24,15 +24,15 @@ RhythiaX.MapPage = (function () {
   const ICON = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-activity h-[18px] w-[18px] shrink-0 text-white" aria-hidden="true"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></svg>';
   const CHIP = 'rhythiax-map-type inline-flex h-[22px] shrink-0 items-center gap-1 whitespace-nowrap rounded-md border px-1.5 text-[11px] font-bold leading-none transition-colors text-white border-neutral-400/55 bg-neutral-700/65';
 
-  const esc = s => (RhythiaX.escapeHtml ? RhythiaX.escapeHtml(String(s)) : String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`));
-  const fmt = (v, d = 0) => Number(v).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+  const esc = s => RhythiaX.escapeHtml(String(s));
+  const fmt = RhythiaX.formatFixed;
 
   // One visit of a map page: its id, the service's answer (undefined while asked) and what is drawn.
   let visit = null;
   const mapId = () => window.location.pathname.match(/^\/maps\/(\d+)/)?.[1] || '';
 
   function cleanup() {
-    visit?.controller?.abort();
+    visit?.controller.abort();
     visit = null;
     document.querySelectorAll('.rhythiax-map-type, .rhythiax-map-plays').forEach(el => el.remove());
   }
@@ -109,17 +109,17 @@ RhythiaX.MapPage = (function () {
 
   // false while the page or the answer is not there yet; true once drawn (or when there is nothing to draw).
   function inject() {
-    if (RhythiaX.PageRouteContext?.type?.() !== 'map' || RhythiaX.ClassicIdle?.isSuspended?.()) return false;
+    if (RhythiaX.PageRouteContext.type() !== 'map' || RhythiaX.ClassicIdle.isSuspended()) return false;
     const id = mapId();
     if (!id) return true;
     if (visit?.id !== id) {
       cleanup();
-      const controller = typeof AbortController === 'function' ? new AbortController() : null;
+      const controller = new AbortController();
       visit = { id, controller, plays: undefined };
       const mine = visit;
-      Promise.resolve(RhythiaX.resolveBeatmapMeta?.(id, { signal: controller?.signal }))
-        .then(meta => (meta?.mapHash ? RhythiaX.fetchVpsMapPlays?.(meta.mapHash, id, controller?.signal) : null))
-        .then(p => { if (visit === mine) { mine.plays = p || null; RhythiaX.injected = false; RhythiaX.ContentLifecycle?.queueInject?.(0); } },
+      RhythiaX.resolveBeatmapMeta(id, { signal: controller.signal })
+        .then(meta => (meta?.mapHash ? RhythiaX.fetchVpsMapPlays(meta.mapHash, id, controller.signal) : null))
+        .then(p => { if (visit === mine) { mine.plays = p || null; RhythiaX.injected = false; RhythiaX.ContentLifecycle.queueInject(0); } },
           () => { if (visit === mine) mine.plays = null; });
       return false;
     }

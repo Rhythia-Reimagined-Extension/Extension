@@ -20,7 +20,7 @@ var RhythiaX = RhythiaX || {};
       // would read it as 0.
       const rawAcc = String(s.accuracy ?? '');
       const accVal = !/\d/.test(rawAcc) ? NaN
-        : RhythiaX.parseLocalizedNumber ? RhythiaX.parseLocalizedNumber(rawAcc) : parseFloat(rawAcc.replace('%', ''));
+        : RhythiaX.parseLocalizedNumber(rawAcc);
       return calculateGrade(accVal, p, m, s.fullCombo);
     }
     const accVal = typeof scoreOrAcc === 'number' ? scoreOrAcc : parseFloat(String(scoreOrAcc || '').replace('%', ''));
@@ -61,31 +61,12 @@ var RhythiaX = RhythiaX || {};
     }
   }
 
-  // Numbers and accuracy as the score card templates show them.
-  function formatNum(num) {
-    if (RhythiaX.formatNumber) return RhythiaX.formatNumber(num);
-    const n = Number(num);
-    return Number.isFinite(n) ? n.toLocaleString('en-US') : String(num ?? '');
-  }
-
+  // Accuracy as the score card templates show it.
   function formatAccuracy(acc) {
     if (acc == null || acc === '' || acc === '—' || /nan/i.test(String(acc))) return '—%';
     const cleaned = String(acc).replace('%', '').trim();
     const num = parseFloat(cleaned);
     return Number.isFinite(num) ? `${num.toFixed(2)}%` : '—%';
-  }
-
-  function formatDuration(lengthMs, speedMultiplier) {
-    const ms = Number(lengthMs);
-    if (!Number.isFinite(ms) || ms <= 0) return '';
-    let totalSeconds = ms / 1000;
-    const speed = parseFloat(speedMultiplier);
-    if (Number.isFinite(speed) && speed > 0 && Math.abs(speed - 1.0) > 0.001) {
-      totalSeconds = totalSeconds / speed;
-    }
-    const mins = Math.floor(totalSeconds / 60);
-    const secs = Math.floor(totalSeconds % 60);
-    return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
   }
 
   function parseModsList(score) {
@@ -138,7 +119,7 @@ var RhythiaX = RhythiaX || {};
       modsList.splice(Math.min(mirrorX, mirrorY), 1, 'Mirror XY');
     }
 
-    const speed = RhythiaX.normalizeSpeed ? RhythiaX.normalizeSpeed(score.speed) : (parseFloat(score.speed) ? `${parseFloat(score.speed).toFixed(2)}` : '');
+    const speed = RhythiaX.normalizeSpeed(score.speed);
     if (speed && speed !== '1.00') {
       const speedStr = `${speed}x`;
       if (!modsList.some(m => m.endsWith('x') || m.includes(speed))) {
@@ -180,16 +161,11 @@ var RhythiaX = RhythiaX || {};
       nofail: '/modnofail.png',
       suddendeath: '/modsuddendeath.png',
       hardrock: '/modhardrock.png',
-      autorestart: '/modautorestart.png',
+      autorestart: '/modaurorestart.png',
       chaos: '/modchaos.png',
       '360': '/mod360.png',
       spin: '/modspin.png',
-      flashlight: '/modflashlight.png',
-      hidden: '/modhidden.png',
-      fade: '/modfade.png',
       vr: '/modvr.png',
-      easy: '/modeasy.png',
-      perfect: '/modperfect.png',
     };
     return Object.prototype.hasOwnProperty.call(iconMap, clean) ? iconMap[clean] : null;
   }
@@ -208,7 +184,7 @@ var RhythiaX = RhythiaX || {};
         };
       });
 
-      const speed = RhythiaX.normalizeSpeed ? RhythiaX.normalizeSpeed(score.speed) : (parseFloat(score.speed) ? `${parseFloat(score.speed).toFixed(2)}` : '');
+      const speed = RhythiaX.normalizeSpeed(score.speed);
       if (speed && speed !== '1.00') {
         const speedStr = `${speed}x`;
         if (!items.some(m => m.isSpeed || m.label === speedStr)) {
@@ -233,67 +209,13 @@ var RhythiaX = RhythiaX || {};
     });
   }
 
-  function getAccuracyFillPercent(accString) {
-    const match = String(accString || '').match(/([\d.]+)/);
-    if (!match) return 0;
-    const val = parseFloat(match[1]);
-    if (isNaN(val)) return 0;
-    if (val >= 100) return 100;
-    if (val <= 80) return Math.max(6, Math.round((val / 80) * 12));
-    const scaled = 12 + ((val - 80) / 20) * 88;
-    return Math.min(100, Math.max(6, Math.round(scaled)));
-  }
-
+  // The calendar date in the player's format, then how long ago: Rhythia's own words when it gave "3 days ago".
   function formatScoreDate(rawDate, customFormat) {
     if (!rawDate) return '';
-    const format = customFormat || (RhythiaX.getDateFormat ? RhythiaX.getDateFormat() : 'yyyy-mm-dd');
-    const p = String(format || 'yyyy-mm-dd').toLowerCase();
-
-    // 1. Resolve relative and calendar dates
-    let dateObj = rawDate;
-    let originalRelative = '';
-    if (typeof dateObj === 'string') {
-      const trimmed = dateObj.trim();
-      if (/^\d+\s+\w+\s+ago$/i.test(trimmed)) {
-        originalRelative = trimmed;
-      }
-      if (/^\d+\s*(second|minute|hour|day|week|month|year)s?\s*ago/i.test(trimmed)) {
-        dateObj = RhythiaX.parseRelativeTime ? RhythiaX.parseRelativeTime(trimmed) : null;
-      } else {
-        dateObj = new Date(trimmed);
-      }
-    }
-
-    // 2. Format calendar date
-    let calDate = '';
-    if (RhythiaX.formatDateWithPattern) {
-      calDate = RhythiaX.formatDateWithPattern(rawDate, format);
-    }
-    if (!calDate && dateObj instanceof Date && !isNaN(dateObj.getTime())) {
-      const pad = val => String(val).padStart(2, '0');
-      const year = dateObj.getFullYear();
-      const month = pad(dateObj.getMonth() + 1);
-      const day = pad(dateObj.getDate());
-      switch (p) {
-        case 'mm-dd-yyyy': calDate = `${month}-${day}-${year}`; break;
-        case 'dd-mm-yyyy': calDate = `${day}-${month}-${year}`; break;
-        case 'yyyy-mm-dd': calDate = `${year}-${month}-${day}`; break;
-        default: calDate = `${year}-${month}-${day}`; break;
-      }
-    }
-
-    const relTime = originalRelative || (dateObj instanceof Date && !isNaN(dateObj.getTime()) && RhythiaX.formatRelativeDate ? RhythiaX.formatRelativeDate(dateObj) : '');
-    if (calDate && relTime) {
-      return `${calDate} (${relTime})`;
-    }
-    return calDate || String(rawDate || '');
-  }
-
-  function getScoreDateTooltip(rawDate, currentFormatted) {
-    if (RhythiaX.getScoreDateTooltip) {
-      return RhythiaX.getScoreDateTooltip(rawDate, currentFormatted);
-    }
-    return '';
+    const calDate = RhythiaX.formatDateWithPattern(rawDate, customFormat || RhythiaX.getDateFormat());
+    const text = typeof rawDate === 'string' ? rawDate.trim() : '', date = RhythiaX.toScoreDate(rawDate);
+    const relTime = /^\d+\s+\w+\s+ago$/i.test(text) ? text : date ? RhythiaX.formatRelativeDate(date) : '';
+    return relTime ? `${calDate} (${relTime})` : calDate;
   }
 
   function formatHits(score) {
@@ -311,7 +233,7 @@ var RhythiaX = RhythiaX || {};
       hitCount = Math.max(0, totalNotes - misses);
     }
 
-    const fmt = n => (RhythiaX.formatNumber ? RhythiaX.formatNumber(n) : String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','));
+    const fmt = RhythiaX.formatNumber;
 
     if (hitCount != null && Number.isFinite(totalNotes) && totalNotes > 0) {
       const hitStr = fmt(hitCount);
@@ -352,7 +274,7 @@ var RhythiaX = RhythiaX || {};
 
     // 1. Check synchronous beatmap cache first
     const key = score.beatmapId || score.beatmapHash || score.songId || score.hash;
-    if (key && RhythiaX.getStoredBeatmapMeta) {
+    if (key) {
       const meta = RhythiaX.getStoredBeatmapMeta(key);
       if (meta?.ownerUsername) return String(meta.ownerUsername).trim();
     }
@@ -436,17 +358,12 @@ var RhythiaX = RhythiaX || {};
     getGrade,
     getGradeColor,
     getGradeGlow,
-    formatNum,
     formatAccuracy,
-    formatDuration,
     formatScoreDate,
-    getScoreDateTooltip,
+    getScoreDateTooltip: RhythiaX.getScoreDateTooltip,
     formatHits,
     extractMapper,
     parseModsList,
     getScoreMods,
-    getModIconUrl,
-    getSpeedIconUrl,
-    getAccuracyFillPercent,
   };
 })();

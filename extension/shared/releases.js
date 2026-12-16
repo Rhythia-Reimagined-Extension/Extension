@@ -175,5 +175,5 @@ RhythiaX.Releases = RhythiaX.Releases || (function () {
   }
   const entries = () => load().then(r => r.list);
 
-  return { entries, load, parse, merge, category, sections, looksOf, forLook, tagOf, summary, ENGINES, LOOKS };
+  return { entries, load, parse, merge, category, sections, looksOf, forLook, tagOf, summary, LOOKS };
 })();

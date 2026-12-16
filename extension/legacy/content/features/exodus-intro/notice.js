@@ -4,9 +4,7 @@
 var RhythiaX = RhythiaX || {};
 
 (function () {
-  if (RhythiaX.ExodusIntro || typeof document === 'undefined' || typeof window === 'undefined') return;
-  if (window.top && window.top !== window) return;
-  if (typeof chrome === 'undefined' || !chrome?.storage?.local || !RhythiaX.Notices) return;
+  if (RhythiaX.ExodusIntro) return;
 
   const ID = 'exodus-intro', SEEN = '1.3.0';
   let card = null;
@@ -53,7 +51,7 @@ var RhythiaX = RhythiaX || {};
 
   // Marks the notice as set up: the check at the top of this file skips a second run in the same tab.
   RhythiaX.ExodusIntro = {};
-  chrome.storage.onChanged?.addListener((changes, area) => {
+  chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local' || !card) return;
     if (changes.rhythiaxExodusIntro?.newValue === SEEN || changes.rhythiaxExodus?.newValue === true) { card.close(); card = null; }
   });

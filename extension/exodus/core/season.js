@@ -15,8 +15,8 @@
 // - Supporters: their leaderboard banner and the heart by their name in a Christmas mix of their own
 //   (seasonal/christmas/badges.js), picked by their number like the decorations.
 // - Christmas in Exodus' own corners: "merry christmas" under the logo, "happy new year" from 27 December (and the same
-//   in the logo Easter egg, core/flair.js),
-//   baubles for the first three places of a leaderboard, a hat on the leaderboard's mascot.
+//   in the logo Easter egg, core/flair.js), baubles for the first three places of a leaderboard, and Santa hats on
+//   the logo and on the mascots in the pages' titles.
 // - The page background behind the snow: while the event runs, .exo itself is see-through and its colour is a
 //   fixed layer at the back, so the snow and the scene can lie between the colour and the content. An own theme
 //   with a gradient, picture or video already does this (core/own-theme.js), and then nothing is added.
@@ -28,22 +28,22 @@ RhythiaX.ExodusSeason = (function () {
 
   const html = document.documentElement;
   const SEASON_CLASS = 'rhythiax-exodus-season';
-  const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const { REDUCED } = RhythiaX.ExodusKit;
   let root = null, xm = null, watch = null, pattern = null, on = false, path = '';
+  // Told when the event starts or ends (core/shell.js: the companion and Home's card).
+  const changed = [];
 
-  const exo = () => root?.querySelector('.exo') || null;
-  const showing = () => html.classList.contains('rhythiax-exodus') && Boolean(exo());
+  const exo = () => root.querySelector('.exo');
+  const showing = () => html.classList.contains('rhythiax-exodus');
 
   // ─── Colours ───
   // The page colour of the theme in use (an own theme sets --page too), and whether it is light.
   function pageColour() {
-    const e = exo();
-    return (e && RhythiaX.Colour.parseColour(getComputedStyle(e).getPropertyValue('--page'))) || '#0c0913';
+    return RhythiaX.Colour.parseColour(getComputedStyle(exo()).getPropertyValue('--page')) || '#0c0913';
   }
   const light = () => RhythiaX.Colour.lum(pageColour()) > 0.3;
   function column() {
-    const c = root?.querySelector('.site .container');
-    if (!c) return null;
+    const c = root.querySelector('.site .container');
     const r = c.getBoundingClientRect(), pad = parseFloat(getComputedStyle(c).paddingLeft) || 0;
     return { left: r.left + pad, right: r.right - pad };
   }
@@ -109,15 +109,16 @@ RhythiaX.ExodusSeason = (function () {
     }
     return `${d} L${TILE} ${base}`;
   }
-  // The large rules (settled snow, supporters' banners) are the same for the same inputs: built once for each and
-  // kept, as apply() runs on every page and theme change.
+  // The large rules (settled snow, supporters' banners) are kept, as apply() runs on every page and theme change: each
+  // for its last inputs only, since an own theme's editor changes the snow's colours with every move of a slider.
   const built = new Map();
-  function once(key, build) {
-    if (!built.has(key)) { const r = []; build(r); built.set(key, r.join('\n')); }
-    return built.get(key);
+  function once(name, key, build) {
+    if (built.get(name)?.key !== key) { const r = []; build(r); built.set(name, { key, css: r.join('\n') }); }
+    return built.get(name).css;
   }
-  function settle(isLight, rule, r) {
-    // A size of its own, so a border image can be cut into its parts (14 px of snow and line on top, 1 px of line below).
+  // w: the lines' width in px (the popup's Line width in Lines).
+  function settle(isLight, rule, w, r) {
+    // A size of its own, so a border image can be cut into its parts (13 px of snow and the line on top, the line below).
     const svg = (h, body) => RhythiaX.ChristmasArt.url(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -1 ${TILE} ${h + 1}" width="${TILE}" height="${h + 1}" preserveAspectRatio="none">${body}</svg>`);
     const fill = isLight ? '#ffffff' : '#eef4fa', rim = isLight ? '#b7c6d6' : 'none';
     // Floating: snow hanging a little over the panel's top edge, three tiles in turn.
@@ -131,12 +132,13 @@ RhythiaX.ExodusSeason = (function () {
     const lying = seed => { const e = edge(seed, 11, -1, 8); return `<path d="${e} L${TILE} 12 L0 12 Z" fill="${fill}" opacity="${isLight ? 1 : 0.86}"/><path d="${e}" fill="none" stroke="${rim}" stroke-width=".8"/>`; };
     const KINDS = [['.strip', 1], ['.intro', 1], ['.kpis', 1], ['.ps', 1], ['.list-panel', 0]];
     KINDS.forEach(([sel, bottom], k) => {
-      const heap = `${lying(311 + k * 131)}<rect y="12" width="${TILE}" height="1" fill="${rule}"/>`;
-      r.push(bottom ? `.exo[data-variant="lines"] ${sel}{border-image:${svg(14, `${heap}<rect y="13" width="${TILE}" height="1" fill="${rule}"/>`)} 14 0 1 0 / 14px 0 1px 0 / 13px 0 0 0 round}`
-        : `.exo[data-variant="lines"] ${sel}{border-image:${svg(13, heap)} 14 0 0 0 / 14px 0 0 0 / 13px 0 0 0 round}`);
+      const heap = `${lying(311 + k * 131)}<rect y="12" width="${TILE}" height="${w}" fill="${rule}"/>`, top = 13 + w;
+      r.push(bottom ? `.exo[data-variant="lines"] ${sel}{border-image:${svg(12 + 2 * w, `${heap}<rect y="${12 + w}" width="${TILE}" height="${w}" fill="${rule}"/>`)} ${top} 0 ${w} 0 / ${top}px 0 ${w}px 0 / 13px 0 0 0 round}`
+        : `.exo[data-variant="lines"] ${sel}{border-image:${svg(12 + w, heap)} ${top} 0 0 0 / ${top}px 0 0 0 / 13px 0 0 0 round}`);
     });
-    r.push(`.exo[data-variant="lines"] .section::before{top:-11px;height:13px;background:${svg(12, lying(977))} 0 0/${TILE}px 12px repeat-x,`
-      + 'linear-gradient(var(--rule-2),var(--rule-2)) 0 100%/100% 2px no-repeat}');
+    // The section's heavier rule is 1 px thicker than the others (lines.css .section::before).
+    r.push(`.exo[data-variant="lines"] .section::before{top:-11px;height:${12 + w}px;background:${svg(12, lying(977))} 0 0/${TILE}px 12px repeat-x,`
+      + `linear-gradient(var(--rule-2),var(--rule-2)) 0 100%/100% ${w + 1}px no-repeat}`);
   }
 
   // ─── Supporters ───
@@ -181,8 +183,7 @@ RhythiaX.ExodusSeason = (function () {
   }
   // The words under the logo while the event runs: its wish (seasonal/season.js wish()), tighter to fit under the logo.
   function brand(live) {
-    const re = root?.querySelector('.site .brand .re');
-    if (!re) return;
+    const re = root.querySelector('.site .brand .re');
     re.textContent = !live ? 'reimagined' : live.wish === 'newyear' ? 'happy new year' : 'merry christmas';
     re.style.letterSpacing = live ? '.1em' : '';
   }
@@ -192,7 +193,7 @@ RhythiaX.ExodusSeason = (function () {
   const TITLE = ['.tsvg.loop .leg,.tsvg.loop .shut{stroke:url(#xm-cane)}', '.tsvg.track .leg{fill:url(#xm-cane)}',
     '.tsvg.loop .bed{stroke:rgba(47,138,75,.3)}', '.tsvg.track .bed{fill:rgba(47,138,75,.3)}', '.tsvg .head{stroke:#d62839!important}'];
   function stripes(on) {
-    if (!on || !root) { pattern?.remove(); pattern = null; return; }
+    if (!on) { pattern?.remove(); pattern = null; return; }
     if (pattern?.isConnected) return;
     pattern = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     pattern.setAttribute('width', '0'); pattern.setAttribute('height', '0'); pattern.setAttribute('aria-hidden', 'true');
@@ -212,26 +213,27 @@ RhythiaX.ExodusSeason = (function () {
     if (live.decor !== 'off') decorations(live, r);
     // Snow on the panels is its own choice: it lies there with or without snow falling.
     if (live.settle) {
-      const rule = getComputedStyle(exo()).getPropertyValue('--rule').trim() || 'rgba(255,255,255,.1)';
-      r.push(once(`settle|${isLight}|${rule}`, x => settle(isLight, rule, x)));
+      // Floating has no --rule of its own: the colour only fills in for it.
+      const cs = getComputedStyle(exo()), rule = cs.getPropertyValue('--rule').trim() || 'rgba(255,255,255,.1)', w = parseFloat(cs.getPropertyValue('--rule-w'));
+      r.push(once('settle', `${isLight}|${rule}|${w}`, x => settle(isLight, rule, w, x)));
     }
     // Falling snow passes behind text that lies on the page itself (headings, tabs, the footer): a soft halo of the
     // page colour keeps the letters clear of the flakes.
     if (live.snow !== 'off') r.push(SNOW_HALO);
     stripes(live.title);
     if (live.title) r.push(...TITLE);
-    if (live.supporters) { r.push(once('supporters', supporters)); supporterHeart(r); }
+    if (live.supporters) { r.push(once('supporters', '', supporters)); supporterHeart(r); }
     corners(r, live.decor !== 'off');
     return r.join('\n');
   }
 
   function start(shadowRoot) {
-    if (root || !RhythiaX.Christmas || !RhythiaX.Season) return;
+    if (root) return;
     root = shadowRoot;
     xm = RhythiaX.Christmas.start({
       back: exo, front: exo, styles: () => root,
       showing, light, page: pageColour, column,
-      bar: () => root?.querySelector('.site') || null,
+      bar: () => root.querySelector('.site'),
       css,
       theme: { model: RhythiaX.ExodusThemes, name: 'exodus' },
       // The companion and the Home card come and go with the event (core/shell.js): told only when the event starts
@@ -242,16 +244,14 @@ RhythiaX.ExodusSeason = (function () {
         brand(live);
         if (Boolean(live) === on) return;
         on = Boolean(live);
-        dispatchEvent(new Event('rhythiax-season-change'));
+        changed.forEach(fn => fn());
       },
     });
     // The theme, the style, an own theme's background or Exodus taking or giving the page: drawn again.
-    watch = new MutationObserver(() => xm?.refresh());
+    watch = new MutationObserver(() => xm.refresh());
     watch.observe(html, { attributes: true, attributeFilter: ['class', 'data-rhythiax-exodus-theme'] });
-    const e = exo();
-    if (e) watch.observe(e, { attributes: true, attributeFilter: ['data-theme', 'data-variant'] });
-    const own = root.getElementById('owntheme');
-    if (own) watch.observe(own, { characterData: true, childList: true, subtree: true });
+    watch.observe(exo(), { attributes: true, attributeFilter: ['data-theme', 'data-variant', 'data-lines'] });
+    watch.observe(root.getElementById('owntheme'), { characterData: true, childList: true, subtree: true });
     path = location.pathname;
   }
   // Another page (core/shell.js tells it on every change of address, as it draws the page): the scene may change (a
@@ -263,5 +263,5 @@ RhythiaX.ExodusSeason = (function () {
   }
 
   // What runs now (seasonal/season.js live()), null outside the event.
-  return { start, page, get live() { return xm?.live || null; } };
+  return { start, page, onChange: fn => { changed.push(fn); }, get live() { return xm?.live || null; } };
 })();

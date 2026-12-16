@@ -87,7 +87,7 @@ RhythiaX.Season = (function () {
   }
 
   // What the event wishes on a day: at Christmas 'christmas' up to 26 December, then 'newyear' (from 27 December to its
-  // end in January). A preview before December wishes a Merry Christmas.
+  // end in January). A preview from July to November wishes a Merry Christmas, one after the event until June a Happy New Year.
   function wish(id, date = new Date()) {
     if (id !== 'christmas') return '';
     const now = md(date.getMonth() + 1, date.getDate());

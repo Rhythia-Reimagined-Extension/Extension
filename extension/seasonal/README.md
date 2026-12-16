@@ -22,7 +22,7 @@ player made from one of its themes is an ordinary own theme and stays.
 | `christmas/sparks.js` | `RhythiaX.ChristmasSparks`: the snowflakes or sparkles of a click. |
 | `christmas/pins.js` | `RhythiaX.ChristmasPins`: decorations held over avatars that cannot wear one themselves (Classic, on Rhythia's own page). |
 | `christmas/christmas.js` | `RhythiaX.Christmas.start(look)`: puts the event on a page: reads and follows the settings, checks the date at midnight, lays out the layers, picks the background of each page for Mixed (`page()`), shows the "effects are on" card once a season. What the look passes is described at its top. |
-| `christmas/themes.js` | `RhythiaX.ChristmasThemes`: the three Christmas themes (Snowing, Snowing Gray, Snowing Dark). Popup only. |
+| `christmas/themes.js` | `RhythiaX.ChristmasThemes`: the three Christmas themes (Snowing, Snowing Gray, Snowing Dark), made in the popup or by the "effects are on" card's Try. |
 
 The pictures of the Christmas themes are in `../shared/theme-pictures.js`, not here: a theme made from one keeps
 using its picture after the event.

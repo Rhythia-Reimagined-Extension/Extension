@@ -8,8 +8,6 @@ var RhythiaX = RhythiaX || {};
   'use strict';
 
   const STORAGE_KEY_PINNED = 'rhythiax_pinned_scores';
-  const STORAGE_KEY_VARIANT = 'rhythiax_scorecard_variant';
-  const STORAGE_KEY_VIEWMODE = 'rhythiax_scorecard_viewmode';
 
   let currentVariant = 'variant_e';
   let currentViewMode = 'list';
@@ -52,24 +50,18 @@ var RhythiaX = RhythiaX || {};
     return currentViewMode;
   }
 
-  async function setViewMode(mode, broadcast = true) {
+  async function setViewMode(mode) {
     currentViewMode = normalizeViewMode(mode);
     try {
-      if (typeof chrome !== 'undefined' && chrome?.storage?.local) {
-        await saveCardPreference('playerView', currentViewMode);
-      } else if (typeof localStorage !== 'undefined') {
-        localStorage.setItem(STORAGE_KEY_VIEWMODE, currentViewMode);
-      }
+      await saveCardPreference('playerView', currentViewMode);
     } catch (_) {
       // The extension's storage refused the write (after an update under this tab, say): the choice holds in this
       // tab until it reloads.
     }
 
-    if (broadcast && typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('rhythiax:scorecard-viewmode-changed', {
-        detail: { viewMode: currentViewMode }
-      }));
-    }
+    window.dispatchEvent(new CustomEvent('rhythiax:scorecard-viewmode-changed', {
+      detail: { viewMode: currentViewMode }
+    }));
     return currentViewMode;
   }
 
@@ -77,8 +69,7 @@ var RhythiaX = RhythiaX || {};
   // Pinned Scores Management
   // --------------------------------------------------------------------------
   function getPinnedScores() {
-    return RhythiaX.ScoreCardService?.getPinnedScores?.()
-      || RhythiaX.profileHistoryContext?.scoreSets?.pinnedScores || [];
+    return RhythiaX.ScoreCardService.getPinnedScores();
   }
 
   function isPinned(scoreId) {
@@ -88,32 +79,25 @@ var RhythiaX = RhythiaX || {};
   async function loadPreferences() {
     // Preferences belong to extension storage; pins belong exclusively to Rhythia.
     try {
-      if (typeof chrome !== 'undefined' && chrome?.storage?.local) {
-        const res = await chrome.storage.local.get(['rhythiaxModuleOptions']);
-        const options = res?.rhythiaxModuleOptions?.scoreCards;
-        currentVariant = normalizeVariant(options?.cardLayout);
-        currentViewMode = normalizeViewMode(options?.playerView);
-      } else if (typeof localStorage !== 'undefined') {
-        currentVariant = normalizeVariant(localStorage.getItem(STORAGE_KEY_VARIANT));
-        currentViewMode = normalizeViewMode(localStorage.getItem(STORAGE_KEY_VIEWMODE));
-      }
+      const res = await chrome.storage.local.get(['rhythiaxModuleOptions']);
+      const options = res?.rhythiaxModuleOptions?.scoreCards;
+      currentVariant = normalizeVariant(options?.cardLayout);
+      currentViewMode = normalizeViewMode(options?.playerView);
       // Pins the browser kept before 1.2.0. The background removes the extension's copies once; the copy in the
       // site's own storage (www.rhythia.com and rhythia.com each have one) only the page can reach.
-      if (typeof localStorage !== 'undefined' && localStorage.getItem(STORAGE_KEY_PINNED) !== null) {
+      if (localStorage.getItem(STORAGE_KEY_PINNED) !== null) {
         localStorage.removeItem(STORAGE_KEY_PINNED);
       }
     } catch (error) {
       console.warn('RhythiaX: Could not load score card preferences:', error);
     }
-    if (typeof window !== 'undefined' && typeof CustomEvent !== 'undefined' && typeof window.dispatchEvent === 'function') {
-      window.dispatchEvent(new CustomEvent('rhythiax:scorecard-variant-changed', { detail: { variant: currentVariant } }));
-      window.dispatchEvent(new CustomEvent('rhythiax:scorecard-viewmode-changed', { detail: { viewMode: currentViewMode } }));
-    }
+    window.dispatchEvent(new CustomEvent('rhythiax:scorecard-variant-changed', { detail: { variant: currentVariant } }));
+    window.dispatchEvent(new CustomEvent('rhythiax:scorecard-viewmode-changed', { detail: { viewMode: currentViewMode } }));
   }
 
   async function togglePin(scoreData, desiredPinned) {
     if (!scoreData) return false;
-    const isOwn = typeof RhythiaX.isOwnProfile === 'function' ? RhythiaX.isOwnProfile() : false;
+    const isOwn = RhythiaX.isOwnProfile();
     if (!isOwn) {
       showToast('You can only pin scores on your own profile', 'error');
       return false;
@@ -125,10 +109,10 @@ var RhythiaX = RhythiaX || {};
     const willPin = typeof desiredPinned === 'boolean' ? desiredPinned : !previousPinned;
     if (pendingPins.size) return previousPinned;
     const profileContext = RhythiaX.profileHistoryContext;
-    const playerId = profileContext?.playerId || RhythiaX.ProfilePageAdapter?.playerId?.();
+    const playerId = profileContext?.playerId || RhythiaX.ProfilePageAdapter.playerId();
 
     // Call Rhythia official backend API to persist pin to player account
-    const sessionToken = RhythiaX.getRhythiaAuthToken?.() || '';
+    const sessionToken = RhythiaX.getRhythiaAuthToken();
 
     if (!sessionToken) {
       showToast('Sign in to Rhythia to pin scores', 'error');
@@ -138,7 +122,7 @@ var RhythiaX = RhythiaX || {};
     pendingPins.add(sid);
     let pinnedScores;
     try {
-      const resp = await (RhythiaX.Net?.fetch || fetch)('https://production.rhythia.com/api/setScorePinned', {
+      const resp = await RhythiaX.Net.fetch('https://production.rhythia.com/api/setScorePinned', {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
         body: JSON.stringify({
@@ -162,7 +146,7 @@ var RhythiaX = RhythiaX || {};
       pendingPins.delete(sid);
     }
 
-    if (playerId && typeof RhythiaX.invalidatePlayerScoreSets === 'function') {
+    if (playerId) {
       RhythiaX.invalidatePlayerScoreSets(playerId);
     }
     // An API response from a previous profile must not replace the new profile's list.
@@ -172,11 +156,9 @@ var RhythiaX = RhythiaX || {};
     }
     showToast(willPin ? 'Score pinned' : 'Score unpinned', willPin ? 'success' : 'info');
 
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('rhythiax:pinned-changed', {
-        detail: { scoreId: sid, isPinned: willPin, scoreData, pinnedScores }
-      }));
-    }
+    window.dispatchEvent(new CustomEvent('rhythiax:pinned-changed', {
+      detail: { scoreId: sid, isPinned: willPin, scoreData, pinnedScores }
+    }));
     return willPin;
   }
 
@@ -184,7 +166,7 @@ var RhythiaX = RhythiaX || {};
   // Modern Toast Notifications
   // --------------------------------------------------------------------------
   function showToast(message, type = 'info') {
-    if (typeof document === 'undefined' || !document.body) return;
+    if (!document.body) return;
 
     let container = document.querySelector('.rhythiax-toast-container');
     if (!container) {
@@ -211,11 +193,7 @@ var RhythiaX = RhythiaX || {};
     toast.appendChild(label);
     container.appendChild(toast);
 
-    if (typeof requestAnimationFrame !== 'undefined') {
-      requestAnimationFrame(() => toast.classList.add('rhythiax-toast-visible'));
-    } else {
-      toast.classList.add('rhythiax-toast-visible');
-    }
+    requestAnimationFrame(() => toast.classList.add('rhythiax-toast-visible'));
 
     setTimeout(() => {
       toast.classList.remove('rhythiax-toast-visible');
@@ -229,43 +207,40 @@ var RhythiaX = RhythiaX || {};
   // --------------------------------------------------------------------------
   // Storage Change Listener (instant live reload on layout switch in popup)
   // --------------------------------------------------------------------------
-  if (typeof chrome !== 'undefined' && chrome?.storage?.onChanged) {
-    chrome.storage.onChanged.addListener((changes, area) => {
-      if (area === 'local') {
-        // While Exodus shows the page only the choice is kept: the cards and the hub are drawn again, with it,
-        // when the page is handed back.
-        const redraw = !RhythiaX.ClassicIdle?.isSuspended?.();
-        if (changes.rhythiaxModuleOptions?.newValue?.scoreCards?.cardLayout) {
-          const next = normalizeVariant(changes.rhythiaxModuleOptions.newValue.scoreCards.cardLayout);
-          if (next !== currentVariant) {
-            currentVariant = next;
-            if (redraw && typeof window !== 'undefined') {
-              window.dispatchEvent(new CustomEvent('rhythiax:scorecard-variant-changed', {
-                detail: { variant: currentVariant }
-              }));
-            }
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local') {
+      // While Exodus shows the page only the choice is kept: the cards and the hub are drawn again, with it,
+      // when the page is handed back.
+      const redraw = !RhythiaX.ClassicIdle.isSuspended();
+      if (changes.rhythiaxModuleOptions?.newValue?.scoreCards?.cardLayout) {
+        const next = normalizeVariant(changes.rhythiaxModuleOptions.newValue.scoreCards.cardLayout);
+        if (next !== currentVariant) {
+          currentVariant = next;
+          if (redraw) {
+            window.dispatchEvent(new CustomEvent('rhythiax:scorecard-variant-changed', {
+              detail: { variant: currentVariant }
+            }));
           }
         }
-        // A changed date format or mod display needs no event here: core/modules.js draws the cards again for
-        // every options change other than playerView (applyLiveUpdates).
-        if (changes.rhythiaxModuleOptions?.newValue?.scoreCards?.playerView) {
-          const next = normalizeViewMode(changes.rhythiaxModuleOptions.newValue.scoreCards.playerView);
-          if (next !== currentViewMode) {
-            currentViewMode = next;
-            if (redraw && typeof window !== 'undefined') {
-              window.dispatchEvent(new CustomEvent('rhythiax:scorecard-viewmode-changed', {
-                detail: { viewMode: currentViewMode }
-              }));
-            }
-          }
-        }
-
       }
-    });
-  }
+      // A changed date format or mod display needs no event here: core/modules.js draws the cards again for
+      // every options change other than playerView (applyLiveUpdates).
+      if (changes.rhythiaxModuleOptions?.newValue?.scoreCards?.playerView) {
+        const next = normalizeViewMode(changes.rhythiaxModuleOptions.newValue.scoreCards.playerView);
+        if (next !== currentViewMode) {
+          currentViewMode = next;
+          if (redraw) {
+            window.dispatchEvent(new CustomEvent('rhythiax:scorecard-viewmode-changed', {
+              detail: { viewMode: currentViewMode }
+            }));
+          }
+        }
+      }
 
-  // Initial load
-  const ready = loadPreferences();
+    }
+  });
+
+  loadPreferences();
 
   RhythiaX.ScoreCardStore = {
     getVariant,
@@ -274,8 +249,5 @@ var RhythiaX = RhythiaX || {};
     isPinned,
     getPinnedScores,
     togglePin,
-    loadPreferences,
-    ready,
-    showToast,
   };
 })();

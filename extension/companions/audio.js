@@ -18,9 +18,7 @@ RhythiaX.PetSounds = (function () {
   let ctx = null, bus = null, volume = 0.6, enabled = true;
   function audio() {
     if (!ctx) {
-      const AC = globalThis.AudioContext || globalThis.webkitAudioContext;
-      if (!AC) return null;
-      ctx = new AC();
+      ctx = new AudioContext();
       // A soft limiter, so two sounds at once never clip.
       const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -10; lim.ratio.value = 8;
       bus = ctx.createGain(); level();
@@ -67,7 +65,7 @@ RhythiaX.PetSounds = (function () {
   function rest(ms) { clearTimeout(idle); idle = setTimeout(() => { if (ctx?.state === 'running') ctx.suspend().catch(() => {}); }, ms); }
   function play(name) {
     if (!enabled || !SOUNDS[name] || volume <= 0) return;
-    try { const c = audio(); if (c) { SOUNDS[name](c, bus, c.currentTime + 0.01); rest(12000); } } catch (_) {}
+    try { const c = audio(); SOUNDS[name](c, bus, c.currentTime + 0.01); rest(12000); } catch (_) {}
   }
   const stop = () => rest(0);
   // Turning sounds off or the volume down also silences a sound already playing (a carol lasts about 8 s).

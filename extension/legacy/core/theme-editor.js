@@ -196,7 +196,7 @@ dialog textarea{height:220px;resize:vertical;outline:none}
     S.R = S.CT.resolve(S.T, S.media, S.R);
     // A theme that turns from dark to light (or back) needs that stylesheet in this tab (engines.js).
     if (S.R.base !== S.base) { S.base = S.R.base; chrome.runtime.sendMessage({ type: 'rhythiax-theme-css', theme: S.base }).catch(() => {}); }
-    RhythiaX.ClassicLook?.preview(S.T, S.media);
+    RhythiaX.ClassicLook.preview(S.T, S.media);
     // The picture is set once per change, as --ed-pic on the panel (outside the part render() redraws); the
     // preview only refers to it (miniBg), so a drag never rebuilds a style holding the whole file. It is a blob:
     // URL (shared/colour.js blobHolder): Chrome draws no data: URL over 2 MB in CSS.
@@ -449,19 +449,10 @@ dialog textarea{height:220px;resize:vertical;outline:none}
     S.picUrl('');
     S.host.remove();
     S = null;
-    RhythiaX.ClassicLook?.endPreview();
+    RhythiaX.ClassicLook.endPreview();
   }
   const toast = m => showState(m);
-  // Asks before a step that cannot be undone; true only when the player confirms (Cancel and Escape say no).
-  function ask(title, text, yes) {
-    const dlg = S.$('dialog.ask');
-    dlg.querySelector('h3').textContent = title;
-    dlg.querySelector('p').textContent = text;
-    dlg.querySelector('[value="yes"]').textContent = yes;
-    dlg.returnValue = '';
-    dlg.showModal();
-    return new Promise(done => dlg.addEventListener('close', () => done(dlg.returnValue === 'yes'), { once: true }));
-  }
+  const ask = (title, text, yes) => RhythiaX.Colour.ask(S.$('dialog.ask'), title, text, yes);
 
   // ─── Events ───
   // Only the player's own input is acted on: an event a page script makes (isTrusted false) is ignored, as in
@@ -566,9 +557,9 @@ dialog textarea{height:220px;resize:vertical;outline:none}
 
   // The popup asks the active tab; Classic answers only when it owns the page.
   try {
-    chrome.runtime?.onMessage?.addListener((message, sender, reply) => {
+    chrome.runtime.onMessage.addListener((message, sender, reply) => {
       if (message?.type !== 'rhythiax-classic-theme-editor') return false;
-      if (!RhythiaX.ClassicThemes || document.documentElement.classList.contains('rhythiax-exodus')) { reply({ ok: false }); return false; }
+      if (RhythiaX.exodusShowing()) { reply({ ok: false }); return false; }
       open(message.id || '').then(ok => reply({ ok }), () => reply({ ok: false }));
       return true;
     });
@@ -578,5 +569,5 @@ dialog textarea{height:220px;resize:vertical;outline:none}
 
   // The panel sits on <html>, above the page: it closes, without saving, when Exodus takes the page
   // (RhythiaX.ClassicIdle, legacy/core/state.js), and the preview goes with it.
-  RhythiaX.ClassicIdle?.onSuspend?.(close);
+  RhythiaX.ClassicIdle.onSuspend(close);
 })();

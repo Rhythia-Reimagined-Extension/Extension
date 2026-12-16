@@ -110,10 +110,10 @@ const css = `
 .rc-intro{padding:18px 22px;border-radius:6px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line),inset 4px 0 0 var(--accent)}
 .rc-intro > :first-child{margin-top:0}.rc-intro > :last-child{margin-bottom:0}
 .rc-grp{padding:22px 26px 8px;border-radius:6px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line)}
-.rc-grp > header{padding-bottom:12px;border-bottom:1px solid var(--line)}
+.rc-grp > header{padding-bottom:12px;border-bottom:var(--rule-w) solid var(--line)}
 .rc-grp > header h2{margin:2px 0 0;font-size:24px;font-weight:800;letter-spacing:-.02em}
 .rc-part{padding:20px 0;scroll-margin-top:90px}
-.rc-part + .rc-part{border-top:1px solid var(--line)}
+.rc-part + .rc-part{border-top:var(--rule-w) solid var(--line)}
 .rc-part h3{display:flex;align-items:center;gap:12px;margin:0 0 10px;font-size:18px;font-weight:750}
 .rc-part h3 i{display:inline-grid;place-items:center;min-width:30px;height:30px;padding:0 6px;border-radius:4px;font-style:normal;font-size:14px;font-weight:800;color:var(--accent-2);background:var(--accent-soft)}
 .rc-part h4{margin:18px 0 8px;font-size:15px;font-weight:750}

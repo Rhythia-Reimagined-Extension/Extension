@@ -105,9 +105,7 @@ function maps(host, ctx) {
   // The other tab starts with its own defaults; the title and mapper words stay.
   const switchTo = view => ctx.go(urlOf({...parseDefaults(), view, sort: defaultSort(view), filter: view === 'near' ? '' : S.q.filter, author: view === 'near' ? '' : S.q.author}));
   const parseDefaults = () => ({view: 'all', filter: '', status: 'RANKED', minStars: 0, maxStars: 20, author: '', tags: '', sort: 'newest', dir: 'desc', page: 1, explicit, types: [], quantum: 'any', minLength: 0, maxLength: 0, notTop: false});
-  function noticeOk() {
-    try { const v = JSON.parse(localStorage.getItem(NOTICE) || 'null'); return v?.version === 1 && v.expiresAt > Date.now(); } catch (_) { return false; }
-  }
+  function noticeOk() { return K().noticeOk(NOTICE); }
   // A type the server's list (/api/maps/types) does not name gets the name both looks use (shared/game-terms.js).
   const typeName = id => S.types?.types?.find(t => t.id === id)?.label || RhythiaX.GameTerms.typeName(id);
 
@@ -278,7 +276,7 @@ function maps(host, ctx) {
   function pager() {
     const d = S.data; if (!S.ok || !d || d.total <= d.perPage) return '';
     const pages = S.q.view === 'all' ? Math.ceil(d.total / d.perPage) : d.pages;
-    return pageNumbers(S.q.view === 'near' ? d.page : S.q.page, pages, '', {perPage: d.perPage, total: S.q.view === 'type' ? Math.min(d.total, d.pages * d.perPage) : d.total, noun: 'maps'});
+    return pageNumbers(S.q.view === 'near' ? d.page : S.q.page, pages, {perPage: d.perPage, total: S.q.view === 'type' ? Math.min(d.total, d.pages * d.perPage) : d.total, noun: 'maps'});
   }
   function render() {
     if (ac.signal.aborted) return;
@@ -316,7 +314,9 @@ function maps(host, ctx) {
     if (ask.length && !S.nearKinds) {
       S.nearKinds = true;
       const known = await Data().knownStyles(ask, ac.signal).catch(() => null);
-      if (seq !== S.seq || ac.signal.aborted) { S.nearKinds = false; return; }
+      // Asked again on the next load when reading the types failed or the load was left.
+      if (!known || seq !== S.seq || ac.signal.aborted) S.nearKinds = false;
+      if (seq !== S.seq || ac.signal.aborted) return;
       for (const [id, st] of known || []) S.kinds.set(id, st);
     }
     S.data = nearPage(q);
@@ -375,8 +375,10 @@ function maps(host, ctx) {
       S.data = d;
     } catch (err) {
       if (seq !== S.seq || ac.signal.aborted) return;
-      if (!S.data) $('#v-mgrid').innerHTML = `<div class="empty" style="padding:72px 0"><b>Maps could not be loaded.</b>${esc(err.message)}</div>`;
-      else ui.toast('Showing the saved list; Rhythia did not answer.');
+      S.loading = false;
+      // A list saved for another search or page is not shown under this one.
+      if (!snap) { S.data = null; refresh(); $('#v-mgrid').innerHTML = `<div class="empty" style="padding:72px 0"><b>Maps could not be loaded.</b>${esc(err.message)}</div>`; return; }
+      ui.toast('Showing the saved list; Rhythia did not answer.');
     }
     S.loading = false;
     refresh();
@@ -408,7 +410,7 @@ function maps(host, ctx) {
     if ('adv' in d) { S.adv = !S.adv; morph($('#v-mbar'), bar()); if (S.adv) $('#v-author')?.focus(); return; }
     if ('clearAdv' in d) { S.adv = false; go({author: '', tags: '', ...(ownStars(S.q) ? {minStars: 0, maxStars: 20} : {}), page: 1}); return; }
     // Same acknowledgement as Rhythia's own (one week), so either page counts.
-    if ('notice' in d) { try { localStorage.setItem(NOTICE, JSON.stringify({version: 1, expiresAt: Date.now() + 7 * 864e5})); } catch (_) {} S.ok = true; refresh(); return; }
+    if ('notice' in d) { K().acceptNotice(NOTICE); S.ok = true; refresh(); return; }
     if ('online' in d) RhythiaX.ExodusKit.turnOnline(t, e, ui.toast, () => { S.types = undefined; S.near = undefined; load(); }, ac.signal);
   }, sig);
   let typing = 0;

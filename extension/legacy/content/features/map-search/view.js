@@ -19,7 +19,7 @@ var RhythiaX = RhythiaX || {};
     "It checks Rhythia's Ranked and Qualified lists every hour, so a map ranked or qualified in the last hour may be missing, and a new map's type can come up to a day later.",
     "Map types are worked out automatically from each map's file, so some may be wrong."] };
   const esc = value => RhythiaX.escapeHtml(String(value ?? ''));
-  const fmt = (v, d = 0) => Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+  const fmt = RhythiaX.formatFixed;
   const mmss = ms => { const s = Math.round((ms || 0) / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
   let panel = null, ac = null, seq = 0;
@@ -108,7 +108,7 @@ var RhythiaX = RhythiaX || {};
   async function load() {
     const id = ++seq;
     if (S.types === undefined || S.types === null) {
-      S.types = await RhythiaX.fetchVpsMapSearchTypes?.(ac.signal).catch(() => undefined);
+      S.types = await RhythiaX.fetchVpsMapSearchTypes(ac.signal).catch(() => undefined);
       if (id !== seq || !panel) return;
       if (S.types === undefined) { S.error = 'The history service did not answer. Try again in a moment.'; return draw(); }
       if (S.types === null) return draw();
@@ -142,7 +142,7 @@ var RhythiaX = RhythiaX || {};
     }
     if ('msearchOnline' in d) {
       t.disabled = true;
-      Promise.resolve(RhythiaX.CommunityConsentNotice?.turnOn?.(event)).then(ok => {
+      RhythiaX.CommunityConsentNotice.turnOn(event).then(ok => {
         if (!ok) { t.disabled = false; return; }
         S.types = undefined; load();
       });
@@ -168,9 +168,9 @@ var RhythiaX = RhythiaX || {};
   }
 
   RhythiaX.injectMapSearch = function () {
-    if (RhythiaX.exodusShowing?.()) return false;
+    if (RhythiaX.exodusShowing()) return false;
     // The popup's Reimagined Search switch (modules.mapSearch): off leaves Rhythia's map list as it is.
-    if (RhythiaX.isModuleEnabled?.('mapSearch') === false) { RhythiaX.cleanupMapSearch(); return true; }
+    if (!RhythiaX.isModuleEnabled('mapSearch')) { RhythiaX.cleanupMapSearch(); return true; }
     if (panel?.isConnected) return true;
     const after = anchor();
     if (!after) return false;

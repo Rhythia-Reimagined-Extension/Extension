@@ -14,16 +14,7 @@ var RhythiaX = RhythiaX || {};
   function createCardFromScore(scoreData, rankIndex = null, tabType = '') {
     if (!scoreData) return null;
 
-    const store = RhythiaX.ScoreCardStore;
-    const variant = store?.getVariant?.() || 'variant_e';
-    const templates = RhythiaX.ScoreCardTemplates || {};
-    const renderer = (templates[variant] && templates[variant].render) ||
-                     (templates.variant_e && templates.variant_e.render);
-
-    if (!renderer) {
-      console.error('[RhythiaX] No score card template renderer found for variant:', variant);
-      return null;
-    }
+    const renderer = RhythiaX.ScoreCardTemplates[RhythiaX.ScoreCardStore.getVariant()].render;
 
     const data = { ...scoreData };
     if (rankIndex != null && rankIndex >= 0) {
@@ -34,28 +25,23 @@ var RhythiaX = RhythiaX || {};
     }
 
     // Render modern card
-    const cardEl = renderer(data, { rankIndex, tabType });
+    const cardEl = renderer(data);
     if (!cardEl) return null;
 
     cardEl._rhythiaxScoreData = data;
     cardEl.setAttribute('data-rhythiax-enhanced', 'true');
-    cardEl.setAttribute('data-rhythiax-variant', variant);
     if (tabType) cardEl.setAttribute('data-rhythiax-score-type', tabType);
 
     // Try transferring existing native actions button (e.g. from hidden native sections)
-    if (RhythiaX.ScoreCardActions?.attachNativeActionsButton) {
-      RhythiaX.ScoreCardActions.attachNativeActionsButton(cardEl, data);
-    }
+    RhythiaX.ScoreCardActions.attachNativeActionsButton(cardEl, data);
 
     // Attach actions menu popover handlers
-    if (RhythiaX.ScoreCardActions?.attachActionHandlers) {
-      RhythiaX.ScoreCardActions.attachActionHandlers(cardEl, data);
-    }
+    RhythiaX.ScoreCardActions.attachActionHandlers(cardEl, data);
 
     // Non-blocking async artwork & metadata resolution
     const mapHashOrId = data.beatmapHash || data.beatmapId || data.songId || data.hash;
-    if (mapHashOrId && RhythiaX.ScoreCardPreviews?.resolveCardPreview) {
-      RhythiaX.ScoreCardPreviews.resolveCardPreview(cardEl, mapHashOrId, data.speed || 1);
+    if (mapHashOrId) {
+      RhythiaX.ScoreCardPreviews.resolveCardPreview(cardEl, mapHashOrId);
     }
 
     return cardEl;
@@ -65,22 +51,19 @@ var RhythiaX = RhythiaX || {};
    * Puts the Scores hub on a player's scores page.
    */
   function enhance() {
-    if (!RhythiaX.isModuleEnabled) return false;
     // Only a player's scores page gets Classic's cards: the Scores hub in place of Rhythia's list
     // (pages/scores/composition.js). On a profile the hub manages its cards itself; other pages, and pages Exodus
     // shows, keep Rhythia's rows.
-    if (RhythiaX.PageRouteContext?.type?.() !== 'scores' || RhythiaX.ClassicIdle?.isSuspended?.()) return false;
-    return RhythiaX.ScoresPage?.inject?.() === true;
+    if (RhythiaX.PageRouteContext.type() !== 'scores' || RhythiaX.ClassicIdle.isSuspended()) return false;
+    return RhythiaX.ScoresPage.inject() === true;
   }
 
   /**
    * Score cards off: their open menus and toasts go.
    */
   function unenhance() {
-    if (typeof document !== 'undefined') {
-      document.querySelectorAll('.rhythiax-score-actions-menu, .rhythiax-sc-menu-popover').forEach(el => el.remove());
-      document.querySelectorAll('.rhythiax-toast-container').forEach(el => el.remove());
-    }
+    document.querySelectorAll('.rhythiax-score-actions-menu, .rhythiax-sc-menu-popover').forEach(el => el.remove());
+    document.querySelectorAll('.rhythiax-toast-container').forEach(el => el.remove());
   }
 
   /**
@@ -88,7 +71,7 @@ var RhythiaX = RhythiaX || {};
    */
   function reRenderAllCards() {
     // While Exodus shows the page the cards wait; the page is built again when it is handed back.
-    if (RhythiaX.ClassicIdle?.isSuspended?.()) return;
+    if (RhythiaX.ClassicIdle.isSuspended()) return;
     const cards = document.querySelectorAll('.rhythiax-sc-card');
     cards.forEach(card => {
       const data = card._rhythiaxScoreData;
@@ -107,11 +90,9 @@ var RhythiaX = RhythiaX || {};
   }
 
   // Listen for variant change events
-  if (typeof window !== 'undefined') {
-    window.addEventListener('rhythiax:scorecard-variant-changed', () => {
-      reRenderAllCards();
-    });
-  }
+  window.addEventListener('rhythiax:scorecard-variant-changed', () => {
+    reRenderAllCards();
+  });
 
   RhythiaX.ScoreCardView = {
     createCardFromScore,

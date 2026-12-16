@@ -41,9 +41,7 @@ RhythiaX.Christmas = (function () {
   const S = () => RhythiaX.Season;
   // The Christmas theme the event's card offers to try (seasonal/christmas/themes.js).
   const TRY = 'Snowing Dark';
-  // Missing where a page runs the look without the extension's storage (a test's stand-in): then nothing runs.
-  const storage = () => (typeof chrome !== 'undefined' ? chrome.storage : null);
-  const REDUCED = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // The layer rules. The back layer sits under the content (z-index -1 among the look's background layers, which
   // are lower: see exodus/core/own-theme.js); the front layer over everything, taking no clicks itself. Held
@@ -63,8 +61,7 @@ RhythiaX.Christmas = (function () {
 
     // ─── Layers ───
     function build() {
-      const b = look.back?.(), f = look.front?.(), st = look.styles?.();
-      if (!b || !f || !st) return false;
+      const b = look.back(), f = look.front(), st = look.styles();
       if (!back || !back.isConnected || back.parentNode !== b) {
         back?.remove();
         back = document.createElement('div');
@@ -103,7 +100,6 @@ RhythiaX.Christmas = (function () {
         // In a shadow root the look's own styles come first; the event's rules go in after them.
         st.appendChild(style);
       }
-      return true;
     }
     function teardown() {
       snow?.destroy(); scene?.destroy(); sparks?.destroy(); pins?.destroy();
@@ -133,7 +129,7 @@ RhythiaX.Christmas = (function () {
       const id = S().current(store), key = S().event(id)?.key, tag = id && S().seasonTag(id);
       if (!tag || store[S().NOTICE_KEY] === tag || store[key]?.on !== false) return;
       store = { ...store, [key]: { ...store[key], on: true } };
-      storage()?.local?.set({ [key]: store[key] });
+      chrome.storage.local.set({ [key]: store[key] });
     }
     function apply() {
       const was = live;
@@ -141,30 +137,29 @@ RhythiaX.Christmas = (function () {
       live = S().live(store);
       if (!live || !look.showing()) {
         if (back) teardown();
-        if (JSON.stringify(was) !== JSON.stringify(live)) look.onLive?.(live);
+        if (JSON.stringify(was) !== JSON.stringify(live)) look.onLive(live);
         return;
       }
-      if (!build()) return;
+      build();
       const light = Boolean(look.light());
       // Given again only when it changed: the look's rules are large (supporters' banners), and assigning them restyles
       // the whole page.
-      const rules = LAYER_CSS + RhythiaX.ChristmasScene.css + RhythiaX.ChristmasSparks.css + (pins ? RhythiaX.ChristmasPins.css : '') + (look.css?.(live, { light }) || '');
+      const rules = LAYER_CSS + RhythiaX.ChristmasScene.css + RhythiaX.ChristmasSparks.css + (pins ? RhythiaX.ChristmasPins.css : '') + look.css(live, { light });
       if (style.textContent !== rules) style.textContent = rules;
-      scene.set({ scene: sceneOf(), lights: live.lights, light, page: look.page?.() || '#000000', column: look.column, bar: look.bar });
+      scene.set({ scene: sceneOf(), lights: live.lights, light, page: look.page(), column: look.column, bar: look.bar });
       scene.run(moving());
       snow.set({ amount: live.snow, light });
       snow.run(moving() && live.snow !== 'off');
       fadeOverColumn();
       sparks.set({ click: live.click, light });
       pins?.set(live);
-      if (JSON.stringify(was) !== JSON.stringify(live)) look.onLive?.(live);
+      if (JSON.stringify(was) !== JSON.stringify(live)) look.onLive(live);
       notice();
     }
     // Snow falls at about a third over the look's content column, so small text there stays readable, and fully
     // beside it; set again only when the column moved.
     function fadeOverColumn() {
-      const el = back?.querySelector('.xm-snow'), col = look.column?.();
-      if (!el) return;
+      const el = back.querySelector('.xm-snow'), col = look.column();
       const key = col ? `${Math.round(col.left)},${Math.round(col.right)}` : '';
       if (el.dataset.col === key) return;
       el.dataset.col = key;
@@ -182,13 +177,13 @@ RhythiaX.Christmas = (function () {
     // that showed it first would use up the season's card unseen (onVisible shows it there later).
     function notice() {
       const tag = S().seasonTag(live.id);
-      if (!tag || document.hidden || store[S().NOTICE_KEY] === tag || card || !RhythiaX.Notices?.show) return;
+      if (!tag || document.hidden || store[S().NOTICE_KEY] === tag || card) return;
       // After the online-history card, if both are asked for (shared/notices.js wait); the season counts as seen
       // once the card is drawn.
       card = RhythiaX.Notices.show({
         id: 'season-christmas',
         wait: 1,
-        onShow: () => { storage()?.local?.set({ [S().NOTICE_KEY]: tag }); store[S().NOTICE_KEY] = tag; },
+        onShow: () => { chrome.storage.local.set({ [S().NOTICE_KEY]: tag }); store[S().NOTICE_KEY] = tag; },
         label: 'Christmas',
         title: 'Snow, lights and decorations are on',
         body: ['Reimagined dresses up for Christmas until 6 January. Your theme and settings stay as they are.',
@@ -196,7 +191,7 @@ RhythiaX.Christmas = (function () {
         actions: [
           { text: 'Keep them', kind: 'primary', run: () => { card?.close(); card = null; } },
           { text: 'Turn off', run: () => { save({ on: false }); card?.close(); card = null; } },
-          ...(look.theme && RhythiaX.ChristmasThemes ? [{ text: `Try ${TRY}`, run: tryTheme }] : []),
+          { text: `Try ${TRY}`, run: tryTheme },
         ],
       });
     }
@@ -211,13 +206,13 @@ RhythiaX.Christmas = (function () {
     function save(patch) {
       const id = live?.id || 'christmas', key = S().event(id)?.key;
       if (!key) return;
-      storage()?.local?.get([key], got => storage().local.set({ [key]: { ...(got?.[key] || {}), ...patch } }));
+      chrome.storage.local.get([key], got => chrome.storage.local.set({ [key]: { ...(got?.[key] || {}), ...patch } }));
     }
 
     // ─── Settings and time ───
     function read() {
-      storage()?.local?.get(S().STORE_KEYS, got => {
-        if (chrome.runtime?.lastError) return;
+      chrome.storage.local.get(S().STORE_KEYS, got => {
+        if (chrome.runtime.lastError) return;
         store = got || {};
         apply();
       });
@@ -239,10 +234,11 @@ RhythiaX.Christmas = (function () {
       snow.run(moving() && live.snow !== 'off'); scene.run(moving());
       if (!document.hidden) notice();
     };
-    // The window's size moves only the scene and the garland (the snow follows it by itself, the pins every frame).
-    const onResize = () => scene?.layout();
+    // The window's size moves the scene, the garland and the content column the snow fades over (the snow itself
+    // follows it by itself, the pins every frame).
+    const onResize = () => { if (!back) return; scene.layout(); fadeOverColumn(); };
 
-    storage()?.onChanged?.addListener(onChanged);
+    chrome.storage.onChanged.addListener(onChanged);
     document.addEventListener('visibilitychange', onVisible);
     window.addEventListener('resize', onResize);
     read();

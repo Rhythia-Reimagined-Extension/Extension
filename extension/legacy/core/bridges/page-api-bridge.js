@@ -1,7 +1,7 @@
-// Answers Rhythia's own page received for getProfile and getPinnedScores (page-api-tap.js, in the page's
-// world). Classic takes a fresh one instead of sending the same request again; an answer still on its way
-// is waited for briefly. On that player's page Classic also gives the page a moment to start its own
-// request, since both start loading together. Anything else, or anything older, is fetched as before.
+// The getPinnedScores answer Rhythia's own page received (page-api-tap.js, in the page's world). Classic takes a
+// fresh one instead of sending the same request again; an answer still on its way is waited for briefly. On that
+// player's page Classic also gives the page a moment to start its own request, since both start loading together.
+// Anything older is fetched as before. Any page script can send these events, so what they carry is only shown.
 var RhythiaX = RhythiaX || {};
 
 RhythiaX.PageApi = (function () {
@@ -22,30 +22,28 @@ RhythiaX.PageApi = (function () {
     seen.clear();
   }
 
-  if (typeof document !== 'undefined' && document.addEventListener) {
-    document.addEventListener('rhythiax-page-api', event => {
-      let d;
-      try { d = JSON.parse(event.detail); } catch (_) { return; }
-      if (!d || typeof d !== 'object') return;
-      if (d.state === 'forget') { forget(); return; }
-      if (typeof d.endpoint !== 'string' || !Number.isInteger(d.id) || !['start', 'done', 'failed'].includes(d.state)) return;
-      const key = keyOf(d.endpoint, d.id, d.signedIn);
-      const entry = seen.get(key) || { waiters: [] };
-      entry.at = Date.now();
-      entry.state = d.state;
-      entry.text = d.state === 'done' && typeof d.text === 'string' ? d.text : null;
-      seen.delete(key);
-      seen.set(key, entry);
-      if (d.state !== 'start') entry.waiters.splice(0).forEach(done => done());
-      else (starts.get(key) || []).splice(0).forEach(done => done());
-      while (seen.size > MAX) seen.delete(seen.keys().next().value);
-    });
-  }
+  document.addEventListener('rhythiax-page-api', event => {
+    let d;
+    try { d = JSON.parse(event.detail); } catch (_) { return; }
+    if (!d || typeof d !== 'object') return;
+    if (d.state === 'forget') { forget(); return; }
+    if (typeof d.endpoint !== 'string' || !Number.isInteger(d.id) || !['start', 'done', 'failed'].includes(d.state)) return;
+    const key = keyOf(d.endpoint, d.id, d.signedIn);
+    const entry = seen.get(key) || { waiters: [] };
+    entry.at = Date.now();
+    entry.state = d.state;
+    entry.text = d.state === 'done' && typeof d.text === 'string' ? d.text : null;
+    seen.delete(key);
+    seen.set(key, entry);
+    if (d.state !== 'start') entry.waiters.splice(0).forEach(done => done());
+    else (starts.get(key) || []).splice(0).forEach(done => done());
+    while (seen.size > MAX) seen.delete(seen.keys().next().value);
+  });
 
   // Waits up to ms for the page to start this request; only on the player's own page, and not right after
   // a change (a pin), when the page does not ask again.
   function pageStarts(key, id, ms) {
-    const onPlayer = typeof location !== 'undefined' && new RegExp(`^/player/${Number(id)}(?:/|$)`).test(location.pathname);
+    const onPlayer = new RegExp(`^/player/${Number(id)}(?:/|$)`).test(location.pathname);
     if (!ms || !onPlayer || Date.now() - forgotAt < FRESH_MS) return Promise.resolve();
     return new Promise(done => {
       const list = starts.get(key) || [];

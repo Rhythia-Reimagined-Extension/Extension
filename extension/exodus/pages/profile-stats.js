@@ -6,7 +6,6 @@
 // and makes this part at mount with its context c.
 
 var RhythiaX = RhythiaX || {};
-RhythiaX.ExodusProfileParts = RhythiaX.ExodusProfileParts || {};
 
 RhythiaX.ExodusProfileParts.stats = function mountProfileStats(c) {
 'use strict';

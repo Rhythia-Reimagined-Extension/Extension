@@ -11,18 +11,16 @@ var RhythiaX = RhythiaX || {};
 RhythiaX.ExodusCompare = function mountExodusCompare(R, env) {
 'use strict';
 const {U, MODES, prepare, ico, sgn, tone, hideTip, sig, KIND, BAR_KINDS, OWN} = env;
-const {esc, fmt, REDUCED, SITE} = RhythiaX.ExodusKit;
+const {esc, fmt, REDUCED, SITE, cssUrl} = RhythiaX.ExodusKit;
 const $ = s => R.querySelector(s);
 // The filter and order menus (core/kit.js menuSelect, shared with the profile); they fire 'change' on their button.
 const MN = RhythiaX.ExodusKit.menuSelect(R, sig);
-// A complete url("…") token, safe inside a style attribute (core/kit.js).
-const cssUrl = x => RhythiaX.ExodusKit.cssUrl(x);
 
 /* ── Compare (live Rhythia API) — duel, radar and shared-map clashes, as in the extension ── */
 // searchSeq and pickSeq: an answer counts only if no newer search or pick (or a close or reopen) came since.
 const cmp = {timer: 0, other: null, ref: 0, q: '', filter: 'all', sort: 'delta', shown: 20, sty: new Map(), styAc: null, styDone: 0, styTotal: 0, styOff: false, sk: null, searchSeq: 0, pickSeq: 0};
 const api = (name, body) => RhythiaX.ExodusData.post(name, body);
-const gone = () => sig.signal.aborted || !$('#cmp')?.open;
+const gone = () => sig.signal.aborted || !$('#cmp').open;
 // Leaving the profile stops the map types still being asked for the window.
 sig.signal.addEventListener('abort', () => cmp.styAc?.abort(), {once: true});
 // Suggestions before a search: the signed-in player, the top of the global board, and the players ranked
@@ -38,7 +36,7 @@ function tryList() {
   // The signed-in player as the session has it now (the profile may have been drawn before it was read).
   const me = RhythiaX.ExodusData.cachedSelf();
   const mine = me && String(me.id) !== String(U.id) ? [tryCard({id: me.id, username: me.username, avatar: me.avatar_url, flag: me.flag, position: me.position, rp: me.skill_points}, 'You', 0)] : [];
-  const top = tops ? tops.filter(p => String(p.id) !== String(U.id)).slice(0, 3).map((p, i) => tryCard(p, p.position === 1 ? 'Global #1' : `Top ${p.position}`, mine.length + i)).join('') : trySkeleton(3);
+  const top = tops ? tops.filter(p => String(p.id) !== String(U.id)).slice(0, 3).map((p, i) => tryCard(p, p.position === 1 ? 'Global #1' : `Top ${fmt(p.position, 0)}`, mine.length + i)).join('') : trySkeleton(3);
   const pos = Number(U.position) || 0;
   const near = !pos ? '' : nearby ? (nearby.length ? `<p class="try-h">Near ${OWN ? 'your' : `${esc(U.username)}’s`} rank <span class="num">· #${fmt(pos, 0)}</span></p>
     <div class="try-grid">${nearby.map((p, i) => tryCard(p, p.position < pos ? `${p.position === pos - 1 ? 'Just' : `${pos - p.position}`} above` : `${p.position === pos + 1 ? 'Just' : `${p.position - pos}`} below`, i)).join('')}</div>` : '')
@@ -84,8 +82,8 @@ function closeCompare() {
   const dlg = $('#cmp');
   cmp.searchSeq++; cmp.pickSeq++; clearTimeout(cmp.timer);
   cmp.styAc?.abort();
-  if (REDUCED) return dlg.close();
-  dlg.classList.add('closing'); setTimeout(() => { dlg.close(); dlg.classList.remove('closing'); }, 170);
+  if (REDUCED) { dlg.close(); dlg.classList.remove('picking'); return; }
+  dlg.classList.add('closing'); setTimeout(() => { dlg.close(); dlg.classList.remove('closing', 'picking'); }, 170);
 }
 async function searchPlayers(q) {
   const box = $('#cmp-results'); if (!box) return;
@@ -125,6 +123,8 @@ function battle() {
   });
   return {clashes, w1: clashes.filter(c => c.winner === 1).length, w2: clashes.filter(c => c.winner === 2).length};
 }
+// An unranked or inactive player has no rank: a dash, as the profile's hero shows it.
+const rankOf = s => (s.rank ? `#${fmt(s.rank)}` : '—');
 function profileStats(u, top) {
   const avg = f => top.length ? top.reduce((x, s) => x + f(s), 0) / top.length : 0;
   const notes = top.reduce((x, s) => x + (s.beatmapNotes || 0), 0), misses = top.reduce((x, s) => x + s.misses, 0);
@@ -296,7 +296,7 @@ function renderCompare(first) {
   const head = $('#cmp-title'); head.innerHTML = `Compare players<span class="num">${total} shared maps</span>`;
   $('#cmp-body').innerHTML = `<div class="duel">${P.map((p, k) => `<button type="button" class="duelist" style="--pc:${p.c}" aria-pressed="${me === k}" data-ref="${k}" ${me === k ? '' : `data-tip="View as ${esc(p.u.username)}"`}>
         <span class="av" style="background-image:${cssUrl(p.u.avatar_url)}"></span>
-        <span class="who"><strong>${esc(p.u.username)}${me === k ? '<span class="as">VIEWING AS</span>' : ''}</strong><span class="cap num">#${fmt(st[k].rank)} global · ${fmt(st[k].rp, 1)} RP</span></span>
+        <span class="who"><strong>${esc(p.u.username)}${me === k ? '<span class="as">VIEWING AS</span>' : ''}</strong><span class="cap num">${rankOf(st[k])} global · ${fmt(st[k].rp, 1)} RP</span></span>
         <span class="wins"><b class="num">${wins[k]}<span class="cap"> / ${total}</span></b><span class="cap">map wins</span></span></button>`).join('')}</div>
     <div class="core">
       <div class="panel radar"><svg viewBox="0 0 300 232" role="img" aria-label="Radar of accuracy, speed, cleanliness and map wins">
@@ -309,7 +309,7 @@ function renderCompare(first) {
       ${summary(m, K)}
     </div>
     <div class="facts-row">
-      ${[['Global rank', s => '#' + fmt(s.rank)], ['Rhythm points', s => fmt(s.rp, 1)], ['Play count', s => fmt(s.plays)], ['Playtime', s => fmt(s.time) + 'h']].map(([l, f]) =>
+      ${[['Global rank', rankOf], ['Rhythm points', s => fmt(s.rp, 1)], ['Play count', s => fmt(s.plays)], ['Playtime', s => fmt(s.time) + 'h']].map(([l, f]) =>
         `<div class="panel"><small>${l}</small><b class="num"><span style="color:var(--accent-2)">${f(st[0])}</span><i>vs</i><span style="color:var(--p2-text)">${f(st[1])}</span></b></div>`).join('')}
     </div>
     ${styleBlock(m, K)}
@@ -406,7 +406,7 @@ dialog.cmp.picking{width:min(620px,calc(100vw - 32px))}
 .sum-list header em{flex:none;font-style:normal;font-size:12px;font-weight:700;color:var(--pt)}
 .sum-list span b{color:var(--text);font-weight:650}
 .cmp-sum > .cap,.cmp-style > .cap{margin:14px 0 0}
-.sum-stars{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
+.sum-stars{margin-top:18px;padding-top:14px;border-top:var(--rule-w) solid var(--line)}
 .sum-stars .h:first-child{max-width:none;text-align:left;color:var(--muted)}
 .sum-stars .h{max-width:120px}
 /* Compare: playstyle, map types in each top 100 */

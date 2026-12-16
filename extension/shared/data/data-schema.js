@@ -48,12 +48,6 @@ RhythiaX.DATA_SNAPSHOT_SOURCES = ['dom', 'api', 'merged', 'profile', 'import'];
 RhythiaX.DATA_REFERENCE_MODES = ['firstSnapshotToday', 'previousCapture', 'previousDayClose'];
 RhythiaX.DATA_HISTORY_DISPLAY_MODES = ['latestOpenAndClosed', 'closedOnly', 'allSnapshots', 'firstSnapshotAndClosed'];
 
-// Whether extension storage can be reached. Used by data-migrations.js and data-repository.js, which load after
-// this file in every context.
-function isExtensionValid() {
-  return typeof chrome !== 'undefined' && Boolean(chrome.storage?.local);
-}
-
 function dataClone(value) {
   try {
     return JSON.parse(JSON.stringify(value));

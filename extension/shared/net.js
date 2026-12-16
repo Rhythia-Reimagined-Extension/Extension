@@ -89,7 +89,6 @@ RhythiaX.Net = RhythiaX.Net || (function () {
   // Runs fn holding the Web Lock name, shared by the site's tabs, and gives back what fn gives back. Firefox rejects
   // every lock request a content script makes once its callback has run, so fn's result is kept here.
   async function withLock(name, fn) {
-    if (typeof navigator === 'undefined' || !navigator.locks?.request) return fn();
     let out, ran = false;
     await navigator.locks.request(name, () => { out = fn(); ran = true; return out; }).catch(err => { if (!ran) throw err; });
     return out;
@@ -152,7 +151,7 @@ RhythiaX.Net = RhythiaX.Net || (function () {
       ask.then(resolve, reject).finally(() => signal.removeEventListener('abort', stop));
     });
   }
-  const background = () => typeof chrome !== 'undefined' && typeof chrome.runtime?.sendMessage === 'function' && Boolean(chrome.runtime.id);
+  const background = () => Boolean(chrome.runtime.id);
   const retryAfterMs = res => {
     const s = Number(res.headers?.get?.('Retry-After'));
     return Number.isFinite(s) && s > 0 ? Math.min(MAX_PAUSE, s * 1000) : 0;

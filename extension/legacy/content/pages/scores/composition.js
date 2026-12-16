@@ -21,7 +21,7 @@ RhythiaX.ScoresPage = (function () {
   }
 
   let asked = null;
-  const enabled = () => RhythiaX.isModuleEnabled?.('scoreCards') !== false;
+  const enabled = () => RhythiaX.isModuleEnabled('scoreCards');
 
   // Rhythia's own Top Scores list on this page.
   function nativeList() {
@@ -40,31 +40,31 @@ RhythiaX.ScoresPage = (function () {
 
   // true once the hub is on the page; false to be tried again (the answer or Rhythia's list not there yet).
   function inject() {
-    if (RhythiaX.PageRouteContext?.type?.() !== 'scores' || RhythiaX.ClassicIdle?.isSuspended?.()) return false;
+    if (RhythiaX.PageRouteContext.type() !== 'scores' || RhythiaX.ClassicIdle.isSuspended()) return false;
     if (!enabled()) { giveBack(); return true; }
     const id = RhythiaX.PageRouteContext.playerId();
     if (!/^\d+$/.test(id)) return true;
-    const sets = RhythiaX.getCachedPlayerScoreSets?.(id);
+    const sets = RhythiaX.getCachedPlayerScoreSets(id);
     if (!sets) {
       if (asked !== id) {
         asked = id;
-        Promise.resolve(RhythiaX.fetchPlayerScoreSets?.(id)).then(answer => {
+        RhythiaX.fetchPlayerScoreSets(id).then(answer => {
           if (asked === id) asked = null;
-          if (answer && RhythiaX.PageRouteContext.playerId() === id) RhythiaX.ContentLifecycle?.queueInject?.(0);
+          if (answer && RhythiaX.PageRouteContext.playerId() === id) RhythiaX.ContentLifecycle.queueInject(0);
         }, () => { if (asked === id) asked = null; });
       }
       return false;
     }
     if (!nativeList() && !document.querySelector('.rhythiax-scores-hub')) return false;
-    return Boolean(RhythiaX.mountScoresHub?.(sets, { page: 'scores' }));
+    return Boolean(RhythiaX.mountScoresHub(sets, { page: 'scores' }));
   }
 
   // After Rhythia redraws its page (a mode picked, its list loaded again): its list stays hidden, the hub stays.
   function refresh() {
-    if (RhythiaX.PageRouteContext?.type?.() !== 'scores') return;
+    if (RhythiaX.PageRouteContext.type() !== 'scores') return;
     if (!enabled()) { giveBack(); return; }
-    if (!document.querySelector('.rhythiax-scores-hub')) { RhythiaX.injected = false; RhythiaX.ContentLifecycle?.queueInject?.(0); return; }
-    RhythiaX.ScoreHubNative?.hideNativeScoreSections?.();
+    if (!document.querySelector('.rhythiax-scores-hub')) { RhythiaX.injected = false; RhythiaX.ContentLifecycle.queueInject(0); return; }
+    RhythiaX.ScoreHubNative.hideNativeScoreSections();
   }
 
   return { inject, refresh, pageMode };

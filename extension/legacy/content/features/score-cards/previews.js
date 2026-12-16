@@ -9,7 +9,7 @@ var RhythiaX = RhythiaX || {};
 
   const pendingPreviews = new WeakMap();
 
-  async function resolveCardPreview(cardEl, beatmapHashOrId, speed = 1) {
+  async function resolveCardPreview(cardEl, beatmapHashOrId) {
     if (!cardEl || !beatmapHashOrId) return;
     const str = String(beatmapHashOrId).trim();
     if (!str) return;
@@ -21,14 +21,14 @@ var RhythiaX = RhythiaX || {};
     pendingPreviews.set(cardEl, request);
     try {
       // A card of a page already left stops waiting for its art.
-      const meta = await RhythiaX.resolveBeatmapMeta?.(str, { signal: RhythiaX.beatmapPageSignal?.() });
+      const meta = await RhythiaX.resolveBeatmapMeta(str, { signal: RhythiaX.beatmapPageSignal() });
       // Cards are created detached and mounted synchronously by their caller.
       // Check after awaiting, so cached metadata can still update those cards.
       if (!meta || !cardEl.isConnected || pendingPreviews.get(cardEl) !== request
         || navigationToken !== RhythiaX.navigationToken
         || pathname !== window.location.pathname || search !== window.location.search
         || RhythiaX.extensionContextInvalidated
-        || RhythiaX.ClassicIdle?.isSuspended?.()) return;
+        || RhythiaX.ClassicIdle.isSuspended()) return;
 
       // 1. Background Art
       if (meta.previewUrl) {
@@ -42,7 +42,7 @@ var RhythiaX = RhythiaX || {};
       }
 
       // 2. Mapper / Author resolution
-      const resolvedMapper = meta.ownerUsername || (RhythiaX.ScoreCardDomain?.extractMapper ? RhythiaX.ScoreCardDomain.extractMapper(meta) : null);
+      const resolvedMapper = meta.ownerUsername || RhythiaX.ScoreCardDomain.extractMapper(meta);
       if (resolvedMapper) {
         const mapperEl = cardEl.querySelector('.rhythiax-sc-meta-mapper');
         if (mapperEl) {
@@ -73,8 +73,6 @@ var RhythiaX = RhythiaX || {};
           cardEl._rhythiaxScoreData.mapper = resolvedMapper;
           cardEl._rhythiaxScoreData.ownerUsername = resolvedMapper;
         }
-        cardEl.dataset.rhythiaxMapper = resolvedMapper;
-        cardEl.setAttribute('data-rhythiax-mapper', resolvedMapper);
       }
 
       // 4. Mapper / Title link if beatmap ID exists

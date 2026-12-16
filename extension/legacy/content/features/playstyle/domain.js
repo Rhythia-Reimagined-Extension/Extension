@@ -256,7 +256,6 @@ var RhythiaX = RhythiaX || {};
     getSpeedBuckets,
     getFcStats,
     getMostPlayedMods,
-    getScoreGrade,
     getScoreRawRp,
     getRpSpreadStats,
     getScoreTitle,

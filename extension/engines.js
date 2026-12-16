@@ -91,6 +91,7 @@ RhythiaX.Engines = (function () {
       js: [
       'shared/net.js',
       'shared/consent.js',
+      'shared/format.js',
       'shared/rhythia-session.js',
       'shared/grades.js',
       'shared/game-terms.js',
@@ -153,6 +154,7 @@ RhythiaX.Engines = (function () {
       'legacy/content/features/score-cards/store.js',
       'legacy/content/features/score-cards/actions.js',
       'legacy/content/features/score-cards/previews.js',
+      'legacy/content/features/score-cards/templates/parts.js',
       'legacy/content/features/score-cards/templates/variant-a.js',
       'legacy/content/features/score-cards/templates/variant-b.js',
       'legacy/content/features/score-cards/templates/variant-c.js',
@@ -192,7 +194,6 @@ RhythiaX.Engines = (function () {
       'legacy/content/bootstrap/lifecycle.js',
       'legacy/content/bootstrap/route-observer.js',
       'legacy/content/pages/profile/adapter.js',
-      'legacy/content/pages/profile/history-orchestration.js',
       'legacy/content/pages/profile/composition.js',
       'legacy/content/pages/scores/composition.js',
       'legacy/content/pages/map/composition.js',
@@ -222,6 +223,7 @@ RhythiaX.Engines = (function () {
       js: [
       'shared/net.js',
       'shared/consent.js',
+      'shared/format.js',
       'shared/rhythia-session.js',
       'shared/grades.js',
       'shared/game-terms.js',
@@ -327,6 +329,9 @@ RhythiaX.Engines = (function () {
     world: g.world || 'ISOLATED', allFrames: false, persistAcrossSessions: true,
   });
   const shape = s => JSON.stringify([s.id, [...(s.matches || [])].sort(), s.runAt || 'document_idle', s.js || [], s.css || [], s.world || 'ISOLATED']);
+  // Files go into the document that was checked and marked: a page left in between has its own scripts. A browser
+  // that reports no documentId gets the tab's top frame.
+  const checked = (target, answer) => (answer.documentId ? { tabId: target.tabId, documentIds: [answer.documentId] } : target);
 
   // An own Classic theme (shared/classic-themes.js) builds on the dark or white stylesheet; its saved `base` says which.
   // Classic paints it in either look (legacy/core/theme.js), so a page Exodus gives to Classic loads that stylesheet too.
@@ -390,9 +395,10 @@ RhythiaX.Engines = (function () {
       args: [p.global, p.flag, look === 'legacy' ? theme : '', registered],
     });
     if (first?.result !== true) return false;
+    const into = checked(target, first);
     for (const g of p.groups(theme)) {
-      if (g.css?.length) await chrome.scripting.insertCSS({ target, files: g.css });
-      if (g.js?.length) await chrome.scripting.executeScript({ target, files: g.js, world: g.world || 'ISOLATED' });
+      if (g.css?.length) await chrome.scripting.insertCSS({ target: into, files: g.css });
+      if (g.js?.length) await chrome.scripting.executeScript({ target: into, files: g.js, world: g.world || 'ISOLATED' });
     }
     return true;
   }
@@ -424,13 +430,13 @@ RhythiaX.Engines = (function () {
       },
       args: [theme],
     });
-    if (r?.result === true) await chrome.scripting.insertCSS({ target, files: THEME_CSS[theme] });
+    if (r?.result === true) await chrome.scripting.insertCSS({ target: checked(target, r), files: THEME_CSS[theme] });
     return r?.result === true;
   }
 
   function start() {
-    chrome.runtime.onInstalled?.addListener(sync);
-    chrome.runtime.onStartup?.addListener(sync);
+    chrome.runtime.onInstalled.addListener(sync);
+    chrome.runtime.onStartup.addListener(sync);
     chrome.storage.onChanged.addListener((changes, area) => {
       if (area !== 'local' || !['rhythiaxExodus', 'rhythiaxTheme', CLASSIC_LIST, CLASSIC_ACTIVE].some(k => k in changes)) return;
       sync();
@@ -443,5 +449,5 @@ RhythiaX.Engines = (function () {
 
   // GROUPS and THEME_CSS are read by the release builder and the tests (which files a look loads); nothing
   // changes them.
-  return { GROUPS, THEME_CSS, start, sync, inject, addThemeToTab, MATCHES };
+  return { GROUPS, THEME_CSS, LOOKS, start, sync, inject, addThemeToTab, MATCHES };
 })();

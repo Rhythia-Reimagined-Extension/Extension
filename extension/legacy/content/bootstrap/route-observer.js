@@ -66,20 +66,23 @@ RhythiaX.ContentBootstrap = (function () {
   }
 
   function stop() {
-    if (RhythiaX.extensionContextInvalidated && !observer && !navigationTimer && !mutationTimer) return;
+    if (RhythiaX.extensionContextInvalidated && !observer && !exodusWatch && !navigationTimer && !mutationTimer) return;
     clearMutationBatch();
     RhythiaX.extensionContextInvalidated = true;
     if (navigationTimer) clearTimeout(navigationTimer);
     navigationTimer = null;
     observer?.disconnect();
     observer = null;
+    exodusWatch?.disconnect();
+    exodusWatch = null;
+    window.removeEventListener('popstate', onPopState);
     RhythiaX.ContentLifecycle.clearTimers();
-    RhythiaX.ChangelogPageComposition?.stop?.();
+    RhythiaX.ChangelogPageComposition.stop();
     RhythiaX.apiAbortController?.abort();
     RhythiaX.apiAbortController = null;
   }
 
-  let lastSearch = typeof window !== 'undefined' ? window.location.search : '';
+  let lastSearch = window.location.search;
 
   function handleNavigation() {
     clearMutationBatch();
@@ -87,7 +90,7 @@ RhythiaX.ContentBootstrap = (function () {
     // Back or Forward comes here without checkUrlChange().
     if (nextPath !== lastPath) RhythiaX.ClassicChristmas?.page();
     RhythiaX.ContentLifecycle.handleNavigation();
-    RhythiaX.ClassicCompanion?.sync();
+    RhythiaX.ClassicCompanion.sync();
     lastPath = nextPath;
     lastSearch = window.location.search;
   }
@@ -107,7 +110,7 @@ RhythiaX.ContentBootstrap = (function () {
       RhythiaX.ClassicChristmas?.page();
       const playerMatch = currentPath.match(/\/player\/(\d+)/);
       if (playerMatch?.[1]) {
-        RhythiaX.prefetchPlayerData?.(playerMatch[1]);
+        RhythiaX.prefetchPlayerData(playerMatch[1]);
       }
     }
     if (navigationTimer) clearTimeout(navigationTimer);
@@ -117,63 +120,63 @@ RhythiaX.ContentBootstrap = (function () {
         handleNavigation();
       } else if (searchChanged) {
         if (RhythiaX.PageRouteContext.type() === 'changelog') {
-          RhythiaX.injectChangelog?.();
+          RhythiaX.injectChangelog();
         }
       }
     }, 40);
   }
 
   function processMutations(needsScores) {
-    if (document.documentElement?.dataset.rhythiaxSettingsReady !== 'true') return;
+    if (document.documentElement.dataset.rhythiaxSettingsReady !== 'true') return;
     RhythiaX.ContentLifecycle.recover();
-    RhythiaX.ClassicAtlasLink?.refresh?.();
-    RhythiaX.ClassicCompanion?.sync();
-    RhythiaX.ClassicChristmas?.mutated?.();
+    RhythiaX.ClassicAtlasLink.refresh();
+    RhythiaX.ClassicCompanion.sync();
+    RhythiaX.ClassicChristmas?.mutated();
     if (RhythiaX.PageRouteContext.type() === 'maps') return;
     if (RhythiaX.PageRouteContext.type() === 'profile') {
-      RhythiaX.injectProfileCreatorBadge?.();
-      if (RhythiaX.isModuleEnabled?.('scoreCards')) {
-        RhythiaX.ScoreCardService?.updateScoresHubVisibility?.();
+      RhythiaX.injectProfileCreatorBadge();
+      if (RhythiaX.isModuleEnabled('scoreCards')) {
+        RhythiaX.ScoreCardService.updateScoresHubVisibility();
         if (RhythiaX.profileHistoryContext?.scoreSets) {
           const hub = document.querySelector('.rhythiax-scores-hub');
-          const col = RhythiaX.ScoreCardService?.getProfileColumn?.();
+          const col = RhythiaX.ScoreCardService.getProfileColumn();
           const hubNeedsMount = !hub || !hub.isConnected || (col && hub.parentElement !== col);
           if (hubNeedsMount) {
-            RhythiaX.mountScoresHub?.(RhythiaX.profileHistoryContext.scoreSets);
+            RhythiaX.mountScoresHub(RhythiaX.profileHistoryContext.scoreSets);
           }
         }
       } else {
-        RhythiaX.ScoreCardView?.unenhance?.();
+        RhythiaX.ScoreCardView.unenhance();
       }
-      if (RhythiaX.isModuleEnabled?.('playerCompare') === false) {
-        RhythiaX.CompareView?.cleanup?.();
+      if (!RhythiaX.isModuleEnabled('playerCompare')) {
+        RhythiaX.CompareView.cleanup();
         document.querySelectorAll('.rhythiax-compare-profile-button, .rhythiax-compare-tray, .rhythiax-compare-modal').forEach(btn => btn.remove());
       } else if (!document.querySelector('.rhythiax-compare-profile-button')) {
         const context = RhythiaX.profileHistoryContext;
         if (context?.playerId === RhythiaX.PageRouteContext.playerId()) {
-          RhythiaX.injectPlayerCompare?.(context.player);
+          RhythiaX.injectPlayerCompare(context.player);
         }
       }
     }
-    if (RhythiaX.PageRouteContext.type() !== 'profile' && RhythiaX.isModuleEnabled?.('playerCompare') === false) {
-      RhythiaX.CompareView?.cleanup?.();
+    if (RhythiaX.PageRouteContext.type() !== 'profile' && !RhythiaX.isModuleEnabled('playerCompare')) {
+      RhythiaX.CompareView.cleanup();
       document.querySelectorAll('.rhythiax-compare-tray, .rhythiax-compare-modal').forEach(el => el.remove());
     }
     if (RhythiaX.PageRouteContext.type() === 'scores') {
-      if (needsScores) RhythiaX.ScoresPage?.refresh?.();
+      if (needsScores) RhythiaX.ScoresPage.refresh();
     }
     if (!RhythiaX.injected) RhythiaX.ContentLifecycle.queueInject(100);
   }
 
   // A move Exodus makes, or Rhythia's page changing under Exodus, is not Classic's to follow.
-  const idle = () => suspended || RhythiaX.exodusShowing?.() === true;
+  const idle = () => suspended || RhythiaX.exodusShowing();
 
   function startObserver() {
     clearMutationBatch();
     observer?.disconnect();
-    const initialPlayerMatch = typeof window !== 'undefined' ? window.location.pathname.match(/\/player\/(\d+)/) : null;
-    if (initialPlayerMatch?.[1]) {
-      RhythiaX.prefetchPlayerData?.(initialPlayerMatch[1]);
+    const initialPlayerId = RhythiaX.PageRouteContext.playerId();
+    if (initialPlayerId) {
+      RhythiaX.prefetchPlayerData(initialPlayerId);
     }
     observer = new MutationObserver(records => {
       if (RhythiaX.extensionContextInvalidated) return stop();
@@ -193,10 +196,10 @@ RhythiaX.ContentBootstrap = (function () {
   // own page, or Exodus switched off).
   let exodusWatch = null;
   function watchExodus() {
-    if (exodusWatch || typeof MutationObserver === 'undefined') return;
+    if (exodusWatch) return;
     exodusWatch = new MutationObserver(() => {
       if (RhythiaX.extensionContextInvalidated) return;
-      if (RhythiaX.exodusShowing?.()) suspend(); else resume();
+      if (RhythiaX.exodusShowing()) suspend(); else resume();
     });
     exodusWatch.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
   }
@@ -216,12 +219,10 @@ RhythiaX.ContentBootstrap = (function () {
     RhythiaX.apiAbortController = null;
     // Should Exodus leave the page to one Classic does not build, Rhythia's score list and Statistics body
     // must not stay hidden (styles/bridge/anti-flicker.css). resume() takes these marks off again.
-    const marks = document.documentElement?.dataset;
-    if (marks) {
-      marks.rhythiaxScoresReleased = 'true';
-      marks.rhythiaxStatsReleased = 'true';
-    }
-    RhythiaX.ClassicIdle?.set?.(true);
+    const marks = document.documentElement.dataset;
+    marks.rhythiaxScoresReleased = 'true';
+    marks.rhythiaxStatsReleased = 'true';
+    RhythiaX.ClassicIdle.set(true);
   }
 
   // Exodus gave the page back: Classic builds it as on a fresh visit, with one reset. A profile load hides and
@@ -229,16 +230,14 @@ RhythiaX.ContentBootstrap = (function () {
   function resume() {
     if (!suspended) return;
     suspended = false;
-    const marks = document.documentElement?.dataset;
-    if (marks) {
-      delete marks.rhythiaxScoresReleased;
-      delete marks.rhythiaxStatsReleased;
-    }
+    const marks = document.documentElement.dataset;
+    delete marks.rhythiaxScoresReleased;
+    delete marks.rhythiaxStatsReleased;
     if (navigationTimer) clearTimeout(navigationTimer);
     navigationTimer = null;
     lastPath = window.location.pathname;
     lastSearch = window.location.search;
-    RhythiaX.ClassicIdle?.set?.(false);
+    RhythiaX.ClassicIdle.set(false);
     startObserver();
     resumeNavigated = true;
     setTimeout(() => { resumeNavigated = false; }, 0);
@@ -266,14 +265,14 @@ RhythiaX.ContentBootstrap = (function () {
       const original = history[method];
       history[method] = function () {
         const result = original.apply(this, arguments);
-        // Exodus moves through history as well; while it shows the page, Classic does not follow.
-        if (!idle()) checkUrlChange();
+        // Exodus moves through history as well; while it shows the page, Classic does not follow. Nor after stop().
+        if (!idle() && !RhythiaX.extensionContextInvalidated) checkUrlChange();
         return result;
       };
     });
     watchExodus();
     // Classic added to a tab where Exodus already shows the page waits until the page is handed back.
-    if (RhythiaX.exodusShowing?.()) return suspend();
+    if (RhythiaX.exodusShowing()) return suspend();
     startObserver();
     if (RhythiaX.PageRouteContext.type() !== 'maps') RhythiaX.ContentLifecycle.wake();
   }

@@ -34,9 +34,9 @@ RhythiaX.ExodusData = (function () {
   }
 
   // Rhythia keeps the signed-in session in its own session key (a sign-in with a password, need not be a JWT) or
-  // a Supabase token; both looks read it through shared/rhythia-session.js. Without that file nobody counts as signed in.
+  // a Supabase token; both looks read it through shared/rhythia-session.js.
   function session() {
-    return RhythiaX.RhythiaSession?.token?.() || '';
+    return RhythiaX.RhythiaSession.token();
   }
 
   // The signed-in player's full profile, if it was read in this tab with the current session.
@@ -177,8 +177,9 @@ RhythiaX.ExodusData = (function () {
   // old types go (1.3.0 kept them under rhythiax_exodus_styles; up to 1.4.0 this browser worked out the types
   // the service did not know).
   const Vps = () => RhythiaX.VpsClient;
-  const STYLE_OLD = ['rhythiax_exodus_styles', 'rhythiax_exodus_styles3', 'rhythiax_exodus_styles4'];
-  try { for (const k of STYLE_OLD) localStorage.removeItem(k); } catch (_) {}
+  // With them goes what 1.4's "New" beside the profile's Scores tab kept (rhythiax_exodus_new).
+  const OLD_KEYS = ['rhythiax_exodus_styles', 'rhythiax_exodus_styles3', 'rhythiax_exodus_styles4', 'rhythiax_exodus_new'];
+  try { for (const k of OLD_KEYS) localStorage.removeItem(k); } catch (_) {}
   // With online history on, the history server answers the types of the maps it has read (up to 100 a call):
   // map id -> its answer (null for a map it has not read) for each map it answered. A failure stops there, and
   // the rest are asked again next time.
@@ -258,17 +259,16 @@ RhythiaX.ExodusData = (function () {
     return (await post('getBeatmapPageById', { mapId: songId, session: '' }, signal)).beatmap?.beatmapFile || null;
   }
   async function basicKinds(songIds, signal, onProgress) {
-    if (!Basic()) return new Map();
     return Basic().kinds(songIds, { signal, fileOf: fileBySong, onProgress });
   }
   // True when map types come from this browser: no online history and the setting on.
   async function basicKindsOn() {
-    return Boolean(Basic()) && !(await historyAllowed()) && (await Basic().enabled());
+    return !(await historyAllowed()) && (await Basic().enabled());
   }
   // The map and score pages without online history: { state: 'basic', kind, quantum } when this browser could
   // work the type out, null otherwise (they then offer online history as before).
   async function basicPlays(key, id, signal, file) {
-    if (!Basic() || typeof key !== 'string' || !key || !(await Basic().enabled())) return null;
+    if (typeof key !== 'string' || !key || !(await Basic().enabled())) return null;
     const fileOf = async () => file
       || (Number(id) > 0 ? (await post('getBeatmapPage', { id: Number(id), session: '' }, signal)).beatmap?.beatmapFile || null : fileBySong(key, signal));
     const got = (await Basic().kinds([key], { signal, fileOf })).get(key);
@@ -312,7 +312,7 @@ RhythiaX.ExodusData = (function () {
   // itself and sends the request through RhythiaX.Net, so the page never waits for Classic's scripts.
   function storageGet(keys) {
     return new Promise(resolve => {
-      try { chrome.storage.local.get(keys, r => resolve(chrome.runtime?.lastError ? {} : (r || {}))); } catch (_) { resolve({}); }
+      try { chrome.storage.local.get(keys, r => resolve(chrome.runtime.lastError ? {} : (r || {}))); } catch (_) { resolve({}); }
     });
   }
 
@@ -424,8 +424,7 @@ RhythiaX.ExodusData = (function () {
   }
 
   // ─── Community history: the player's choice, and the popup's Clear history ──────
-  // Without RhythiaX.Consent nothing is allowed.
-  const allowedIn = ds => RhythiaX.Consent?.historyAllowed(ds) === true;
+  const allowedIn = ds => RhythiaX.Consent.historyAllowed(ds);
   async function historyAllowed() {
     const { rhythiaxDataSettings: ds } = await storageGet(['rhythiaxDataSettings']);
     return allowedIn(ds);
@@ -590,8 +589,8 @@ RhythiaX.ExodusData = (function () {
   // for: if it has not answered by the time Rhythia has, the profile comes with the history of the copy it
   // falls back on, and historyLate brings the new one (or null) within HIST_WAIT. A request that failed (pins,
   // showcase, achievements, history) keeps what that copy had instead of standing in as empty, and data with
-  // a failed part and nothing to fall back on is shown but not saved. prev: the copy to fall back on when the
-  // caller has a newer one than the saved one (the profile on screen, for a refresh after Settings).
+  // a failed part and nothing to fall back on is shown but not saved. prev: the copy to fall back on, or a promise
+  // of it, when the caller has one: the saved copy it already reads, or the profile on screen (a refresh after Settings).
   // startedAt: when the requests went out (stale() tells whether the player changed something since).
   async function load(id, signal, prev) {
     const pid = Number(id), s = session(), startedAt = Date.now(), gen = histGen;

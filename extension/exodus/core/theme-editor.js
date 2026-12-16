@@ -23,9 +23,11 @@ RhythiaX.ExodusThemeEditor = (function () {
   const PIC = 'center/cover var(--ed-pic)';
   const cssString = s => '"' + String(s).replace(/[\\"\n\r\f]/g, c => '\\' + c.charCodeAt(0).toString(16) + ' ') + '"';
   function setPicture() {
-    if (S.picVar === S.image) return;
-    S.picVar = S.image;
-    const url = S.picUrl(S.image);
+    // A video plays on the page itself; the editor draws no picture of it.
+    const pic = S.R.video ? '' : S.image;
+    if (S.picVar === pic) return;
+    S.picVar = pic;
+    const url = S.picUrl(pic);
     if (url) S.$('.ed').style.setProperty('--ed-pic', `url(${cssString(url)})`);
     else S.$('.ed').style.removeProperty('--ed-pic');
   }
@@ -99,7 +101,6 @@ button{cursor:pointer}
 .btn.primary{background:var(--accent);color:var(--on-accent)}
 .btn.primary:hover{background:var(--accent-2)}
 .btn.big{width:100%;height:42px;font-size:15px}
-.btn.wide{width:100%}
 .btn[disabled]{opacity:.5;cursor:default;transform:none}
 .btn.sm{height:30px;padding:0 12px;border-radius:4px;font-size:13px}
 .btn.sm[aria-pressed="true"]{background:var(--panel-3);color:var(--accent-2)}
@@ -390,7 +391,7 @@ dialog textarea:focus{box-shadow:inset 0 0 0 1px var(--accent)}
   let S = null; // the open editor
 
   // opts: { root: Exodus' shadow root, host: its element, theme (saved, or null for a new one), image,
-  //         paint(theme, image), save(theme, image) → Promise, remove(id) → Promise, closed(saved) }
+  //         paint(theme, image), save(theme, image) → Promise, remove(id) → Promise, closed() }
   function open(opts) {
     if (S) close();
     const TH = RhythiaX.ExodusThemes;
@@ -469,7 +470,7 @@ dialog textarea:focus{box-shadow:inset 0 0 0 1px var(--accent)}
     render();
     // An uploaded picture is read again whenever it, its place or the window changes (a moment later).
     const sig = val('bgImg')?.local && S.image ? `${S.image.length}${S.image.slice(-16)}${JSON.stringify(S.R.frame())}${innerWidth}x${innerHeight}` : '';
-    if (sig !== S.zonesSig) { S.zonesSig = sig; clearTimeout(S.zonesT); if (sig) S.zonesT = setTimeout(readPicture, 180); }
+    if (sig !== S.zonesSig) { S.zonesSig = sig; S.zonesBy = Date.now() + READ_WAIT; clearTimeout(S.zonesT); if (sig) S.zonesT = setTimeout(readPicture, 180); }
   }
 
   // ─── Reading the picture ───
@@ -477,13 +478,15 @@ dialog textarea:focus{box-shadow:inset 0 0 0 1px var(--accent)}
   // (shared/exodus-themes.js zonesFrom), for the Auto darkening and the picture's colours.
   function pictureSource() {
     if (S.R.video) { const v = S.opts.root.querySelector('.exo > video.ownbg'); return v?.readyState >= 2 && v.videoWidth ? [v, v.videoWidth, v.videoHeight] : null; }
-    if (S.picFor !== S.image) { S.picFor = S.image; S.pic = new Image(); S.pic.onload = () => { if (S) readPicture(); }; S.pic.src = S.image; }
+    if (S.picFor !== S.image) { const mine = S; S.picFor = S.image; S.pic = new Image(); S.pic.onload = () => { if (S === mine) readPicture(); }; S.pic.src = S.image; }
     return S.pic.complete && S.pic.naturalWidth ? [S.pic, S.pic.naturalWidth, S.pic.naturalHeight] : null;
   }
+  // How long a file is waited for: one the browser cannot decode (an HEVC video, say) never draws a frame.
+  const READ_WAIT = 10000;
   function readPicture() {
     if (!S || !val('bgImg')?.local || !S.image) return;
     const got = pictureSource();
-    if (!got) { clearTimeout(S.zonesT); S.zonesT = setTimeout(readPicture, 400); return; }
+    if (!got) { clearTimeout(S.zonesT); if (Date.now() < S.zonesBy) S.zonesT = setTimeout(readPicture, 400); return; }
     const [src, nw, nh] = got, f = S.R.frame(), W = 64, H = Math.max(2, Math.round(64 * innerHeight / innerWidth)), k = W / innerWidth;
     const a = f.rot * Math.PI / 180, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a)), tile = f.fit === 'tile';
     const bw = (W * c + H * s) / (tile ? f.zoom : 1), bh = (W * s + H * c) / (tile ? f.zoom : 1);
@@ -645,8 +648,10 @@ dialog textarea:focus{box-shadow:inset 0 0 0 1px var(--accent)}
     if (S.sigFor !== S.image) { S.sigFor = S.image; S.sig = RhythiaX.Uploads.sigOf(S.image); }
     return S.sig;
   }
+  // The list is the same for every editor: whichever is open when an upload is kept or removed reads it again.
   function refreshUploads() {
     const mine = S;
+    if (!mine) return;
     RhythiaX.Uploads.read().then(l => { if (S === mine) { S.uploads = l; render(); } }, () => {});
   }
   // A picked file or a recent upload becomes the background, filling the screen; its colours are read again.
@@ -817,16 +822,7 @@ dialog textarea:focus{box-shadow:inset 0 0 0 1px var(--accent)}
   function select(g) { S.sel = g; S.selEl = null; S.mode = 'advanced'; render(); }
   // The editor's own #toast, in its shadow root (core/kit.js keeps one timer for it).
   function toast(m) { RhythiaX.ExodusKit.toast(S.sr, m); }
-  // Asks before a step that cannot be undone; true only when the player confirms (Cancel and Escape say no).
-  function ask(title, text, yes) {
-    const dlg = S.$('dialog.ask');
-    dlg.querySelector('h3').textContent = title;
-    dlg.querySelector('p').textContent = text;
-    dlg.querySelector('[value="yes"]').textContent = yes;
-    dlg.returnValue = '';
-    dlg.showModal();
-    return new Promise(done => dlg.addEventListener('close', () => done(dlg.returnValue === 'yes'), { once: true }));
-  }
+  const ask = (title, text, yes) => RhythiaX.Colour.ask(S.$('dialog.ask'), title, text, yes);
 
   // ─── Events ───
   function bind() {
@@ -926,7 +922,7 @@ dialog textarea:focus{box-shadow:inset 0 0 0 1px var(--accent)}
       if (d.unupload) {
         const mine = S, id = d.unupload;
         if (!await ask('Remove this upload?', 'It is removed from Recent uploads on this device. Themes that use it keep their own copy.', 'Remove') || S !== mine) return;
-        RhythiaX.Uploads.remove(id).then(refreshUploads, () => toast('Could not remove it. Try again.'));
+        RhythiaX.Uploads.remove(id).then(refreshUploads, () => { if (S === mine) toast('Could not remove it. Try again.'); });
       }
     });
     sr.addEventListener('input', e => {
@@ -945,17 +941,19 @@ dialog textarea:focus{box-shadow:inset 0 0 0 1px var(--accent)}
     sr.addEventListener('change', async e => {
       const t = e.target;
       if (t.matches('[data-file]')) {
-        const f = t.files?.[0];
+        const f = t.files?.[0], mine = S;
         t.value = '';
         if (!f) return;
         try {
           // GIFs and videos are kept as they are, up to a size; other pictures become JPEG (shared/colour.js).
           const m = await RhythiaX.Colour.readMedia(f);
+          // Read for this editor only, not for one opened since.
+          if (S !== mine) return;
           const im = val('bgImg'), old = im?.local && S.image ? { media: S.image, name: im.name } : null;
           useMedia(m.url, f.name, m.video);
           keepUpload(m.url, f.name, old);
         } catch (err) {
-          toast(({ 'video-size': 'That video is over 20 MB.', 'gif-size': 'That GIF is over 8 MB.' })[err.message]
+          if (S === mine) toast(({ 'video-size': 'That video is over 20 MB.', 'gif-size': 'That GIF is over 8 MB.' })[err.message]
             || 'Could not read that file. Use PNG, JPEG, WebP, GIF, MP4 or WebM.');
         }
         return;
@@ -1111,10 +1109,10 @@ dialog textarea:focus{box-shadow:inset 0 0 0 1px var(--accent)}
       toast(err?.message === 'full' ? `You can keep up to ${mine.TH.MAX_THEMES} themes. Delete one first.` : 'Could not save this theme. Try again.');
       return;
     }
-    if (S === mine) close(true);
+    if (S === mine) close();
   }
 
-  function close(saved = false) {
+  function close() {
     if (!S) return;
     const s = S;
     S = null;
@@ -1131,7 +1129,7 @@ dialog textarea:focus{box-shadow:inset 0 0 0 1px var(--accent)}
     removeEventListener('keydown', s.key);
     layout(false, s);
     s.host.remove();
-    s.opts.closed(saved);
+    s.opts.closed();
   }
 
   // ─── Outlines, names and the one line, drawn each frame while open ───
@@ -1206,5 +1204,5 @@ dialog textarea:focus{box-shadow:inset 0 0 0 1px var(--accent)}
     S.$('.wire').innerHTML = wire;
   }
 
-  return { open, close: () => close(false) };
+  return { open, close };
 })();

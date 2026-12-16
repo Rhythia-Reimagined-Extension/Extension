@@ -10,9 +10,7 @@ function collectorHasValue(value) {
 
 function collectorNumber(value) {
   if (!collectorHasValue(value)) return null;
-  const parsed = RhythiaX.parseLocalizedNumber
-    ? RhythiaX.parseLocalizedNumber(value)
-    : Number.parseFloat(String(value).replace(/,/g, '.').replace('%', ''));
+  const parsed = RhythiaX.parseLocalizedNumber(value);
   return Number.isFinite(parsed) ? parsed : null;
 }
 
@@ -23,9 +21,7 @@ function collectorNonNegative(value) {
 
 function collectorNonNegativeInteger(value) {
   if (!collectorHasValue(value)) return null;
-  const parsed = RhythiaX.parseStatNumber
-    ? RhythiaX.parseStatNumber(value)
-    : Number.parseInt(String(value).replace(/[^0-9-]/g, ''), 10);
+  const parsed = RhythiaX.parseStatNumber(value);
   return Number.isFinite(parsed) ? Math.max(0, parsed) : null;
 }
 
@@ -41,22 +37,18 @@ function collectorRatingScores(scoreSets, scores) {
 
 function collectorAccuracy(scores, player) {
   const playerAccuracy = collectorNumber(player?.avgAccuracy);
-  const normalizedPlayerAccuracy = RhythiaX.normalizeDataMetricValue
-    ? RhythiaX.normalizeDataMetricValue('avgAccuracy', playerAccuracy)
-    : playerAccuracy;
+  const normalizedPlayerAccuracy = RhythiaX.normalizeDataMetricValue('avgAccuracy', playerAccuracy);
   if (normalizedPlayerAccuracy !== null) return normalizedPlayerAccuracy;
   const values = scores.map(score => collectorNumber(score?.accuracy)).filter(value => value !== null);
   if (!values.length) return null;
   const average = Number((values.reduce((sum, value) => sum + value, 0) / values.length).toFixed(2));
-  return RhythiaX.normalizeDataMetricValue
-    ? RhythiaX.normalizeDataMetricValue('avgAccuracy', average)
-    : average;
+  return RhythiaX.normalizeDataMetricValue('avgAccuracy', average);
 }
 
 function collectorWeeksSince(player) {
   const hereSince = player?.created_at != null ? new Date(player.created_at)
-    : player?.id != null ? null : RhythiaX.extractHereSince?.();
-  if (!hereSince || typeof RhythiaX.weeksSince !== 'function') return null;
+    : player?.id != null ? null : RhythiaX.extractHereSince();
+  if (!hereSince) return null;
   const weeks = RhythiaX.weeksSince(hereSince);
   return Number.isFinite(weeks) && weeks > 0 ? weeks : null;
 }
@@ -84,9 +76,7 @@ function collectorBuildMetrics(player, scores, ratingScores, settings) {
 
   if (settings.collectStats) {
     metrics.weightedRp = weightedRp;
-    const rawRp = scoreDataAvailable && typeof RhythiaX.calcRawUnweightedRp === 'function'
-      ? Number(RhythiaX.calcRawUnweightedRp(scores))
-      : null;
+    const rawRp = scoreDataAvailable ? Number(RhythiaX.calcRawUnweightedRp(scores)) : null;
     metrics.rawRp = Number.isFinite(rawRp) ? Math.max(0, rawRp) : null;
     metrics.avgAccuracy = collectorAccuracy(scores, player);
     metrics.fcCount = scoreDataAvailable

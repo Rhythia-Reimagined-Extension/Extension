@@ -1,18 +1,18 @@
-// Runs in the page's own world, Classic only (engines.js). Rhythia's page loads the profile and the pinned
-// scores of the player on screen itself; their answers are handed to Classic (page-api-bridge.js), so Classic
-// does not ask the API for the same thing again. Only these two answers are passed on, never the session.
+// Runs in the page's own world, Classic only (engines.js). Rhythia's page loads the pinned scores of the player
+// on screen itself; that answer is handed to Classic (page-api-bridge.js), so Classic does not ask the API for the
+// same thing again. Only this answer is passed on, never the session.
 (function () {
   'use strict';
-  if (window.__rhythiaxPageApiTap || typeof window.fetch !== 'function') return;
+  if (window.__rhythiaxPageApiTap) return;
   window.__rhythiaxPageApiTap = true;
 
   const API = /^https:\/\/production\.rhythia\.com\/api\/([A-Za-z]+)(?:[?#]|$)/;
-  const SHARED = new Set(['getProfile', 'getPinnedScores']);
+  const SHARED = new Set(['getPinnedScores']);
   const original = window.fetch;
   // While Exodus shows the page (html.rhythiax-exodus) Classic is idle, and this world cannot see Classic's state:
   // the class decides. Then no answer is passed on, but 'forget' still is, so nothing Classic kept from before a
   // write is used once the page is handed back.
-  const classicIdle = () => document.documentElement?.classList?.contains('rhythiax-exodus') === true;
+  const classicIdle = () => document.documentElement.classList.contains('rhythiax-exodus');
   // A string detail crosses from the page into the extension in Firefox as well.
   const dispatch = detail => {
     try { document.dispatchEvent(new CustomEvent('rhythiax-page-api', { detail: JSON.stringify(detail) })); } catch (_) {}

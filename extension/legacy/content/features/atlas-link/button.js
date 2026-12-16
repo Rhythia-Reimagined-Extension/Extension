@@ -12,7 +12,7 @@ var RhythiaX = RhythiaX || {};
 
 (function () {
   'use strict';
-  if (RhythiaX.ClassicAtlasLink || typeof document === 'undefined') return;
+  if (RhythiaX.ClassicAtlasLink) return;
 
   const MARK = 'rhythiax-atlas-link';
   // Rhythia's button or link each page gets the link beside, by its text.
@@ -24,8 +24,8 @@ var RhythiaX = RhythiaX || {};
   const remove = () => document.querySelectorAll(`.${MARK}`).forEach(el => el.remove());
 
   function wanted() {
-    if (!RhythiaX.AtlasLink || RhythiaX.isModuleEnabled?.('atlasLinks') !== true) return null;
-    if (RhythiaX.exodusShowing?.() || RhythiaX.ClassicIdle?.isSuspended?.()) return null;
+    if (!RhythiaX.isModuleEnabled('atlasLinks')) return null;
+    if (RhythiaX.exodusShowing() || RhythiaX.ClassicIdle.isSuspended()) return null;
     for (const page of PAGES) {
       const id = page.path.exec(location.pathname)?.[1];
       const href = id && RhythiaX.AtlasLink.href(page.kind, id);
@@ -55,8 +55,8 @@ var RhythiaX = RhythiaX || {};
     native.after(link);
   }
 
-  RhythiaX.ClassicIdle?.onSuspend?.(remove);
-  RhythiaX.ClassicIdle?.onResume?.(refresh);
+  RhythiaX.ClassicIdle.onSuspend(remove);
+  RhythiaX.ClassicIdle.onResume(refresh);
 
   RhythiaX.ClassicAtlasLink = { refresh };
 })();

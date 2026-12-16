@@ -40,30 +40,25 @@ RhythiaX.Companion = (function () {
 
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
   const num = v => (Number.isFinite(v) && Math.abs(v) < 20000 ? v : null);
-  const storage = () => (typeof chrome !== 'undefined' && chrome.storage?.local) || null;
 
   // The popup's companion settings with defaults filled in and unknown values dropped.
   function settingsOf(raw) {
     const s = { ...DEFAULTS, ...(raw && typeof raw === 'object' ? raw : {}) };
-    if (!RhythiaX.Pets?.[s.pet]) s.pet = DEFAULTS.pet;
-    if (!RhythiaX.Pets?.lacuna?.looks?.[s.lacunaLook]) s.lacunaLook = DEFAULTS.lacunaLook;
-    if (!RhythiaX.Pets?.cat?.POSES?.includes(s.catPose)) s.catPose = DEFAULTS.catPose;
+    if (!Object.hasOwn(RhythiaX.Pets, s.pet)) s.pet = DEFAULTS.pet;
+    if (!Object.hasOwn(RhythiaX.Pets.lacuna.looks, s.lacunaLook)) s.lacunaLook = DEFAULTS.lacunaLook;
+    if (!RhythiaX.Pets.cat.POSES.includes(s.catPose)) s.catPose = DEFAULTS.catPose;
     s.sound = s.sound !== false;
     s.volume = clamp(Number.isFinite(+s.volume) ? +s.volume : DEFAULTS.volume, 0, 100);
     return s;
   }
-  function applySound(s) { RhythiaX.PetSounds?.setEnabled(s.sound); RhythiaX.PetSounds?.setVolume(s.volume / 100); }
+  function applySound(s) { RhythiaX.PetSounds.setEnabled(s.sound); RhythiaX.PetSounds.setVolume(s.volume / 100); }
 
   // opts.anchor(): the avatar element it stands beside, asked again on every placement (a page may draw a
   // new one). opts.key: the chrome.storage.local key its place is saved under. opts.gap: the space left
-  // between the drawing and the avatar, in px.
+  // between the drawing and the avatar, in px (24 unless given).
   function mount(opts) {
-    const anchorOf = typeof opts?.anchor === 'function' ? opts.anchor : () => null;
-    const key = String(opts?.key || '');
-    const gap = Number.isFinite(opts?.gap) ? opts.gap : 24;
-    // A page without the parts it needs (an old browser, a test page) gets no companion.
+    const anchorOf = opts.anchor, key = opts.key, gap = opts.gap ?? 24;
     const host = document.createElement('rhythiax-companion');
-    if (typeof host.attachShadow !== 'function' || typeof ResizeObserver === 'undefined' || typeof IntersectionObserver === 'undefined' || !RhythiaX.Pets) return null;
     const ac = new AbortController(), sig = { signal: ac.signal };
     const root = host.attachShadow({ mode: 'open' });
     host.hidden = true;
@@ -76,18 +71,16 @@ RhythiaX.Companion = (function () {
     let anchor = null, left = 0, top = 0, press = null, visible = true, redrawLater = false;
     const timers = [];
 
-    const sound = name => RhythiaX.PetSounds?.play(name);
+    const sound = name => RhythiaX.PetSounds.play(name);
     function say(text) { if (!sayEl) return; sayEl.textContent = text; sayEl.classList.remove('on'); void sayEl.offsetWidth; sayEl.classList.add('on'); }
     function label() { box?.setAttribute('aria-label', `${pet?.label?.() || 'Companion'}. Click to play, drag to move.`); }
     function save() {
-      const s = storage();
-      if (!s || !key) return;
-      try { s.set({ [key]: { fx: saved?.fx ?? null, fy: saved?.fy ?? null } }); } catch (_) {}
+      chrome.storage.local.set({ [key]: { fx: saved?.fx ?? null, fy: saved?.fy ?? null } });
     }
 
     // The kind chosen in the popup, drawn into the box (again whenever the choice changes).
     function build() {
-      pet?.destroy?.();
+      pet?.destroy();
       const kind = RhythiaX.Pets[settings.pet];
       root.innerHTML = `<style>${HOST_CSS}${kind.css || ''}</style><div class="box" role="button" tabindex="0"><div class="lift"><div class="tilt"></div></div><span class="say"></span></div>`;
       box = root.querySelector('.box'); lift = root.querySelector('.lift'); tilt = root.querySelector('.tilt'); sayEl = root.querySelector('.say');
@@ -238,35 +231,32 @@ RhythiaX.Companion = (function () {
     }, sig);
 
     // The companion settings, the saved place, then the first drawing. A change in the popup redraws it.
-    const s = storage();
     const start = got => {
       if (ac.signal.aborted) return;
-      settings = settingsOf(got?.[SETTINGS_KEY]);
+      settings = settingsOf(got[SETTINGS_KEY]);
       applySound(settings);
-      const v = got?.[key];
+      const v = got[key];
       if (v && typeof v === 'object') {
         const fx = num(v.fx), fy = num(v.fy);
         if (fx !== null && fy !== null) saved = { fx, fy };
       }
       build();
     };
-    if (s) {
-      try { s.get([SETTINGS_KEY, key].filter(Boolean), start); } catch (_) { start(null); }
-      const onChange = (changes, area) => {
-        if (area !== 'local' || ac.signal.aborted) return;
-        // Reset position in the popup: back beside the avatar (unless it is held now).
-        if (key && key in changes && changes[key].newValue === undefined && saved) { saved = null; place(); }
-        if (!(SETTINGS_KEY in changes)) return;
-        const next = settingsOf(changes[SETTINGS_KEY].newValue);
-        const redraw = ['pet', 'lacunaLook', 'catPose'].some(k => next[k] !== settings[k]);
-        settings = next;
-        applySound(settings);
-        if (redraw && press) redrawLater = true;
-        else if (redraw) build();
-      };
-      chrome.storage.onChanged.addListener(onChange);
-      ac.signal.addEventListener('abort', () => chrome.storage.onChanged.removeListener(onChange));
-    } else start(null);
+    chrome.storage.local.get([SETTINGS_KEY, key], start);
+    const onChange = (changes, area) => {
+      if (area !== 'local' || ac.signal.aborted) return;
+      // Reset position in the popup: back beside the avatar (unless it is held now).
+      if (key in changes && changes[key].newValue === undefined && saved) { saved = null; place(); }
+      if (!(SETTINGS_KEY in changes)) return;
+      const next = settingsOf(changes[SETTINGS_KEY].newValue);
+      const redraw = ['pet', 'lacunaLook', 'catPose'].some(k => next[k] !== settings[k]);
+      settings = next;
+      applySound(settings);
+      if (redraw && press) redrawLater = true;
+      else if (redraw) build();
+    };
+    chrome.storage.onChanged.addListener(onChange);
+    ac.signal.addEventListener('abort', () => chrome.storage.onChanged.removeListener(onChange));
 
     return {
       // Placed again now, e.g. after the page drew a new header.
@@ -278,13 +268,13 @@ RhythiaX.Companion = (function () {
         cancelAnimationFrame(frame);
         cancelAnimationFrame(queued);
         timers.forEach(clearTimeout);
-        pet?.destroy?.();
-        RhythiaX.PetSounds?.stop();
+        pet?.destroy();
+        RhythiaX.PetSounds.stop();
         host.remove();
       },
     };
   }
 
-  // SETTINGS_KEY, DEFAULTS and settingsOf are read by the tests (the popup's defaults must match).
-  return { mount, SETTINGS_KEY, PLACE_KEYS, DEFAULTS, settingsOf };
+  // SETTINGS_KEY and settingsOf are read by the tests (the popup's defaults must match).
+  return { mount, SETTINGS_KEY, PLACE_KEYS, settingsOf };
 })();

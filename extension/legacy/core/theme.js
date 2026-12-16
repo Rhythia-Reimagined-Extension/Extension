@@ -5,7 +5,7 @@
 var RhythiaX = RhythiaX || {};
 
 (function () {
-  const THEMES = RhythiaX.themePresets || {};
+  const THEMES = RhythiaX.themePresets;
   const DEFAULT_THEME = THEMES['rhythia-reimagined'];
   let activeTheme = null;
   let activeOwn = false;
@@ -71,7 +71,7 @@ var RhythiaX = RhythiaX || {};
   }
 
   function resolveThemePresetKey(name) {
-    if (typeof name !== 'string') return DEFAULT_THEME?.preset || 'rhythia-reimagined';
+    if (typeof name !== 'string') return DEFAULT_THEME.preset;
     const clean = name.trim().toLowerCase();
     if (clean === 'reimagined') return 'rhythia-reimagined';
     return clean;
@@ -85,26 +85,14 @@ var RhythiaX = RhythiaX || {};
     } else if (theme && typeof theme === 'object' && !Array.isArray(theme)) {
       source = theme;
     }
-    const rawPreset = typeof source.preset === 'string' ? resolveThemePresetKey(source.preset) : DEFAULT_THEME?.preset || 'rhythia-reimagined';
-    const preset = Object.prototype.hasOwnProperty.call(THEMES, rawPreset)
-      ? rawPreset
-      : (DEFAULT_THEME?.preset || 'rhythia-reimagined');
+    const rawPreset = typeof source.preset === 'string' ? resolveThemePresetKey(source.preset) : DEFAULT_THEME.preset;
+    const preset = Object.prototype.hasOwnProperty.call(THEMES, rawPreset) ? rawPreset : DEFAULT_THEME.preset;
     const normalized = { ...DEFAULT_THEME, ...THEMES[preset], preset };
     THEME_FIELDS.forEach(field => {
       const value = safeThemeValue(source[field]);
       if (value !== null) normalized[field] = value;
     });
     return normalized;
-  }
-
-  function storage() {
-    try {
-      return typeof chrome !== 'undefined' ? (chrome?.storage?.local || null) : null;
-    } catch (error) {
-      // A content script can outlive an extension reload. Storage calls then
-      // throw "Extension context invalidated" instead of returning an error.
-      return null;
-    }
   }
 
   function createThemeSnapshot() {
@@ -307,17 +295,8 @@ var RhythiaX = RhythiaX || {};
     idle = false;
     readTheme(showStored);
   }
-  // state.js loads before this file (engines.js), so ClassicIdle is normally there at once; loadTheme asks
-  // again in case it came later. A tab that starts under Exodus starts idle.
-  let idleSubscribed = false;
-  function subscribeIdle() {
-    const Idle = RhythiaX.ClassicIdle;
-    if (idleSubscribed || typeof Idle?.onSuspend !== 'function' || typeof Idle?.onResume !== 'function') return;
-    idleSubscribed = true;
-    Idle.onSuspend(standDown);
-    Idle.onResume(standUp);
-    if (Idle.isSuspended?.()) standDown();
-  }
+  RhythiaX.ClassicIdle.onSuspend(standDown);
+  RhythiaX.ClassicIdle.onResume(standUp);
 
   // 1.0.1 to 1.1.0 saved the whole built-in preset as rhythiaxTheme, so an upgraded copy still painted that
   // release's colours. Such an object (a built-in preset's name and nothing but a preset's keys) is read as
@@ -329,27 +308,25 @@ var RhythiaX = RhythiaX || {};
     const key = typeof value.preset === 'string' ? resolveThemePresetKey(value.preset) : '';
     if (!Object.prototype.hasOwnProperty.call(THEMES, key) || !Object.keys(value).every(k => OLD_PRESET_KEYS.has(k))) return value;
     const name = key === 'rhythia-reimagined' ? 'reimagined' : key;
-    area.set({ rhythiaxTheme: name }, () => void chrome.runtime?.lastError);
+    area.set({ rhythiaxTheme: name }, () => void chrome.runtime.lastError);
     return name;
   }
 
   // The theme in use from storage: an own theme if one is chosen, else the built-in one.
   function readTheme(done) {
-    const area = storage();
-    if (!area || !OWN) return false;
+    const area = chrome.storage.local;
     // No default object for rhythiaxTheme: a missing key must not look like a saved preset object.
     area.get({ rhythiaxTheme: '', [OWN.LIST_KEY]: [], [OWN.ACTIVE_KEY]: '' }, result => {
       try {
-        if (chrome.runtime?.lastError || !result) return done();
+        if (chrome.runtime.lastError || !result) return done();
         const builtIn = storedBuiltIn(area, result.rhythiaxTheme) || DEFAULT_THEME;
         const own = OWN.active(result);
         if (!own?.image) return done(builtIn, own, null);
-        area.get(OWN.imageKey(own.id), got => done(builtIn, own, chrome.runtime?.lastError ? null : got?.[OWN.imageKey(own.id)] || null));
+        area.get(OWN.imageKey(own.id), got => done(builtIn, own, chrome.runtime.lastError ? null : got?.[OWN.imageKey(own.id)] || null));
       } catch (error) {
         if (!/Extension context invalidated/i.test(String(error?.message || error))) throw error;
       }
     });
-    return true;
   }
   function showStored(builtIn, own, media) {
     if (previewing) return;
@@ -373,14 +350,11 @@ var RhythiaX = RhythiaX || {};
   RhythiaX.loadTheme = function () {
     // SPA navigation should not remove/repaint the active palette while an
     // asynchronous storage read is pending. Theme changes arrive through the
-    // runtime message and storage change listener below.
-    subscribeIdle();
+    // storage change listener below.
     if (themeLoaded || themeLoadPending) {
       document.body?.setAttribute('data-rhythiax-page', getPageKey(window.location.pathname));
       return;
     }
-    const area = storage();
-    if (!area) return;
     themeLoadPending = true;
     try {
       readTheme((builtIn, own, media) => {
@@ -396,32 +370,13 @@ var RhythiaX = RhythiaX || {};
   };
 
   try {
-    if (typeof chrome !== 'undefined') {
-      chrome.runtime?.onMessage?.addListener(message => {
-        if (message && (message.type === 'rhythiax-theme' || message.type === 'rhythiax-theme-changed') && !previewing) {
-          themeLoaded = true;
-          // The popup sends this after its storage write: the page shows what storage holds, so an own theme
-          // still chosen there stays (a built-in theme picked for the other look leaves Classic's in use).
-          // Without a storage answer, the theme the message names is shown.
-          const named = () => { if (!previewing) { clearOwn(); RhythiaX.applyTheme(message.theme); } };
-          if (!readTheme((builtIn, own, media) => (builtIn === undefined && !own ? named() : showStored(builtIn, own, media)))) named();
-        }
-      });
-    }
-  } catch (error) {
-    if (!/Extension context invalidated/i.test(String(error?.message || error))) throw error;
-  }
-
-  try {
-    if (typeof chrome !== 'undefined') {
-      chrome.storage?.onChanged?.addListener((changes, areaName) => {
-        if (areaName !== 'local' || !OWN) return;
-        if (changes.rhythiaxTheme?.newValue || OWN.LIST_KEY in changes || OWN.ACTIVE_KEY in changes) {
-          themeLoaded = true;
-          readTheme(showStored);
-        }
-      });
-    }
+    chrome.storage.onChanged.addListener((changes, areaName) => {
+      if (areaName !== 'local') return;
+      if (changes.rhythiaxTheme?.newValue || OWN.LIST_KEY in changes || OWN.ACTIVE_KEY in changes) {
+        themeLoaded = true;
+        readTheme(showStored);
+      }
+    });
   } catch (error) {
     if (!/Extension context invalidated/i.test(String(error?.message || error))) throw error;
   }

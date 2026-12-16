@@ -79,7 +79,6 @@ function pumpBeatmapFetches() {
 // next turn of the queue above.
 let beatmapPage = null;
 RhythiaX.beatmapPageSignal = function () {
-  if (typeof AbortController !== 'function') return undefined;
   syncBeatmapPage();
   if (!beatmapPage) beatmapPage = { token: RhythiaX.navigationToken, controller: new AbortController() };
   return beatmapPage.controller.signal;
@@ -121,7 +120,6 @@ let beatmapSweepScheduled = false;
 
 function sweepStoredBeatmaps() {
   try {
-    if (typeof localStorage === 'undefined' || typeof localStorage.key !== 'function') return;
     const lastSweep = Number(localStorage.getItem(BEATMAP_SWEEP_KEY) || 0);
     const sinceSweep = Date.now() - lastSweep;
     if (sinceSweep >= 0 && sinceSweep < BEATMAP_SWEEP_INTERVAL_MS) return;
@@ -151,7 +149,7 @@ function sweepStoredBeatmaps() {
 }
 
 function scheduleBeatmapSweep() {
-  if (beatmapSweepScheduled || typeof setTimeout !== 'function') return;
+  if (beatmapSweepScheduled) return;
   beatmapSweepScheduled = true;
   setTimeout(sweepStoredBeatmaps, 3000);
 }
@@ -164,19 +162,11 @@ function rememberBeatmapFailure(str) {
   return failedMeta;
 }
 
-function cacheNotFoundBeatmap(str, id = null) {
-  const notFoundMeta = { id, previewUrl: null, notFound: true, cachedAt: Date.now() };
+function cacheNotFoundBeatmap(str) {
+  const notFoundMeta = { id: null, previewUrl: null, notFound: true, cachedAt: Date.now() };
   RhythiaX.beatmapMetaCache.set(str, notFoundMeta);
-  if (id && String(id) !== str) {
-    RhythiaX.beatmapMetaCache.set(String(id), notFoundMeta);
-  }
   try {
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem('rhythiax_beatmap_' + str, JSON.stringify(notFoundMeta));
-      if (id && String(id) !== str) {
-        localStorage.setItem('rhythiax_beatmap_' + String(id), JSON.stringify(notFoundMeta));
-      }
-    }
+    localStorage.setItem('rhythiax_beatmap_' + str, JSON.stringify(notFoundMeta));
   } catch (_) {}
   return notFoundMeta;
 }
@@ -190,7 +180,7 @@ RhythiaX.getStoredBeatmapMeta = function (mapHashOrId) {
     RhythiaX.beatmapMetaCache.delete(str);
   }
   try {
-    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(BEATMAP_STORAGE_PREFIX + str) : null;
+    const raw = localStorage.getItem(BEATMAP_STORAGE_PREFIX + str);
     if (raw) {
       const parsed = JSON.parse(raw);
       if (!parsed || typeof parsed !== 'object' || isExpiredBeatmapEntry(parsed)) {
@@ -285,8 +275,8 @@ function cancelBeatmapRequest(request) {
 }
 
 function startBeatmapRequest(str) {
-  const controller = typeof AbortController === 'function' ? new AbortController() : null;
-  const cancelled = () => Boolean(controller?.signal.aborted);
+  const controller = new AbortController();
+  const cancelled = () => controller.signal.aborted;
   const request = { key: str, promise: null, controller, waiting: 0, held: false };
   request.promise = (async () => {
     try {
@@ -301,7 +291,7 @@ function startBeatmapRequest(str) {
 
       let res;
       try {
-        res = await (RhythiaX.Net?.fetch || fetch)(endpoint, {
+        res = await RhythiaX.Net.fetch(endpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
           body: JSON.stringify(body),
@@ -358,11 +348,9 @@ function startBeatmapRequest(str) {
         RhythiaX.beatmapMetaCache.set(String(id), meta);
       }
       try {
-        if (typeof localStorage !== 'undefined') {
-          localStorage.setItem(BEATMAP_STORAGE_PREFIX + str, JSON.stringify(meta));
-          if (id && String(id) !== str) {
-            localStorage.setItem(BEATMAP_STORAGE_PREFIX + String(id), JSON.stringify(meta));
-          }
+        localStorage.setItem(BEATMAP_STORAGE_PREFIX + str, JSON.stringify(meta));
+        if (id && String(id) !== str) {
+          localStorage.setItem(BEATMAP_STORAGE_PREFIX + String(id), JSON.stringify(meta));
         }
       } catch (saveErr) {
         console.warn(`could not cache background art due to: [could not access or write to localStorage: ${saveErr?.message || saveErr}] (${str})`);
@@ -372,9 +360,7 @@ function startBeatmapRequest(str) {
       if (returnedSongId && String(returnedSongId) !== str) {
         RhythiaX.beatmapMetaCache.set(String(returnedSongId), meta);
         try {
-          if (typeof localStorage !== 'undefined') {
-            localStorage.setItem(BEATMAP_STORAGE_PREFIX + String(returnedSongId), JSON.stringify(meta));
-          }
+          localStorage.setItem(BEATMAP_STORAGE_PREFIX + String(returnedSongId), JSON.stringify(meta));
         } catch (_) {}
       }
       return meta;

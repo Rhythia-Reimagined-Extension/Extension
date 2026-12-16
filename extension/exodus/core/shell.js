@@ -29,7 +29,7 @@ RhythiaX.Exodus = (function () {
   const html = document.documentElement;
 
   let enabled = false;
-  let look = { theme: 'reimagined', style: 'lines', font: 'default' };
+  let look = { theme: 'reimagined', style: 'lines', font: 'default', lines: 'medium' };
   // Popup settings Exodus follows (shared/settings/schema.js); pages read them from RhythiaX.ExodusPrefs.
   let pages = null;
   let prefsSeen = '';
@@ -48,7 +48,7 @@ RhythiaX.Exodus = (function () {
   // redraws of the same profile and goes with the profile.
   let pet = null;
   // Home's Christmas card (pages/home.js) comes and goes with the event too.
-  addEventListener('rhythiax-season-change', () => { companion(); if (shownFor === HOME) reshow(); });
+  RhythiaX.ExodusSeason.onChange(() => { companion(); if (shownFor === HOME) reshow(); });
   // Pages shown in this tab, capped like the data layer's memory: past 20 the oldest one goes.
   const cache = new Map();
   const remember = (key, value) => { cache.delete(key); cache.set(key, value); if (cache.size > 20) cache.delete(cache.keys().next().value); };
@@ -57,7 +57,7 @@ RhythiaX.Exodus = (function () {
   try {
     enabled = localStorage.getItem(MIRROR_KEY) === '1';
     const [theme, style] = String(localStorage.getItem(LOOK_KEY) || '').split('|');
-    look = { theme: THEMES.includes(theme) ? theme : 'reimagined', style: style === 'float' ? 'float' : 'lines', font: 'default' };
+    look = { theme: THEMES.includes(theme) ? theme : 'reimagined', style: style === 'float' ? 'float' : 'lines', font: 'default', lines: 'medium' };
     const saved = localStorage.getItem(PAGES_KEY);
     if (saved !== null) pages = saved ? saved.split(',') : [];
   } catch (_) {}
@@ -94,7 +94,7 @@ RhythiaX.Exodus = (function () {
   // ─── Shell ──────────────────────
   function shellMarkup() {
     const A = RhythiaX.ExodusAssets;
-    return `<style>${A.css}</style><style>${RhythiaX.ExodusApp?.css || ''}${RhythiaX.ExodusCompare?.css || ''}${RhythiaX.ExodusHome?.css || ''}${RhythiaX.ExodusBoard?.css || ''}${RhythiaX.ExodusKit?.css || ''}${RhythiaX.ExodusMarkdown?.css || ''}${RhythiaX.ExodusAccount?.css || ''}${RhythiaX.ExodusFlair?.css || ''}${RhythiaX.ExodusNotify?.css || ''}
+    return `<style>${A.css}</style><style>${RhythiaX.ExodusApp.css}${RhythiaX.ExodusCompare.css}${RhythiaX.ExodusHome.css}${RhythiaX.ExodusBoard.css}${RhythiaX.ExodusKit.css}${RhythiaX.ExodusMarkdown.css}${RhythiaX.ExodusAccount.css}${RhythiaX.ExodusFlair.css}${RhythiaX.ExodusNotify.css}
       .exo{min-height:100vh}
       .exo[data-editing],.exo[data-editing] *,.exo[data-editing] *::before,.exo[data-editing] *::after{transition:none!important}
       .site .me{display:flex;align-items:center;gap:8px;flex:none}
@@ -108,9 +108,9 @@ RhythiaX.Exodus = (function () {
       .navpop a,.me-pop a,.me-pop button{display:flex;align-items:center;gap:10px;padding:9px 12px;border:0;border-radius:3px;background:none;color:var(--text-2);text-align:left;font-size:14px;white-space:nowrap;transition:background-color .15s,color .15s}
       .navpop a:hover,.me-pop a:hover,.me-pop button:hover{background:var(--panel-3);color:var(--text)}
       .me-pop .ico{width:16px;height:16px}
-      .me-pop [data-signout]{margin-top:4px;padding-top:10px;border-top:1px solid var(--line);border-radius:0 0 3px 3px}
+      .me-pop [data-signout]{margin-top:4px;padding-top:10px;border-top:var(--rule-w) solid var(--line);border-radius:0 0 3px 3px}
       @media (max-width:760px){.site .navbtn{display:grid}}
-      .h-footer{margin-top:104px;padding:52px 0 44px;border-top:1px solid var(--line)}
+      .h-footer{margin-top:104px;padding:52px 0 44px;border-top:var(--rule-w) solid var(--line)}
       [data-variant="float"] .h-footer{padding-top:0;border-top:0}
       [data-variant="float"] .h-footer .container{max-width:var(--w);padding:30px 26px;border-radius:var(--r);background:var(--panel);box-shadow:inset 0 0 0 1px var(--lift-edge),var(--lift)}
       @media (min-width:1001px){[data-variant="float"] .h-footer .container{grid-template-columns:1.8fr repeat(4,minmax(0,1fr))}}
@@ -130,7 +130,7 @@ RhythiaX.Exodus = (function () {
       <style id="variant" media="${look.style === 'lines' ? 'all' : 'not all'}">${A.linesCss}</style>
       <style>.exo[data-search="off"] .site .search{display:none}</style>
       <style id="owntheme"></style><style id="ownpic"></style>
-      <div class="exo" data-theme="${look.theme}" data-variant="${look.style}" data-search="${RhythiaX.ExodusPrefs?.exodus?.search === false ? 'off' : 'on'}">
+      <div class="exo" data-theme="${look.theme}" data-variant="${look.style}" data-lines="${look.lines}" data-search="${RhythiaX.ExodusPrefs?.exodus?.search === false ? 'off' : 'on'}">
       ${A.sprite}
       <header class="site"><div class="container">
         <a class="brand" href="/" aria-label="Reimagined for Rhythia"><img src="https://www.rhythia.com/navlogo.png" alt="" width="93" height="30"><span class="re" aria-hidden="true">reimagined</span></a>
@@ -166,9 +166,9 @@ RhythiaX.Exodus = (function () {
       root.addEventListener('input', onShellInput);
       // The settings (and an own theme) can be read before the shell exists: paint them into it now.
       applyLook();
-      RhythiaX.ExodusFlair?.start(root);
-      RhythiaX.ExodusSeason?.start(root);
-      RhythiaX.ExodusNotify?.start(root, { toast });
+      RhythiaX.ExodusFlair.start(root);
+      RhythiaX.ExodusSeason.start(root);
+      RhythiaX.ExodusNotify.start(root, { toast });
     }
     if (host.parentNode !== document.body) document.body.appendChild(host);
     return true;
@@ -177,7 +177,7 @@ RhythiaX.Exodus = (function () {
   // ─── Own themes (core/own-theme.js) ──────────────────────
   // The theme in use, its background picture or video, and the theme editor. The shell's own state reaches it
   // through getters, read each time it is needed.
-  const { applyLook, markOwn, readOwnTheme, openEditor, pictureChanged } = RhythiaX.ExodusOwnTheme.create({
+  const { applyLook, markOwn, readOwnTheme, openEditor, pictureChanged, playOrRest } = RhythiaX.ExodusOwnTheme.create({
     html, root: () => root, host: () => host, app: () => app, look: () => look, meId: () => meId, profileId, pageKey: PAGE_KEY,
   });
 
@@ -187,12 +187,13 @@ RhythiaX.Exodus = (function () {
   function renderMe(me) {
     const slot = root?.getElementById('me');
     if (!slot) return;
-    const who = me ? `${me.id}|${me.username}|${me.avatar_url}` : String(me);
+    const friends = RhythiaX.ExodusPrefs?.modules?.friendsList !== false;
+    const who = me ? `${me.id}|${me.username}|${me.avatar_url}|${friends}` : String(me);
     if (slot.dataset.who !== who) {
       slot.dataset.who = who;
       // Signed in: account settings (core/account.js) and the profile. Signed out: Rhythia's sign-in.
       // The account menu has Rhythia's own (Friends, Inventory, Settings, Sign out); notifications are the bell.
-      const id = esc(me?.id), friends = RhythiaX.ExodusPrefs?.modules?.friendsList !== false;
+      const id = esc(me?.id);
       slot.innerHTML = me
         ? `<span class="nt-slot" id="bell"></span>
          <a class="av" href="/player/${id}" aria-label="Your profile" data-tip="<b>${esc(me.username)}</b>" style="background-image:${cssUrl(me.avatar_url)}"></a>
@@ -207,7 +208,7 @@ RhythiaX.Exodus = (function () {
         : me === null ? '<button class="btn" type="button" data-signin>Sign in</button>' : '';
     }
     meId = me?.id || '';
-    RhythiaX.ExodusNotify?.setMe(meId);
+    RhythiaX.ExodusNotify.setMe(meId);
     markOwn();
   }
 
@@ -277,6 +278,9 @@ RhythiaX.Exodus = (function () {
     input.focus();
   }
 
+  // A link in a player's text that starts with / can still lead to another site (//host, /\host); the browser follows those.
+  const onThisSite = href => { try { return new URL(href, location.href).origin === location.origin; } catch (_) { return false; } };
+
   function onShellClick(e) {
     const gap = e.target.closest?.('[data-pgap]');
     if (gap) { pageJump(gap); return; }
@@ -299,7 +303,7 @@ RhythiaX.Exodus = (function () {
     if (a?.dataset.rk && a.closest('#find-res')) keepRecent(a.dataset);
     if (a && !a.target && !e.defaultPrevented && e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
       const href = a.getAttribute('href');
-      if (href.startsWith('/')) { e.preventDefault(); navigate(href); return; }
+      if (href.startsWith('/') && onThisSite(href)) { e.preventDefault(); navigate(href); return; }
     }
     // The account menu and, on a narrow screen, the pages menu: one open at a time, closed by any other click.
     const menuBtn = e.target.closest?.('.site [data-me-menu], .site [data-navmenu]');
@@ -515,7 +519,10 @@ RhythiaX.Exodus = (function () {
     if (s === lastSession) return;
     lastSession = s;
     RhythiaX.ExodusData.signedIn().then(me => {
-      if (me === undefined || String(me?.id || '') === String(meId) || !active()) return;
+      if (me === undefined || String(me?.id || '') === String(meId)) return;
+      // Pages kept in this tab were read for the player before (a profile's friend button).
+      cache.clear();
+      if (!active()) return;
       renderMe(me);
       if (/^\d+$/.test(shownFor)) refresh(); else reshow();
     }).catch(() => {});
@@ -532,11 +539,10 @@ RhythiaX.Exodus = (function () {
     login: 'Opening Rhythia’s Settings. Login is at the bottom.',
   };
   function accountSettings() {
-    const dlg = root?.getElementById('acct'), A = RhythiaX.ExodusAccount;
-    if (!dlg || !meId || !A) { rhythiaSettings(); return; }
+    if (!meId) { rhythiaSettings(); return; }
     const mine = String(meId), forgetMe = () => { cache.delete(mine); return RhythiaX.ExodusData.forget(mine); };
-    A.open({
-      dlg,
+    RhythiaX.ExodusAccount.open({
+      dlg: root.getElementById('acct'),
       me: RhythiaX.ExodusData.cachedSelf(),
       toast,
       saveAbout: async (bio, links) => { const r = await RhythiaX.ExodusData.actions.saveAbout(bio, links); await forgetMe(); return r; },
@@ -686,9 +692,9 @@ RhythiaX.Exodus = (function () {
 
   // The companion comes with a seasonal event (core/season.js): only while one runs.
   function companion() {
-    if (!app || !drawn || RhythiaX.ExodusPrefs?.modules?.companion === false || !RhythiaX.ExodusSeason?.live) { pet?.destroy(); pet = null; return; }
-    pet = pet || RhythiaX.Companion?.mount({ anchor: () => root?.querySelector('#hero .avatar'), key: RhythiaX.Companion?.PLACE_KEYS.exodus }) || null;
-    pet?.refresh();
+    if (!app || !drawn || RhythiaX.ExodusPrefs?.modules?.companion === false || !RhythiaX.ExodusSeason.live) { pet?.destroy(); pet = null; return; }
+    pet = pet || RhythiaX.Companion.mount({ anchor: () => root?.querySelector('#hero .avatar'), key: RhythiaX.Companion.PLACE_KEYS.exodus });
+    pet.refresh();
   }
 
   const sameData = (a, b) => {
@@ -778,9 +784,11 @@ RhythiaX.Exodus = (function () {
     loading = view;
     // A short grace period, so a snapshot that arrives quickly never shows the skeleton first.
     const skel = setTimeout(() => { if (current() && !app) skeleton(); }, 350);
-    const fresh = loadFresh(id, view);
+    // The saved copy is read once: painted first, and the load falls back on it.
+    const saved = RhythiaX.ExodusData.snapshot(id).catch(() => null);
+    const fresh = loadFresh(id, view, saved);
     fresh.catch(() => {});
-    const snap = await RhythiaX.ExodusData.snapshot(id).catch(() => null);
+    const snap = await saved;
     if (snap && current() && !app) mount(snap);
     let res;
     try {
@@ -906,6 +914,12 @@ RhythiaX.Exodus = (function () {
     loading = null;
     viewAc?.abort();
     viewAc = null;
+    // A page's dialogs go with it (Back and Forward close none); the header's search and the account window stay.
+    // Pages take their size classes off the shared dialogs when one closes, but that close event comes after the
+    // page has stopped listening.
+    root.querySelectorAll('dialog[open]:not(#find):not(#acct)').forEach(dl => dl.close());
+    root.getElementById('cmp').className = 'cmp';
+    root.getElementById('pick').className = 'cmp';
     app?.destroy();
     app = null;
     drawn = null;
@@ -939,17 +953,19 @@ RhythiaX.Exodus = (function () {
     const on = active();
     if (html.classList.contains(ON_CLASS) !== on) html.classList.toggle(ON_CLASS, on);
     returnButton();
+    // An own theme's video plays only while Exodus shows the page.
+    playOrRest();
     if (on) {
       if (!ensureHost()) return;
       if (profileId()) show(profileId()); else if (isBoard()) showBoard(); else if (viewKey()) showView(viewKey()); else showHome();
       markOwn();
-      RhythiaX.ExodusSeason?.page();
-      RhythiaX.ExodusFlair?.page();
+      RhythiaX.ExodusSeason.page();
+      RhythiaX.ExodusFlair.page();
     } else {
       // Leaving Exodus closes the theme editor without saving.
-      RhythiaX.ExodusThemeEditor?.close();
+      RhythiaX.ExodusThemeEditor.close();
       // The bell stops asking while no Exodus page shows it; the next page's header starts it again (renderMe).
-      RhythiaX.ExodusNotify?.setMe('');
+      RhythiaX.ExodusNotify.setMe('');
       if (app || loading) unmountApp();
       catchUp();
       freePage();
@@ -980,7 +996,7 @@ RhythiaX.Exodus = (function () {
   // An extension reloaded or updated under this tab leaves this script running without chrome.storage or the
   // background: the next page would say online history is off and save nothing. It loads in full instead,
   // with the extension as it is now.
-  const left = () => { try { return !chrome.runtime?.id; } catch (_) { return true; } };
+  const left = () => { try { return !chrome.runtime.id; } catch (_) { return true; } };
   let reloading = false;
   function onRoute() {
     if (location.pathname + location.search === lastPath) return;
@@ -1045,8 +1061,9 @@ RhythiaX.Exodus = (function () {
     const X = RhythiaX.SettingsSchema;
     enabled = result.rhythiaxExodus === true;
     const theme = THEMES.includes(result.rhythiaxTheme) ? result.rhythiaxTheme : 'reimagined';
-    const font = X.read(result, 'exodus.font');
-    look = { theme, style: result.rhythiaxExodusStyle === 'float' ? 'float' : 'lines', font: RhythiaX.ExodusThemes.FONTS[font] ? font : 'default' };
+    const font = X.read(result, 'exodus.font'), lines = X.read(result, 'exodus.lineWidth'), width = X.find('exodus.lineWidth');
+    look = { theme, style: result.rhythiaxExodusStyle === 'float' ? 'float' : 'lines', font: RhythiaX.ExodusThemes.FONTS[font] ? font : 'default',
+      lines: width.options.some(([k]) => k === lines) ? lines : width.default };
     const prefs = {
       modules: Object.fromEntries(['playerCompare', 'statHistory', 'titleProgression', 'advancedStats', 'friendsList', 'easterEggs', 'atlasLinks', 'nearRank', 'mapSearch', 'companion'].map(k => [k, X.read(result, `modules.${k}`) !== false])),
       // Near your rank's values and bar on each play of the top (pages/profile-scores.js).
@@ -1067,8 +1084,9 @@ RhythiaX.Exodus = (function () {
       localStorage.setItem(PAGES_KEY, pages.join(','));
     } catch (_) {}
     applyLook();
-    // A changed feature switch rebuilds the page on screen from its kept copy; the font is only restyled (applyLook).
-    const seen = JSON.stringify({ ...prefs, exodus: { ...prefs.exodus, font: undefined } });
+    // A changed feature switch rebuilds the page on screen from its kept copy; the font and the line width are only
+    // restyled (applyLook).
+    const seen = JSON.stringify({ ...prefs, exodus: { ...prefs.exodus, font: undefined, lineWidth: undefined } });
     prefs.eggs = eggs;
     const changed = prefsSeen && seen !== prefsSeen;
     prefsSeen = seen;
@@ -1086,14 +1104,14 @@ RhythiaX.Exodus = (function () {
   }
 
   // After the online-history choice, the page on screen is drawn again with (or without) community history.
-  RhythiaX.CommunityConsentNotice?.onChoice(() => {
+  RhythiaX.CommunityConsentNotice.onChoice(() => {
     cache.clear();
     reshow();
   });
   // The popup's Clear history, or a switch to This device: nothing kept in this tab brings the community
   // history back. A profile on screen is drawn again in place without it (no request); a page still loading,
   // or another page, is drawn again from the start.
-  RhythiaX.ExodusData.onHistoryChange?.(() => {
+  RhythiaX.ExodusData.onHistoryChange(() => {
     cache.clear();
     if (!app) return;
     if (/^\d+$/.test(shownFor) && drawn && !drawn.changed && !loading) {
@@ -1106,23 +1124,21 @@ RhythiaX.Exodus = (function () {
 
   const KEYS = { rhythiaxExodus: false, rhythiaxExodusStyle: 'lines', rhythiaxTheme: 'reimagined', rhythiaxModules: {}, rhythiaxModuleOptions: {}, rhythiaxExodusOptions: {}, rhythiaxMapKindsOffline: false,
     [RhythiaX.ExodusThemes.LIST_KEY]: [], [RhythiaX.ExodusThemes.ACTIVE_KEY]: '' };
-  if (typeof chrome !== 'undefined' && chrome.storage?.local) {
+  chrome.storage.local.get(KEYS, readSettings);
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== 'local') return;
+    // The active theme's picture replaced from another tab (core/own-theme.js).
+    pictureChanged(changes);
+    if (!Object.keys(KEYS).some(k => k in changes)) return;
     chrome.storage.local.get(KEYS, readSettings);
-    chrome.storage.onChanged.addListener((changes, area) => {
-      if (area !== 'local') return;
-      // The active theme's picture replaced from another tab (core/own-theme.js).
-      pictureChanged(changes);
-      if (!Object.keys(KEYS).some(k => k in changes)) return;
-      chrome.storage.local.get(KEYS, readSettings);
-    });
-    // The popup asks the tab in front to open the theme editor; it answers whether it could.
-    chrome.runtime.onMessage.addListener((message, _sender, reply) => {
-      if (message?.type !== 'rhythiax-theme-editor') return undefined;
-      if (!active() || !root) { reply({ ok: false }); return undefined; }
-      openEditor(typeof message.id === 'string' ? message.id : '').then(ok => reply({ ok: Boolean(ok) }), () => reply({ ok: false }));
-      return true;
-    });
-  }
+  });
+  // The popup asks the tab in front to open the theme editor; it answers whether it could.
+  chrome.runtime.onMessage.addListener((message, _sender, reply) => {
+    if (message?.type !== 'rhythiax-theme-editor') return undefined;
+    if (!active() || !root) { reply({ ok: false }); return undefined; }
+    openEditor(typeof message.id === 'string' ? message.id : '').then(ok => reply({ ok: Boolean(ok) }), () => reply({ ok: false }));
+    return true;
+  });
 
   // RhythiaX.Exodus only says that Exodus is loaded in this tab. Whether it owns the page on screen is the
   // html.rhythiax-exodus mark (ON_CLASS), which other scripts read from the page themselves.

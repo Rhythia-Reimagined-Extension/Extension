@@ -17,7 +17,7 @@ var RhythiaX = RhythiaX || {};
 RhythiaX.ExodusFlair = (function () {
   'use strict';
 
-  const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const { REDUCED } = RhythiaX.ExodusKit;
   const NUMBERS = ['67', '69', '420'];
   // The popup's How often (options.easterEggs.frequency, RhythiaX.ExodusPrefs.eggs): Frequent is twice as often and
   // plays twice as long, Rare half as often.
@@ -41,7 +41,7 @@ RhythiaX.ExodusFlair = (function () {
     const body = root?.getElementById('body');
     if (!body) return [];
     const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT, {
-      acceptNode: n => (n.parentElement?.closest(SKIP) || !n.nodeValue.includes(number) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+      acceptNode: n => (!n.nodeValue.includes(number) || n.parentElement?.closest(SKIP) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
     });
     const nodes = []; let n;
     while ((n = walker.nextNode())) nodes.push(n);
@@ -91,10 +91,10 @@ RhythiaX.ExodusFlair = (function () {
     const P = pace();
     if (!eggsOn() || !showing() || Date.now() - lastLogo < P.rest || Math.random() >= P.chance) return;
     const brand = root?.querySelector('.site .brand');
-    if (!brand || !RhythiaX.APP_ICON) return;
+    if (!brand) return;
     if (!brand.querySelector('.fx-alt')) brand.insertAdjacentHTML('beforeend', `<span class="fx-alt" aria-hidden="true"><img src="${RhythiaX.APP_ICON}" alt=""><b></b></span>`);
     // While a seasonal event runs (core/season.js) the logo gives its wish: two short lines, letter by letter.
-    const alt = brand.querySelector('.fx-alt'), live = RhythiaX.ExodusSeason?.live;
+    const alt = brand.querySelector('.fx-alt'), live = RhythiaX.ExodusSeason.live;
     alt.classList.toggle('xm', Boolean(live));
     let k = 0;
     alt.querySelector('b').innerHTML = live
@@ -112,6 +112,8 @@ RhythiaX.ExodusFlair = (function () {
     if (!showing()) return;
     const now = performance.now();
     root?.querySelectorAll('.sup-heart img, .b-heart').forEach(h => {
+      // The profile's hero off screen (pages/profile.js) rests its heart too.
+      if (h.closest('.away')) return;
       const steady = h.parentElement?.classList.contains('sup-heart');
       if (!next.has(h)) { next.set(h, now + (steady ? 600 : between([0, 10000]))); return; }
       if (now < next.get(h)) return;

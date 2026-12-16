@@ -14,13 +14,11 @@ const LEGACY_BACKUP_STORAGE_KEYS = [
 const DATA_MIGRATION_LEASE_MS = 30000;
 const DATA_MIGRATION_WAIT_MS = 60;
 
-// isExtensionValid() comes from data-schema.js, loaded before this file.
 function migrationStorageGet(keys) {
   return new Promise((resolve, reject) => {
-    if (!isExtensionValid()) return resolve({});
     try {
       chrome.storage.local.get(keys, result => {
-        const error = chrome.runtime?.lastError;
+        const error = chrome.runtime.lastError;
         if (error) {
           if (/Extension context invalidated/i.test(error.message)) return resolve({});
           reject(new Error(error.message));
@@ -37,10 +35,9 @@ function migrationStorageGet(keys) {
 
 function migrationStorageSet(values) {
   return new Promise((resolve, reject) => {
-    if (!isExtensionValid()) return resolve();
     try {
       chrome.storage.local.set(values, () => {
-        const error = chrome.runtime?.lastError;
+        const error = chrome.runtime.lastError;
         if (error) {
           if (/Extension context invalidated/i.test(error.message)) return resolve();
           reject(new Error(error.message));
@@ -58,10 +55,9 @@ function migrationStorageSet(values) {
 function migrationStorageRemove(keys) {
   if (!keys.length) return Promise.resolve();
   return new Promise((resolve, reject) => {
-    if (!isExtensionValid()) return resolve();
     try {
       chrome.storage.local.remove(keys, () => {
-        const error = chrome.runtime?.lastError;
+        const error = chrome.runtime.lastError;
         if (error) {
           if (/Extension context invalidated/i.test(error.message)) return resolve();
           reject(new Error(error.message));
@@ -153,7 +149,7 @@ async function migrationUpgradePreferencesLocked(all) {
 }
 
 function migrationAppVersion() {
-  try { return String(chrome.runtime.getManifest?.().version || 'unknown'); } catch (_) { return 'unknown'; }
+  try { return chrome.runtime.getManifest().version; } catch (_) { return 'unknown'; }
 }
 
 function migrationOwner() {
@@ -373,7 +369,7 @@ RhythiaX.repairDataStorage = async function () {
 
 // Another context marked storage ready for this version (a repair, or an update that finished). A context that
 // found it damaged when it started, such as an open Classic tab, then saves history again without a reload.
-if (typeof chrome !== 'undefined') chrome.storage?.onChanged?.addListener((changes, area) => {
+chrome.storage.onChanged.addListener((changes, area) => {
   const meta = area === 'local' ? changes[RhythiaX.DATA_STORAGE_META_KEY]?.newValue : null;
   if (!RhythiaX.dataStorageReadOnly || meta?.status !== 'ready' || meta.appVersion !== migrationAppVersion()
     || Number(meta.schemaVersion) !== (Number(RhythiaX.DATA_SCHEMA_VERSION) || 1)) return;

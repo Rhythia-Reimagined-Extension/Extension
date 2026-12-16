@@ -156,6 +156,9 @@ RhythiaX.SettingsSchema = (function () {
       title: 'Theme', options: [['reimagined', 'Reimagined'], ['dark', 'Dark'], ['white', 'White']] },
     { key: 'exodus.style', tab: 'look', group: 'Colours', type: 'tiles', looks: EXODUS, default: 'lines',
       title: 'Exodus style', options: [['lines', 'Lines', 'Flat, calm', 'lines'], ['float', 'Floating', 'Raised panels', 'float']] },
+    // How thick every line is in Lines (tools/exodus-assets/lines.css --rule-w), set by exodus/core/own-theme.js applyLook.
+    { key: 'exodus.lineWidth', tab: 'look', group: 'Colours', type: 'pills', looks: EXODUS, default: 'medium', when: ['exodus.style', 'lines'],
+      title: 'Line width', options: [['thin', 'Thin'], ['medium', 'Medium'], ['thick', 'Thick']] },
     // Exodus' text in any theme; an own theme with a font of its own uses that one (exodus/core/own-theme.js applyLook).
     // The fonts come with the extension (exodus/fonts/<id>-latin.woff2 and -latin-ext.woff2, each with its SIL Open
     // Font License), never from the web; this is their one list (shared/exodus-themes.js FONTS reads it).

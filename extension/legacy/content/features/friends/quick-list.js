@@ -4,33 +4,11 @@ var RhythiaX = RhythiaX || {};
 (function () {
   const triggerSelector = '.rhythiax-friends-quick-trigger';
   const panelSelector = '.rhythiax-friends-quick-panel';
-  const OFFICIAL_HOSTS = new Set(['rhythia.com', 'www.rhythia.com']);
   let activeReturnFocus = null;
   let activeTrigger = null;
   let updatePositionHandler = null;
   let closeTimeout = null;
   let panelKeyDownHandler = null;
-
-  function isOwnProfile() {
-    const page = document.body.getAttribute('data-rhythiax-page');
-    if (page && page !== 'player') return false;
-    if (!window.location.pathname.startsWith('/player/')) return false;
-
-    // In Rhythia, any profile that renders a counter with "\d+ friends" is the signed-in player's own profile
-    if (getNativeCounter()) return true;
-
-    // Check for any element containing friends counter outside header/nav
-    const all = document.querySelectorAll('#root a, #root button, #root div');
-    for (const el of all) {
-      if (el.closest('.fixed.top-0, nav, header')) continue;
-      if (/^\d+\s+friends?$/i.test(el.textContent.trim())) return true;
-    }
-
-    if (document.querySelector('button[aria-label*="setting" i], button:has(svg.lucide-settings), button:has(img[src*="settingsicon"])')) {
-      return true;
-    }
-    return false;
-  }
 
   function getNativeCounter() {
     const selector = '#root a, #root button, #root div';
@@ -176,12 +154,8 @@ var RhythiaX = RhythiaX || {};
     }
     if (event.key === 'Tab') {
       const windowEl = panel.querySelector('.rhythiax-friends-quick-window') || panel;
-      RhythiaX.trapFocus?.(windowEl, event);
+      RhythiaX.trapFocus(windowEl, event);
     }
-  }
-
-  function isOfficialRhythiaOrigin() {
-    return window.location.protocol === 'https:' && OFFICIAL_HOSTS.has(window.location.hostname.toLowerCase());
   }
 
   function avatarUrl(value) {
@@ -199,11 +173,10 @@ var RhythiaX = RhythiaX || {};
   }
 
   async function loadFriends() {
-    if (!isOfficialRhythiaOrigin()) throw new Error('Friends are available only on an official Rhythia host');
-    // Classic's one Rhythia session lookup (core/api.js), read when asked; without it there is no session.
-    const session = RhythiaX.getRhythiaAuthToken?.() || '';
+    // Classic's one Rhythia session lookup (core/api.js), read when asked.
+    const session = RhythiaX.getRhythiaAuthToken();
     if (!session) throw new Error('No Rhythia session found. Please make sure you are signed in.');
-    const response = await (RhythiaX.Net?.fetch || fetch)('https://production.rhythia.com/api/getFriends', {
+    const response = await RhythiaX.Net.fetch('https://production.rhythia.com/api/getFriends', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'omit',
@@ -377,7 +350,8 @@ var RhythiaX = RhythiaX || {};
 
   RhythiaX.enhanceOwnFriendsCounter = function () {
     if (!listEnabled()) { restoreFriendsCounterLinks(); return; }
-    if (!isOwnProfile()) return;
+    // Rhythia shows the counter only on the signed-in player's own profile.
+    if (!window.location.pathname.startsWith('/player/')) return;
     const counter = getNativeCounter();
     if (!counter) return;
 
@@ -391,16 +365,6 @@ var RhythiaX = RhythiaX || {};
       link.setAttribute('role', 'button');
       link.setAttribute('tabindex', '0');
       link.style.cursor = 'pointer';
-      if (!link._rhythiaxFriendsBound) {
-        link._rhythiaxFriendsBound = true;
-        link.addEventListener('click', (e) => {
-          if (!listEnabled() || link.hasAttribute('href')) return;
-          e.preventDefault();
-          e.stopPropagation();
-          if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
-          openPanel(link);
-        });
-      }
     }
 
     if (!counter.matches(triggerSelector)) {
@@ -410,16 +374,6 @@ var RhythiaX = RhythiaX || {};
       counter.setAttribute('aria-label', 'Show friends list');
       counter.setAttribute('aria-expanded', 'false');
       counter.style.cursor = 'pointer';
-      if (!counter._rhythiaxFriendsBound) {
-        counter._rhythiaxFriendsBound = true;
-        counter.addEventListener('click', (e) => {
-          if (!listEnabled()) return;
-          e.preventDefault();
-          e.stopPropagation();
-          if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
-          openPanel(counter);
-        });
-      }
     }
   };
 
@@ -449,8 +403,7 @@ var RhythiaX = RhythiaX || {};
   RhythiaX.cleanupFriendsQuickList = cleanupFriendsQuickList;
 
   // The popup's Friends list switch turned off: the panel closes, and Rhythia's counter and its link lose
-  // what enhanceOwnFriendsCounter added (core/modules.js calls this from applyModuleSettings). The bound
-  // click listeners stay, but they step aside while the switch is off.
+  // what enhanceOwnFriendsCounter added (core/modules.js calls this from applyModuleSettings).
   RhythiaX.unenhanceOwnFriendsCounter = function () {
     document.querySelectorAll(triggerSelector).forEach(counter => {
       const link = counter.closest('a');
@@ -467,7 +420,7 @@ var RhythiaX = RhythiaX || {};
   };
 
   // Off in the popup (Friends list), or while Exodus shows the page: Rhythia's own friends counter behaves as usual.
-  const listEnabled = () => RhythiaX.isModuleEnabled?.('friendsList') !== false && !RhythiaX.ClassicIdle?.isSuspended?.();
+  const listEnabled = () => RhythiaX.isModuleEnabled('friendsList') && !RhythiaX.ClassicIdle.isSuspended();
 
   function handleTriggerInteraction(event) {
     if (!listEnabled()) return;
@@ -484,7 +437,7 @@ var RhythiaX = RhythiaX || {};
     openPanel(trigger);
   }
 
-  // Intercept click in CAPTURE phase at window level
+  // Caught at window level in the capture phase, before Rhythia's own handlers see the click.
   window.addEventListener('click', handleTriggerInteraction, true);
 
   window.addEventListener('keydown', event => {
@@ -505,8 +458,8 @@ var RhythiaX = RhythiaX || {};
   }, true);
 
   window.addEventListener('popstate', () => {
-    if (!RhythiaX.ClassicIdle?.isSuspended?.()) cleanupFriendsQuickList();
+    if (!RhythiaX.ClassicIdle.isSuspended()) cleanupFriendsQuickList();
   });
   // Exodus took the page: an open friends list closes with it.
-  RhythiaX.ClassicIdle?.onSuspend?.(cleanupFriendsQuickList);
+  RhythiaX.ClassicIdle.onSuspend(cleanupFriendsQuickList);
 })();

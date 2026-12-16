@@ -13,7 +13,7 @@ const dataRecordReads = new WeakMap();
 const DATA_HISTORY_CLEAR_KEY = 'rhythiax_history_clear_generation';
 const DATA_HISTORY_CLEARED_ERROR = 'Local history was cleared while this update was pending.';
 const DATA_READ_ONLY_ERROR = 'Local data is read-only because validation failed; contact support before modifying stored data.';
-if (typeof chrome !== 'undefined') chrome.storage?.onChanged?.addListener((changes, area) => {
+chrome.storage.onChanged.addListener((changes, area) => {
   if (area === 'local' && changes.rhythiax_history_clear_generation) dataHistoryClearRevision++;
 });
 
@@ -30,13 +30,11 @@ function dataClearGeneration(value) {
   return value === undefined || value === null ? null : JSON.stringify(value);
 }
 
-// isExtensionValid() comes from data-schema.js, loaded before this file.
 function dataStorageGet(keys) {
   return new Promise((resolve, reject) => {
-    if (!isExtensionValid()) return resolve({});
     try {
       chrome.storage.local.get(keys, result => {
-        const error = chrome.runtime?.lastError;
+        const error = chrome.runtime.lastError;
         if (error) {
           if (error.message?.includes('Extension context invalidated')) return resolve({});
           reject(new Error(error.message));
@@ -51,47 +49,6 @@ function dataStorageGet(keys) {
   });
 }
 
-function dataStorageSet(values) {
-  return new Promise((resolve, reject) => {
-    if (!isExtensionValid()) return resolve();
-    try {
-      chrome.storage.local.set(values, () => {
-        const error = chrome.runtime?.lastError;
-        if (error) {
-          if (error.message?.includes('Extension context invalidated')) return resolve();
-          reject(new Error(error.message));
-        } else {
-          resolve();
-        }
-      });
-    } catch (err) {
-      if (err.message?.includes('Extension context invalidated')) return resolve();
-      reject(err);
-    }
-  });
-}
-
-function dataStorageRemove(keys) {
-  if (!keys.length) return Promise.resolve();
-  return new Promise((resolve, reject) => {
-    if (!isExtensionValid()) return resolve();
-    try {
-      chrome.storage.local.remove(keys, () => {
-        const error = chrome.runtime?.lastError;
-        if (error) {
-          if (error.message?.includes('Extension context invalidated')) return resolve();
-          reject(new Error(error.message));
-        } else {
-          resolve();
-        }
-      });
-    } catch (err) {
-      if (err.message?.includes('Extension context invalidated')) return resolve();
-      reject(err);
-    }
-  });
-}
-
 // Key names only, where the browser can list them (storage.local.getKeys: Chrome 130, recent Firefox), so
 // stored theme pictures and videos are not read in. Null when it cannot: the caller then reads everything.
 function dataStorageListKeys() {
@@ -100,7 +57,7 @@ function dataStorageListKeys() {
   return new Promise(resolve => {
     const done = keys => resolve(Array.isArray(keys) ? keys : null);
     try {
-      const pending = local.getKeys(keys => done(chrome.runtime?.lastError ? null : keys));
+      const pending = local.getKeys(keys => done(chrome.runtime.lastError ? null : keys));
       if (pending && typeof pending.then === 'function') pending.then(done, () => resolve(null));
     } catch (_) {
       resolve(null);
@@ -111,7 +68,6 @@ function dataStorageListKeys() {
 // The stored entries whose key starts with prefix, and the keys named in also, in one read. A failed read
 // rejects, so history that could not be read is never taken for no history.
 async function dataStorageEntriesWithPrefix(prefix, also = []) {
-  if (!isExtensionValid()) return {};
   const keys = await dataStorageListKeys();
   if (!keys) {
     const all = await dataStorageGet(null);
@@ -130,9 +86,7 @@ RhythiaX.dataStorageGetPrefixed = function (prefix) {
 // Storage is deliberately never reset on install or update. A migration may
 // write a new schema, but it must leave the old namespace available until the
 // new snapshot has passed validation.
-RhythiaX.dataRepositoryReady = typeof RhythiaX.runDataMigrations === 'function'
-  ? RhythiaX.runDataMigrations()
-  : Promise.resolve();
+RhythiaX.dataRepositoryReady = RhythiaX.runDataMigrations();
 RhythiaX.dataCanonicalWrite = function (task) {
   const queue = RhythiaX.dataCanonicalWriteQueue || RhythiaX.dataRepositoryReady;
   const next = queue.then(task, task);
@@ -199,20 +153,15 @@ const dataRecordsUnavailable = () => ({ committed: false, unavailable: true });
 const dataContextGone = error => /Extension context invalidated/i.test(String(error?.message || error || ''));
 
 // Where a commit goes. In the background, to its writer (RhythiaX.dataRecordsCommitLocal, set by
-// background/storage-mutation-authority.js); from a tab, to the background as a message. Without extension
-// messaging (tests) it is applied here. A tab the extension has left (reloaded or updated under it) writes
-// nothing: it cannot reach the background and does not write itself.
+// background/storage-mutation-authority.js); from a tab, to the background as a message. A tab the extension has
+// left (reloaded or updated under it) writes nothing: it cannot reach the background and does not write itself.
 function dataRecordsSend(payload) {
   if (typeof RhythiaX.dataRecordsCommitLocal === 'function') return RhythiaX.dataRecordsCommitLocal(payload);
-  const runtime = typeof chrome !== 'undefined' ? chrome.runtime : undefined;
-  if (typeof runtime?.sendMessage !== 'function') {
-    return RhythiaX.applyDataRecordsCommit({ get: dataStorageGet, set: dataStorageSet, remove: dataStorageRemove }, payload);
-  }
-  if (!runtime.id) return Promise.resolve(dataRecordsUnavailable());
+  if (!chrome.runtime.id) return Promise.resolve(dataRecordsUnavailable());
   return new Promise((resolve, reject) => {
     try {
-      runtime.sendMessage({ type: 'rhythiax-storage-mutation', operation: 'data-records-commit', payload }, reply => {
-        const lost = chrome.runtime?.lastError;
+      chrome.runtime.sendMessage({ type: 'rhythiax-storage-mutation', operation: 'data-records-commit', payload }, reply => {
+        const lost = chrome.runtime.lastError;
         if (lost) return dataContextGone(lost) ? resolve(dataRecordsUnavailable()) : reject(new Error(lost.message || String(lost)));
         if (reply?.ok !== true) return reject(new Error(String(reply?.error || 'The history save got no answer.')));
         if (!reply.value || typeof reply.value !== 'object') return reject(new Error('The history save got no answer.'));
@@ -278,7 +227,7 @@ RhythiaX.getDataSettings = async function () {
   await RhythiaX.dataRepositoryReady;
   const result = await dataStorageGet({ [RhythiaX.DATA_SETTINGS_KEY]: RhythiaX.DATA_DEFAULT_SETTINGS });
   const settings = RhythiaX.normalizeDataSettings(result[RhythiaX.DATA_SETTINGS_KEY]);
-  return RhythiaX.Consent?.given(settings) === true
+  return RhythiaX.Consent.given(settings)
     ? settings : { ...settings, syncMode: 'local-only', telemetryEnabled: false };
 };
 
@@ -293,22 +242,6 @@ RhythiaX.getDataRecord = async function (profileId) {
   const normalized = RhythiaX.normalizeDataRecord(record, id);
   dataRecordRevisions.set(normalized, revision);
   dataRecordReads.set(normalized, { rev: dataRecordRev(record), clear: result[DATA_HISTORY_CLEAR_KEY] ?? null });
-  return normalized;
-};
-
-// One record, as RhythiaX.commitDataRecords. Resolves the saved copy, or null in a tab the extension has left;
-// rejects with code 'conflict' when another context changed the stored record since it was read.
-RhythiaX.saveDataRecord = async function (record) {
-  await RhythiaX.dataRepositoryReady;
-  if (RhythiaX.dataStorageReadOnly) throw new Error(DATA_READ_ONLY_ERROR);
-  const normalized = RhythiaX.normalizeDataRecord(record, record?.profileId);
-  if (!normalized.profileId) throw new Error('Cannot save data without profileId.');
-  const result = await RhythiaX.commitDataRecords({ put: [record] });
-  if (result.conflict) {
-    throw Object.assign(new Error(`The history of profile ${normalized.profileId} changed since it was read.`), { code: 'conflict' });
-  }
-  if (!result.committed) return null;
-  normalized.updatedAt = record.updatedAt;
   return normalized;
 };
 

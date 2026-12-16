@@ -32,7 +32,7 @@ var RhythiaX = RhythiaX || {};
         seen.add(artist.trim().toLowerCase());
         options.push(artist.trim());
       }
-      const mapper = s.mapper || s.ownerUsername || s.author || (RhythiaX.ScoreCardDomain?.extractMapper ? RhythiaX.ScoreCardDomain.extractMapper(s) : '');
+      const mapper = s.mapper || s.ownerUsername || s.author || RhythiaX.ScoreCardDomain.extractMapper(s);
       if (mapper && !seen.has(mapper.trim().toLowerCase())) {
         seen.add(mapper.trim().toLowerCase());
         options.push(mapper.trim());
@@ -188,7 +188,7 @@ var RhythiaX = RhythiaX || {};
     });
 
     // View Mode Toggle (List / Grid)
-    const currentViewMode = RhythiaX.ScoreCardStore?.getViewMode?.() || 'list';
+    const currentViewMode = RhythiaX.ScoreCardStore.getViewMode();
     container.setAttribute('data-scores-view', currentViewMode);
 
     let viewModeWrap = controlsLeft.querySelector('.rhythiax-view-mode-group');

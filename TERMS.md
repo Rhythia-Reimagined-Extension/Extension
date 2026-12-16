@@ -1,6 +1,6 @@
-# Terms — Reimagined for Rhythia extension
+# Reimagined for Rhythia terms
 
-Updated October 29, 2026. These terms describe the current extension service.
+Updated December 16, 2026.
 
 Project contact: Shuriel · [contact@shuriel.com](mailto:contact@shuriel.com).
 
@@ -10,7 +10,7 @@ The extension uses official game data and, when you choose online history, the i
 
 Features, comparisons and playstyle summaries can contain gaps, delays or errors. They are informational and are not official judgements about a player. Features may change or end, with material changes explained where practicable. These terms do not exclude obligations or liability that cannot lawfully be excluded.
 
-See [Privacy](PRIVACY.md) for browser data and connections and [Data and Sync](DATA-AND-SYNC.md) for controls. Local Only ("This device") and Clear history control browser behaviour; they do not erase independent server records. Using the extension does not give consent on behalf of other players.
+See [Privacy](PRIVACY.md) for browser data, connections and controls. This device and clearing history change only this browser; they do not erase the history service's records. Using the extension does not give consent on behalf of other players.
 
 Exodus is experimental. Actions you take through it, such as editing your profile or adding friends, are sent to Rhythia as if made on rhythia.com and remain subject to Rhythia's terms.
 

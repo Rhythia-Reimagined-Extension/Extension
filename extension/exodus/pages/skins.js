@@ -13,13 +13,10 @@ const {SITE, Data, esc, fmt, REDUCED, ago, fullDate, av, shell, pager: pageNumbe
 /* ════════════════════ Skins ════════════════════ */
 const SKIN_TYPES = [['rhs', 'RHS', 'RHS skin'], ['cursor', 'Cursors', 'cursor'], ['note', 'Notes', 'note'], ['border', 'Borders', 'border'], ['colorset', 'Colorsets', 'colorset']];
 const SKIN_SORTS = [['newest', 'Newest'], ['downloads', 'Downloads']];
-// Rhythia's notice before community skins, here and on a profile's Skins tab. It is acknowledged for a week under
-// the same key as Rhythia's own, so either page counts.
+// Rhythia's notice before community skins, here and on a profile's Skins tab.
 const SKIN_NOTICE = 'rhythia_community_skins_notice_v1';
-function noticeOk() {
-  try { const v = JSON.parse(localStorage.getItem(SKIN_NOTICE) || 'null'); return v?.version === 1 && v.expiresAt > Date.now(); } catch (_) { return false; }
-}
-const acceptNotice = () => { try { localStorage.setItem(SKIN_NOTICE, JSON.stringify({version: 1, expiresAt: Date.now() + 7 * 864e5})); } catch (_) {} };
+const noticeOk = () => K().noticeOk(SKIN_NOTICE);
+const acceptNotice = () => K().acceptNotice(SKIN_NOTICE);
 const NOTICE = `<div class="v-notice"><h2>Before you browse community skins</h2>
       <p>Community members upload the skins available here. Rhythia cannot guarantee that every upload is correctly licensed or that its uploader holds all necessary rights.</p>
       <p>Please send any report, including copyright or licensing concerns, to <a href="mailto:support@rhythia.com">support@rhythia.com</a>.</p>
@@ -143,7 +140,7 @@ function skins(host, ctx) {
   function pager() {
     const d = S.data; if (!S.ok || !d || d.total <= d.perPage) return '';
     const [, label] = typeOf(S.q.type);
-    return pageNumbers(S.q.page, Math.ceil(d.total / d.perPage), '', {perPage: d.perPage, total: d.total, noun: label.toLowerCase()});
+    return pageNumbers(S.q.page, Math.ceil(d.total / d.perPage), {perPage: d.perPage, total: d.total, noun: label.toLowerCase()});
   }
 
   // One asset, larger: the whole preview, its details, and for colorsets every color.
@@ -321,7 +318,7 @@ function skins(host, ctx) {
       S.q = q; if (recount) S.counts = null;
       load(); if (recount) counts();
     },
-    destroy() { ac.abort(); ui.hide(); clearTimeout(typing); if (dlg.open) dlg.close(); dlg.classList.remove('v-skdlg', 'small'); },
+    destroy() { ac.abort(); ui.hide(); clearTimeout(typing); if (dlg.open) dlg.close(); },
   };
 }
 
@@ -331,7 +328,7 @@ const css = `
 .v-skins.busy{opacity:.6;transition:opacity .2s .35s}
 .v-skins.anim .v-skin{animation:hRise .5s var(--ease) both;animation-delay:calc(var(--i) * 25ms)}
 .v-skin{position:relative;display:flex;flex-direction:column;min-width:0;border-radius:6px;overflow:hidden;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line)}
-.v-skart{position:relative;display:grid;place-items:center;width:100%;aspect-ratio:1;padding:0;border:0;border-bottom:1px solid var(--line);overflow:hidden;cursor:zoom-in;background:#08090b}
+.v-skart{position:relative;display:grid;place-items:center;width:100%;aspect-ratio:1;padding:0;border:0;border-bottom:var(--rule-w) solid var(--line);overflow:hidden;cursor:zoom-in;background:#08090b}
 .v-skart.wide{aspect-ratio:16/9}
 .v-skart img{width:100%;height:100%;object-fit:contain;padding:28px;transition:transform .5s var(--ease)}
 .v-skart.wide img{object-fit:cover;padding:0}
@@ -376,7 +373,7 @@ dialog.cmp.v-skdlg.small{width:min(520px,calc(100vw - 32px))}
 .v-skbig.colorset{padding:28px}
 .v-skside{display:flex;flex-direction:column;gap:16px;min-width:0}
 .v-skside dl{display:flex;flex-direction:column;margin:0}
-.v-skside dl div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+.v-skside dl div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:var(--rule-w) solid var(--line);font-size:13.5px}
 .v-skside dt{color:var(--muted)}
 .v-skside dd{margin:0;text-align:right;font-weight:600;overflow-wrap:anywhere;min-width:0}
 .v-skside .v-bgp{align-self:flex-start}

@@ -80,7 +80,7 @@ body[data-rhythiax-theme] #root textarea::placeholder {
 body[data-rhythiax-theme] #root [class*="text-white/60"] {
   color: var(--rhythiax-text-muted) !important;
 }
-body[data-rhythiax-theme="white"] #root [class*="text-white"],
+body[data-rhythiax-theme="white"] #root [class*="text-white"]:not([style^="color:"]),
 body[data-rhythiax-theme="white"] #root [class*="text-neutral-100"],
 body[data-rhythiax-theme="white"] #root [class*="text-neutral-200"] {
   color: var(--rhythiax-text-strong) !important;

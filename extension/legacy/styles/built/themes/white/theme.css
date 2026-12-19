@@ -70,48 +70,49 @@ body[data-rhythiax-theme="white"] #root .hover\:border-line-strong {
 }
 
 /* Ensure text inside white surfaces and markdown prose has rich, sharp contrast */
-body[data-rhythiax-theme="white"] #root .bg-surface .\[\&_strong\]\:text-white,
-body[data-rhythiax-theme="white"] #root .bg-surface .data-\[selected\=true\]\:text-white,
-body[data-rhythiax-theme="white"] #root .bg-surface .data-\[state\=active\]\:text-white,
-body[data-rhythiax-theme="white"] #root .bg-surface .data-\[state\=checked\]\:text-white,
-body[data-rhythiax-theme="white"] #root .bg-surface .file\:text-white,
-body[data-rhythiax-theme="white"] #root .bg-surface .focus\:text-white,
-body[data-rhythiax-theme="white"] #root .bg-surface .hover\:text-white,
-body[data-rhythiax-theme="white"] #root .bg-surface .prose-code\:text-white,
-body[data-rhythiax-theme="white"] #root .bg-surface .prose-headings\:text-white,
-body[data-rhythiax-theme="white"] #root .bg-surface .prose-strong\:text-white,
-body[data-rhythiax-theme="white"] #root .bg-surface .text-white,
-body[data-rhythiax-theme="white"] #root .bg-surface .text-white\/40,
-body[data-rhythiax-theme="white"] #root .bg-surface .text-white\/60,
-body[data-rhythiax-theme="white"] #root .bg-surface .text-white\/80,
-body[data-rhythiax-theme="white"] #root .bg-raised .\[\&_strong\]\:text-white,
-body[data-rhythiax-theme="white"] #root .bg-raised .data-\[selected\=true\]\:text-white,
-body[data-rhythiax-theme="white"] #root .bg-raised .data-\[state\=active\]\:text-white,
-body[data-rhythiax-theme="white"] #root .bg-raised .data-\[state\=checked\]\:text-white,
-body[data-rhythiax-theme="white"] #root .bg-raised .file\:text-white,
-body[data-rhythiax-theme="white"] #root .bg-raised .focus\:text-white,
-body[data-rhythiax-theme="white"] #root .bg-raised .hover\:text-white,
-body[data-rhythiax-theme="white"] #root .bg-raised .prose-code\:text-white,
-body[data-rhythiax-theme="white"] #root .bg-raised .prose-headings\:text-white,
-body[data-rhythiax-theme="white"] #root .bg-raised .prose-strong\:text-white,
-body[data-rhythiax-theme="white"] #root .bg-raised .text-white,
-body[data-rhythiax-theme="white"] #root .bg-raised .text-white\/40,
-body[data-rhythiax-theme="white"] #root .bg-raised .text-white\/60,
-body[data-rhythiax-theme="white"] #root .bg-raised .text-white\/80,
-body[data-rhythiax-theme="white"] #root [class*="bg-surface"] .\[\&_strong\]\:text-white,
-body[data-rhythiax-theme="white"] #root [class*="bg-surface"] .data-\[selected\=true\]\:text-white,
-body[data-rhythiax-theme="white"] #root [class*="bg-surface"] .data-\[state\=active\]\:text-white,
-body[data-rhythiax-theme="white"] #root [class*="bg-surface"] .data-\[state\=checked\]\:text-white,
-body[data-rhythiax-theme="white"] #root [class*="bg-surface"] .file\:text-white,
-body[data-rhythiax-theme="white"] #root [class*="bg-surface"] .focus\:text-white,
-body[data-rhythiax-theme="white"] #root [class*="bg-surface"] .hover\:text-white,
-body[data-rhythiax-theme="white"] #root [class*="bg-surface"] .prose-code\:text-white,
-body[data-rhythiax-theme="white"] #root [class*="bg-surface"] .prose-headings\:text-white,
-body[data-rhythiax-theme="white"] #root [class*="bg-surface"] .prose-strong\:text-white,
-body[data-rhythiax-theme="white"] #root [class*="bg-surface"] .text-white,
-body[data-rhythiax-theme="white"] #root [class*="bg-surface"] .text-white\/40,
-body[data-rhythiax-theme="white"] #root [class*="bg-surface"] .text-white\/60,
-body[data-rhythiax-theme="white"] #root [class*="bg-surface"] .text-white\/80,
+body[data-rhythiax-theme="white"] #root .bg-surface .\[\&_strong\]\:text-white:not([style^="color:"]),
+body[data-rhythiax-theme="white"] #root .bg-surface .data-\[selected\=true\]\:text-white:not([style^="color:"]),
+body[data-rhythiax-theme="white"] #root .bg-surface .data-\[state\=active\]\:text-white:not([style^="color:"]),
+body[data-rhythiax-theme="white"] #root .bg-surface .data-\[state\=checked\]\:text-white:not([style^="color:"]),
+body[data-rhythiax-theme="white"] #root .bg-surface .file\:text-white:not([style^="color:"]),
+body[data-rhythiax-theme="white"] #root .bg-surface .focus\:text-white:not([style^="color:"]),
+body[data-rhythiax-theme="white"] #root .bg-surface .hover\:text-white:not([style^="color:"]),
+body[data-rhythiax-theme="white"] #root .bg-surface .prose-code\:text-white:not([style^="color:"]),
+body[data-rhythiax-theme="white"] #root .bg-surface .prose-headings\:text-white:not([style^="color:"]),
+body[data-rhythiax-theme="white"] #root .bg-surface .prose-strong\:text-white:not([style^="color:"]),
+body[data-rhythiax-theme="white"] #root .bg-surface .text-white:not([style^="color:"]),
+body[data-rhythiax-theme="white"] #root .bg-surface .text-white\/40:not([style^="color:"]),
+body[data-rhythiax-theme="white"] #root .bg-surface .text-white\/60:not([style^="color:"]),
+body[data-rhythiax-theme="white"] #root .bg-surface .text-white\/80:not([style^="color:"]),
+body[data-rhythiax-theme="white"] #root .bg-raised .\[\&_strong\]\:text-white:not([style^="color:"]),
+body[data-rhythiax-theme="white"] #root .bg-raised .data-\[selected\=true\]\:text-white:not([style^="color:"]),
+body[data-rhythiax-theme="white"] #root .bg-raised .data-\[state\=active\]\:text-white:not([style^="color:"]),
+body[data-rhythiax-theme="white"] #root .bg-raised .data-\[state\=checked\]\:text-white:not([style^="color:"]),
+body[data-rhythiax-theme="white"] #root .bg-raised .file\:text-white:not([style^="color:"]),
+body[data-rhythiax-theme="white"] #root .bg-raised .focus\:text-white:not([style^="color:"]),
+body[data-rhythiax-theme="white"] #root .bg-raised .hover\:text-white:not([style^="color:"]),
+body[data-rhythiax-theme="white"] #root .bg-raised .prose-code\:text-white:not([style^="color:"]),
+body[data-rhythiax-theme="white"] #root .bg-raised .prose-headings\:text-white:not([style^="color:"]),
+body[data-rhythiax-theme="white"] #root .bg-raised .prose-strong\:text-white:not([style^="color:"]),
+body[data-rhythiax-theme="white"] #root .bg-raised .text-white:not([style^="color:"]),
+body[data-rhythiax-theme="white"] #root .bg-raised .text-white\/40:not([style^="color:"]),
+body[data-rhythiax-theme="white"] #root .bg-raised .text-white\/60:not([style^="color:"]),
+body[data-rhythiax-theme="white"] #root .bg-raised .text-white\/80:not([style^="color:"]),
+body[data-rhythiax-theme="white"] #root [class*="bg-surface"] .\[\&_strong\]\:text-white:not([style^="color:"]),
+body[data-rhythiax-theme="white"] #root [class*="bg-surface"] .data-\[selected\=true\]\:text-white:not([style^="color:"]),
+body[data-rhythiax-theme="white"] #root [class*="bg-surface"] .data-\[state\=active\]\:text-white:not([style^="color:"]),
+body[data-rhythiax-theme="white"] #root [class*="bg-surface"] .data-\[state\=checked\]\:text-white:not([style^="color:"]),
+body[data-rhythiax-theme="white"] #root [class*="bg-surface"] .file\:text-white:not([style^="color:"]),
+body[data-rhythiax-theme="white"] #root [class*="bg-surface"] .focus\:text-white:not([style^="color:"]),
+body[data-rhythiax-theme="white"] #root [class*="bg-surface"] .hover\:text-white:not([style^="color:"]),
+body[data-rhythiax-theme="white"] #root [class*="bg-surface"] .prose-code\:text-white:not([style^="color:"]),
+body[data-rhythiax-theme="white"] #root [class*="bg-surface"] .prose-headings\:text-white:not([style^="color:"]),
+body[data-rhythiax-theme="white"] #root [class*="bg-surface"] .prose-strong\:text-white:not([style^="color:"]),
+body[data-rhythiax-theme="white"] #root [class*="bg-surface"] .text-white:not([style^="color:"]),
+body[data-rhythiax-theme="white"] #root [class*="bg-surface"] .text-white\/40:not([style^="color:"]),
+body[data-rhythiax-theme="white"] #root [class*="bg-surface"] .text-white\/60:not([style^="color:"]),
+body[data-rhythiax-theme="white"] #root [class*="bg-surface"] .text-white\/80:not([style^="color:"]),
+body[data-rhythiax-theme="white"] #root .bg-surface [style^="color: rgb(255, 255, 255)"],
 body[data-rhythiax-theme="white"] #root .bg-surface h1,
 body[data-rhythiax-theme="white"] #root .bg-surface h2,
 body[data-rhythiax-theme="white"] #root .bg-surface h3,
@@ -130,6 +131,39 @@ body[data-rhythiax-theme="white"] #root .bg-surface svg.text-white,
 body[data-rhythiax-theme="white"] #root .bg-surface svg.text-white\/40,
 body[data-rhythiax-theme="white"] #root .bg-surface svg.text-white\/60,
 body[data-rhythiax-theme="white"] #root .bg-surface svg.text-white\/80 {
+  color: #0f172a !important;
+}
+
+/* Rhythia's rank and grade colours are made for its dark page; darker here so they read on white. */
+body[data-rhythiax-theme="white"] #root .\[\&_strong\]\:text-white[style^="color:"],
+body[data-rhythiax-theme="white"] #root .data-\[selected\=true\]\:text-white[style^="color:"],
+body[data-rhythiax-theme="white"] #root .data-\[state\=active\]\:text-white[style^="color:"],
+body[data-rhythiax-theme="white"] #root .data-\[state\=checked\]\:text-white[style^="color:"],
+body[data-rhythiax-theme="white"] #root .file\:text-white[style^="color:"],
+body[data-rhythiax-theme="white"] #root .focus\:text-white[style^="color:"],
+body[data-rhythiax-theme="white"] #root .hover\:text-white[style^="color:"],
+body[data-rhythiax-theme="white"] #root .prose-code\:text-white[style^="color:"],
+body[data-rhythiax-theme="white"] #root .prose-headings\:text-white[style^="color:"],
+body[data-rhythiax-theme="white"] #root .prose-strong\:text-white[style^="color:"],
+body[data-rhythiax-theme="white"] #root .text-white[style^="color:"],
+body[data-rhythiax-theme="white"] #root .text-white\/40[style^="color:"],
+body[data-rhythiax-theme="white"] #root .text-white\/60[style^="color:"],
+body[data-rhythiax-theme="white"] #root .text-white\/80[style^="color:"],
+body[data-rhythiax-theme="white"] #root .bg-surface .font-black[style^="color:"] {
+  filter: brightness(0.55);
+}
+
+body[data-rhythiax-theme="white"] #root .bg-surface .font-bold[style^="color:"] {
+  filter: brightness(0.75);
+}
+
+/* Wiki articles colour their lists and bold text from the article box. */
+body[data-rhythiax-theme="white"] #root [class*="[&_li]:text-neutral"] li,
+body[data-rhythiax-theme="white"] #root [class*="[&_em]:text-neutral"] em {
+  color: #1e293b !important;
+}
+
+body[data-rhythiax-theme="white"] #root [class*="[&_strong]:text-white"] strong {
   color: #0f172a !important;
 }
 
@@ -403,14 +437,21 @@ body[data-rhythiax-theme="white"] #root .bg-yellow-400\/10 {
   color: #854d0e !important;
 }
 
-body[data-rhythiax-theme="white"] #root [class*="bg-yellow-400/10"] .text-yellow-300,
-body[data-rhythiax-theme="white"] #root [class*="bg-yellow-400/10"] .text-yellow-300\/85 {
+/* Trophies, warnings and the #1-#3 ranks use light colours made for Rhythia's dark page. */
+body[data-rhythiax-theme="white"] #root :is(.text-yellow-200, [class*="text-yellow-200/"]) {
+  color: #854d0e !important;
+}
+
+body[data-rhythiax-theme="white"] #root :is(.text-yellow-300, .text-yellow-400, [class*="text-yellow-300/"]) {
   color: #a16207 !important;
 }
 
-/* Trophy totals on the native Clans page */
-body[data-rhythiax-theme="white"][data-rhythiax-page="clans"] #root .flex.items-center.justify-center.gap-1\.5.font-semibold.text-yellow-200>span {
-  color: #854d0e !important;
+body[data-rhythiax-theme="white"] #root .text-\[\#a9c7df\] {
+  color: #5b7c99 !important;
+}
+
+body[data-rhythiax-theme="white"] #root .text-orange-400 {
+  color: #c2410c !important;
 }
 
 /* The native share control with tactile light-gray background */
@@ -699,13 +740,10 @@ body[data-rhythiax-theme="white"] #root img[src*="beatmap-"] ~ div .rounded-full
   border-color: rgba(255, 255, 255, 0.22) !important;
 }
 
-body[data-rhythiax-theme="white"] #root img[src*="beatmap-"] ~ div [class*="rounded-full"] :is(svg, path, span) {
+body[data-rhythiax-theme="white"] #root img[src*="beatmap-"] ~ div [class*="rounded-full"] :is(svg, span):not([style*="color"]),
+body[data-rhythiax-theme="white"] #root img[src*="beatmap-"] ~ div [class*="rounded-full"] svg:not([style*="color"]) path {
   color: #ffffff !important;
   fill: currentColor !important;
-}
-
-body[data-rhythiax-theme="white"] #root img[src*="beatmap-"] ~ div [class*="rounded-full"] span[style*="color"] {
-  color: inherit !important;
 }
 
 body[data-rhythiax-theme="white"] #root img[src*="beatmap-"] ~ div [class*="rounded-full"] svg.lucide-star {
@@ -733,7 +771,7 @@ body[data-rhythiax-theme="white"] #root .group:has(img[src*="beatmap-"]) > div:l
   color: #020617 !important;
 }
 
-body[data-rhythiax-theme="white"] #root .group:has(img[src*="beatmap-"]) > div:last-child svg {
+body[data-rhythiax-theme="white"] #root .group:has(img[src*="beatmap-"]) > div:last-child svg:not([style*="color"]) {
   color: #475569 !important;
   fill: currentColor !important;
 }

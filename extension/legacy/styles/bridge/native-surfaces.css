@@ -136,7 +136,7 @@ body[data-rhythiax-theme] #root :is(footer, [class*="border-[#4D65C0]"], nav[ari
    display: inline-block !important;
 }
 
-body[data-rhythiax-theme] #root [class*="text-white"] { color: var(--rhythiax-text-strong) !important; }
+body[data-rhythiax-theme] #root [class*="text-white"]:not([style^="color:"]) { color: var(--rhythiax-text-strong) !important; }
 body[data-rhythiax-theme] #root [class*="text-neutral-100"],
 body[data-rhythiax-theme] #root [class*="text-neutral-200"] { color: var(--rhythiax-text-strong) !important; }
 body[data-rhythiax-theme] #root [class*="text-neutral-300"],

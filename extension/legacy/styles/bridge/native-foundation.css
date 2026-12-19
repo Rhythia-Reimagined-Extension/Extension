@@ -35,7 +35,7 @@ body[data-rhythiax-theme] #root [class*="bg-black/45"] {
 }
 body[data-rhythiax-theme] #root [class*="text-neutral-200"],
 body[data-rhythiax-theme] #root [class*="text-neutral-300"],
-body[data-rhythiax-theme] #root [class*="text-white"] {
+body[data-rhythiax-theme] #root [class*="text-white"]:not([style^="color:"]) {
    color: var(--rhythiax-text) !important;
 }
 body[data-rhythiax-theme] #root [class*="text-neutral-400"],

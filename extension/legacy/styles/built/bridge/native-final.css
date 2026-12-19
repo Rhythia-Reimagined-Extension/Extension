@@ -515,3 +515,26 @@ body #root img[src*="navlogo"]:hover {
 body[data-rhythiax-theme] #root > div.fixed.pointer-events-none {
   background-color: transparent !important;
 }
+
+/* Rhythia colours some edges by data in the element's own style; the theme's border colours above would cover them.
+   Clan top scores by map difficulty: N/A, Easy, Medium, Hard, Insane, Tasukete. */
+body[data-rhythiax-theme] #root .border[style*="border-left:"][style*="rgb(97, 97, 97)"] { border-left-color: #616161 !important; }
+body[data-rhythiax-theme] #root .border[style*="border-left:"][style*="rgb(34, 197, 94)"] { border-left-color: #22c55e !important; }
+body[data-rhythiax-theme] #root .border[style*="border-left:"][style*="rgb(250, 204, 21)"] { border-left-color: #facc15 !important; }
+body[data-rhythiax-theme] #root .border[style*="border-left:"][style*="rgb(239, 68, 68)"] { border-left-color: #ef4444 !important; }
+body[data-rhythiax-theme] #root .border[style*="border-left:"][style*="rgb(168, 85, 247)"] { border-left-color: #a855f7 !important; }
+body[data-rhythiax-theme] #root .border[style*="border-left:"][style*="rgb(64, 64, 64)"] { border-left-color: #404040 !important; }
+
+/* Map tiles by difficulty: N/A and Tasukete, Easy, Medium, Hard, Insane. */
+body[data-rhythiax-theme] #root .aspect-square[style*="border-color: rgb(115, 115, 115)"] { border-color: #737373 !important; }
+body[data-rhythiax-theme] #root .aspect-square[style*="border-color: rgb(34, 197, 94)"] { border-color: #22c55e !important; }
+body[data-rhythiax-theme] #root .aspect-square[style*="border-color: rgb(234, 179, 8)"] { border-color: #eab308 !important; }
+body[data-rhythiax-theme] #root .aspect-square[style*="border-color: rgb(239, 68, 68)"] { border-color: #ef4444 !important; }
+body[data-rhythiax-theme] #root .aspect-square[style*="border-color: rgb(168, 85, 247)"] { border-color: #a855f7 !important; }
+/* Title icons by title: Novice, Expert, Candidate Master, Master, Candidate Grandmaster, Grandmaster (white, so not in White). */
+body[data-rhythiax-theme] #root .bg-raised[style*="border-color: rgba(126, 213, 79,"] { border-color: #7ed54f55 !important; }
+body[data-rhythiax-theme] #root .bg-raised[style*="border-color: rgba(4, 160, 182,"] { border-color: #04a0b655 !important; }
+body[data-rhythiax-theme] #root .bg-raised[style*="border-color: rgba(194, 111, 56,"] { border-color: #c26f3855 !important; }
+body[data-rhythiax-theme] #root .bg-raised[style*="border-color: rgba(182, 70, 58,"] { border-color: #b6463a55 !important; }
+body[data-rhythiax-theme] #root .bg-raised[style*="border-color: rgba(138, 79, 160,"] { border-color: #8a4fa055 !important; }
+body[data-rhythiax-theme]:not([data-rhythiax-theme="white"]) #root .bg-raised[style*="border-color: rgba(255, 255, 255,"] { border-color: #ffffff55 !important; }

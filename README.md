@@ -1,4 +1,4 @@
-# Reimagined for Rhythia 1.8.2
+# Reimagined for Rhythia 1.8.3
 
 A fresh look and more useful player profiles for [Rhythia](https://rhythia.com), made by Shuriel.
 
@@ -13,7 +13,7 @@ A fresh look and more useful player profiles for [Rhythia](https://rhythia.com),
 
 Install from the [Chrome Web Store](https://chromewebstore.google.com/detail/rhythia-reimagined/ekjfnmfocjohkiieakohbnagjcdbfolb) (Chrome 116+ and compatible Chromium browsers) or from [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/rhythia-reimagined/) (Firefox 140+, Firefox for Android 142+), then open Rhythia.
 
-This repository contains **1.8.2**; the stores can be on another version. See [Installation](INSTALLATION.md) to install from source, or the [changelog](changelog.md) for what's new.
+This repository contains **1.8.3**; the stores can be on another version. See [Installation](INSTALLATION.md) to install from source, or the [changelog](changelog.md) for what's new.
 
 ## Your history, your choice
 

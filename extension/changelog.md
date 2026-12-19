@@ -3,6 +3,22 @@
 All notable user-facing changes are documented in this file.
 
 ---
+version: 1.8.3
+date: 2026-12-19
+title: Classic colours
+listed: yes
+---
+
+## 1.8.3 - Classic colours - 2026-12-19
+
+# Classic
+
+## Fixed
+
+- Rhythia's colours show again on clan top scores, map tiles and star ratings, title icons and profile ranks.
+- White: Wiki articles, the #1 to #3 ranks, trophies, title names and score grades are easy to read.
+
+---
 version: 1.8.2
 date: 2026-12-19
 title: Map presets

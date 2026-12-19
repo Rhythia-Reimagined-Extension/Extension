@@ -113,7 +113,7 @@ RhythiaX.SettingsSchema = (function () {
     // Read by shared/atlas-link.js's callers in both looks (Exodus pages/map.js and pages/collections.js, Classic
     // content/features/atlas-link/button.js). Its switch is the Atlas card's own.
     { key: 'modules.atlasLinks', tab: 'features', group: 'Extras', type: 'switch', looks: BOTH, default: false, inCard: 'atlasBridge',
-      title: 'Install in Atlas', desc: 'For Atlas, the desktop app for your maps (alpha). Adds Install in Atlas to map and collection pages.' },
+      title: 'Install in Atlas', desc: 'For Atlas, the desktop app for your maps. Adds Install in Atlas to map and collection pages.' },
     // Read by background/atlas-bridge.js and Exodus (pages/profile-playstyle.js, pages/map.js). Shown in the Atlas card
     // only once Atlas is paired: players without Atlas never see it.
     { key: 'exodus.atlasScores', tab: 'features', group: 'Extras', type: 'pills', looks: EXODUS, default: 'both', inCard: 'atlasBridge',

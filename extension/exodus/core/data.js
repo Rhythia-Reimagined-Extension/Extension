@@ -1132,12 +1132,12 @@ RhythiaX.ExodusData = (function () {
     return h.list;
   }
 
-  // Rhythia's map list with its own filters (the same names it keeps in the address).
+  // Rhythia's map list with its own filters (the same names it keeps in the address; maxMs is its maxLength).
   const mapsKey = q => `maps:${JSON.stringify(q)}`;
   async function maps(q, signal) {
     const r = await post('getBeatmaps', {
       page: q.page, textFilter: q.filter, authorFilter: q.author, tagsFilter: q.tags, minStars: q.minStars, maxStars: q.maxStars,
-      status: q.status, sort: q.sort, sortDirection: q.dir, showExplicit: q.explicit, session: session(),
+      ...(q.maxMs ? {maxLength: q.maxMs} : {}), status: q.status, sort: q.sort, sortDirection: q.dir, showExplicit: q.explicit, session: session(),
     }, signal);
     const data = {
       fetchedAt: new Date().toISOString(), total: r.total || 0, perPage: r.viewPerPage || 50,

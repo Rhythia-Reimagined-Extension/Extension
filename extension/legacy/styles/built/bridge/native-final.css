@@ -123,12 +123,13 @@ body[data-rhythiax-theme] #root [role="button"].bg-control {
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22) !important;
 }
 
-/* Multi-line card buttons (such as difficulty filter tiles on Maps) must never be locked to 36px; tab rows such as Skins keep their own height */
+/* Multi-line card buttons (such as difficulty filter tiles on Maps) must never be locked to 36px; tab rows such as Skins
+   keep their own height, and so does a one-line button with a small note in a span (Advanced Filters' max length) */
 body[data-rhythiax-theme] #root .grid-cols-5 > button:not([role="tab"]),
 body[data-rhythiax-theme] #root button.\[\&_\[cmdk-item\]\]\:py-3,
 body[data-rhythiax-theme] #root button.py-3,
 body[data-rhythiax-theme] #root button.sm\:py-3,
-body[data-rhythiax-theme] #root button:has(> .text-xs) {
+body[data-rhythiax-theme] #root button:has(> :is(div, p).text-xs) {
   height: auto !important;
   min-height: 56px !important;
 }

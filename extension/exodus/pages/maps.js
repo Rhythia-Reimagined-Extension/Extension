@@ -11,17 +11,37 @@ var RhythiaX = RhythiaX || {};
 (function () {
 'use strict';
 const K = () => RhythiaX.ExodusKit;
-const {SITE, Data, ATLAS_MARK, esc, fmt, REDUCED, shell, mapTile, pager: pageNumbers, morph} = RhythiaX.ExodusKit;
+const {SITE, Data, ATLAS_MARK, esc, fmt, ico, mmss, REDUCED, shell, mapTile, pager: pageNumbers, morph} = RhythiaX.ExodusKit;
 
 /* ════════════════════ Map list ════════════════════ */
 const BUCKETS = [['Any', 'All difficulties', 0, 20], ['Beginner', '★ 0–3', 0, 3], ['Intermediate', '★ 3–5', 3, 5], ['Hard', '★ 5–7', 5, 7], ['Expert', '★ 7–20', 7, 20]];
 // A star range of the player's own (Advanced Filters' Minimum and Maximum stars) rather than one of the buckets.
 const ownStars = q => !BUCKETS.some(b => b[2] === q.minStars && b[3] === q.maxStars);
-// How many of Advanced Filters' fields are in use: mapper, tags and an own star range.
-const advUsed = q => [q.author, q.tags, ownStars(q)].filter(Boolean).length;
+// How many of Advanced Filters' fields are in use: mapper, tags, an own star range and a max length.
+const advUsed = q => [q.author, q.tags, ownStars(q), q.maxMs].filter(Boolean).length;
 // Rhythia's ranked status choice, with its own names (Qualified maps are waiting to be ranked).
 const STATUSES = [['RANKED', 'Ranked'], ['QUALIFIED', 'Qualified'], ['UNRANKED', 'Unranked'], ['APPROVED', 'Legacy']];
 const SORTS = [['newest', 'Newest'], ['playCount', 'Most played'], ['likeRatio', 'Most liked'], ['starRating', 'Difficulty'], ['length', 'Length']];
+// Rhythia's own filter presets (its key and shape), so a preset saved in either look shows in both.
+const PRESETS_KEY = 'rhythia_map_presets_v1';
+const lengthMs = v => (Number.isSafeInteger(v) && v > 0 ? v : 0);
+const isStars = v => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+const isText = v => typeof v === 'string';
+// A preset as Rhythia reads it (anything else in the list is left out, as Rhythia leaves it out).
+function presetOf(p) {
+  const f = p?.filters, name = isText(p?.name) ? p.name.trim() : '';
+  if (!name || name.length > 40 || !f || !isText(f.filter) || !STATUSES.some(([k]) => k === f.status) || !isStars(f.minStars) || !isStars(f.maxStars)
+    || (f.maxLength !== undefined && !lengthMs(f.maxLength)) || !isText(f.author) || !isText(f.tags) || !SORTS.some(([k]) => k === f.sort)
+    || (f.sortDirection !== 'asc' && f.sortDirection !== 'desc')) return null;
+  return {name, filters: {filter: f.filter, status: f.status, minStars: f.minStars, maxStars: f.maxStars, ...(f.maxLength ? {maxLength: f.maxLength} : {}), author: f.author, tags: f.tags, sort: f.sort, sortDirection: f.sortDirection}};
+}
+// Throws when the browser refuses its storage; a list that does not read as JSON is an empty one.
+function readPresets() {
+  const raw = localStorage.getItem(PRESETS_KEY);
+  let list;
+  try { list = JSON.parse(raw || '[]'); } catch (_) { return []; }
+  return Array.isArray(list) ? list.map(presetOf).filter(Boolean) : [];
+}
 // Reimagined Search: the history service's own order names, and length in seconds (0: no bound).
 const TYPE_SORTS = [['newest', 'Newest'], ['plays', 'Most played'], ['stars', 'Difficulty'], ['length', 'Length']];
 const LENGTHS = [['Any', 'Any length', 0, 0], ['Short', 'Under 1:30', 0, 90], ['Medium', '1:30–3:00', 90, 180], ['Long', '3:00–5:00', 180, 300], ['Marathon', 'Over 5:00', 300, 0]];
@@ -58,10 +78,10 @@ function maps(host, ctx) {
   // Advanced Filters opens by itself on an address that uses it; after that it opens and closes on its button.
   S.adv = advUsed(S.q) > 0;
 
-  // The same address as Rhythia's map list: filter, status, minStars, maxStars, author, tags, sort, sortDirection, page.
-  // Reimagined Search adds view=type, types, quantum, minLength, maxLength and notTop.
+  // The same address as Rhythia's map list: filter, status, minStars, maxStars, maxLength (milliseconds), author, tags,
+  // sort, sortDirection, page. Reimagined Search adds view=type, types, quantum, minLength, maxLength (seconds) and notTop.
   function parse() {
-    const p = new URLSearchParams(location.search), asked = p.get('view'), sort = p.get('sort');
+    const p = new URLSearchParams(location.search), asked = p.get('view'), sort = p.get('sort'), maxLength = Number(p.get('maxLength'));
     // Earlier versions wrote Legacy as status=LEGACY, which Rhythia does not know (its name is APPROVED).
     if (p.get('status') === 'LEGACY') p.set('status', 'APPROVED');
     // A tab its popup switch turned off opens All maps.
@@ -74,7 +94,8 @@ function maps(host, ctx) {
       page: Math.max(1, parseInt(p.get('page'), 10) || 1), explicit,
       types: (p.get('types') || '').split(',').filter(t => /^[a-z]{2,16}$/.test(t)).slice(0, 8),
       quantum: QUANTUM.some(([k]) => k === p.get('quantum')) ? p.get('quantum') : 'any',
-      minLength: Math.max(0, Number(p.get('minLength')) || 0), maxLength: Math.max(0, Number(p.get('maxLength')) || 0),
+      minLength: view === 'type' ? Math.max(0, Number(p.get('minLength')) || 0) : 0, maxLength: view === 'type' ? Math.max(0, maxLength || 0) : 0,
+      maxMs: view === 'all' ? lengthMs(maxLength) : 0,
       notTop: p.get('notTop') === '1',
     };
   }
@@ -94,7 +115,10 @@ function maps(host, ctx) {
       if (q.notTop) p.set('notTop', '1');
     } else if (q.view === 'near') {
       if (q.types.length) p.set('types', q.types.join(','));
-    } else if (q.tags) p.set('tags', q.tags);
+    } else {
+      if (q.maxMs) p.set('maxLength', String(q.maxMs));
+      if (q.tags) p.set('tags', q.tags);
+    }
     if (q.sort !== defaultSort(q.view)) p.set('sort', q.sort);
     if (q.dir !== 'desc') p.set('sortDirection', q.dir);
     if (q.page > 1) p.set('page', String(q.page));
@@ -104,7 +128,7 @@ function maps(host, ctx) {
   const go = patch => ctx.go(urlOf({...S.q, ...patch}));
   // The other tab starts with its own defaults; the title and mapper words stay.
   const switchTo = view => ctx.go(urlOf({...parseDefaults(), view, sort: defaultSort(view), filter: view === 'near' ? '' : S.q.filter, author: view === 'near' ? '' : S.q.author}));
-  const parseDefaults = () => ({view: 'all', filter: '', status: 'RANKED', minStars: 0, maxStars: 20, author: '', tags: '', sort: 'newest', dir: 'desc', page: 1, explicit, types: [], quantum: 'any', minLength: 0, maxLength: 0, notTop: false});
+  const parseDefaults = () => ({view: 'all', filter: '', status: 'RANKED', minStars: 0, maxStars: 20, author: '', tags: '', sort: 'newest', dir: 'desc', page: 1, explicit, types: [], quantum: 'any', minLength: 0, maxLength: 0, maxMs: 0, notTop: false});
   function noticeOk() { return K().noticeOk(NOTICE); }
   // A type the server's list (/api/maps/types) does not name gets the name both looks use (shared/game-terms.js).
   const typeName = id => S.types?.types?.find(t => t.id === id)?.label || RhythiaX.GameTerms.typeName(id);
@@ -135,10 +159,12 @@ function maps(host, ctx) {
       <div class="v-mrow">${views()}</div>
       <form class="v-mrow" id="v-mfind"><label class="field v-mq"><svg class="ico" aria-hidden="true"><use href="#i-search"/></svg><span class="sr">Search maps</span><input id="v-mq" type="search" placeholder="Search maps by name, author, or genre..." value="${esc(q.filter)}" autocomplete="off"></label>
         <label class="b-switch"><input type="checkbox" id="v-explicit" ${q.explicit ? 'checked' : ''}><i aria-hidden="true"></i><span>Show explicit</span></label>
+        <button class="btn" type="button" data-presets aria-haspopup="dialog">Presets</button>
         <button class="btn v-advb" type="button" data-adv aria-expanded="${S.adv}">Advanced Filters${advUsed(q) ? ` <span class="num v-advn">${advUsed(q)}</span>` : ''}</button></form>
       ${S.adv ? `<form class="v-mrow v-adv" id="v-madv"><label class="field"><span class="sr">Mapper</span><input id="v-author" placeholder="Mapper" value="${esc(q.author)}" autocomplete="off"></label><label class="field"><span class="sr">Tags</span><input id="v-tags" placeholder="Tags" value="${esc(q.tags)}" autocomplete="off"></label>
         <label class="field v-stars"><span class="cap">Min ★</span><input id="v-minstars" type="number" min="0" max="20" step="0.1" inputmode="decimal" value="${q.minStars}" aria-label="Minimum stars"></label><label class="field v-stars"><span class="cap">Max ★</span><input id="v-maxstars" type="number" min="0" max="20" step="0.1" inputmode="decimal" value="${q.maxStars}" aria-label="Maximum stars"></label>
-        <button class="btn" type="submit">Apply</button>${advUsed(q) ? '<button class="btn" type="button" data-clear-adv>Clear</button>' : ''}</form>` : ''}
+        <label class="field v-stars v-len"><span class="cap">Max length</span><input id="v-maxlen" type="number" min="1" step="1" inputmode="numeric" placeholder="Any" value="${q.maxMs ? q.maxMs / 1000 : ''}" aria-label="Max length in seconds"><span class="cap">sec</span></label>
+        <span class="v-form-acts"><button class="btn" type="submit">Apply</button>${advUsed(q) ? '<button class="btn" type="button" data-clear-adv>Clear</button>' : ''}</span></form>` : ''}
       <div class="v-mrow v-mpills v-caps">
         <div class="pills" aria-label="Status">${STATUSES.map(([k, l]) => `<button type="button" aria-pressed="${q.status === k}" data-status="${k}">${l}</button>`).join('')}</div>
         ${buckets(q)}
@@ -393,11 +419,71 @@ function maps(host, ctx) {
     morph($('#v-mgrid'), grid());
   }
 
+  // Filter presets in the shell's dialog, as on Rhythia: save the filters in use under a name (the same name again
+  // updates it), apply one, update one with the filters in use, or delete one.
+  function presets() {
+    const dlg = R.getElementById('cmp'), pac = new AbortController(), on = {signal: pac.signal};
+    const P = {list: [], name: '', err: ''};
+    try { P.list = readPresets(); } catch (_) { P.err = 'Could not read presets from this browser.'; }
+    const q = S.q, now = {filter: q.filter, status: q.status, minStars: q.minStars, maxStars: q.maxStars, ...(q.maxMs ? {maxLength: q.maxMs} : {}), author: q.author, tags: q.tags, sort: q.sort, sortDirection: q.dir};
+    const named = () => P.list.find(p => p.name.toLowerCase() === P.name.trim().toLowerCase());
+    // Presets and the filters in use are built with the same keys in the same order.
+    const inUse = p => JSON.stringify(p.filters) === JSON.stringify(now);
+    const label = (list, k) => list.find(([x]) => x === k)[1];
+    const chip = (text, what = '') => `<span class="v-pchip">${what ? `<i>${what}</i>` : ''}${esc(text)}</span>`;
+    const chips = f => `<span class="v-pchips">${chip(label(STATUSES, f.status))}${chip(`★ ${f.minStars}–${f.maxStars}`)}${chip(f.maxLength ? `Up to ${mmss(f.maxLength)}` : 'Any length')}${chip(`${label(SORTS, f.sort)} ${f.sortDirection === 'asc' ? '↑' : '↓'}`)}${
+      f.filter ? chip(f.filter, 'Search') : ''}${f.author ? chip(f.author, 'Mapper') : ''}${f.tags ? chip(f.tags, 'Tags') : ''}</span>`;
+    const row = (p, i) => `<div class="v-prow"><button class="v-papply" type="button" data-p-apply="${i}" aria-label="Apply preset ${esc(p.name)}">
+        <span class="v-pname"><b>${esc(p.name)}</b>${inUse(p) ? '<span class="v-pon">In use</span>' : ''}</span>${chips(p.filters)}</button>
+      <span class="v-pacts">${inUse(p) ? '' : `<button class="v-pact" type="button" data-p-update="${i}" aria-label="Update preset ${esc(p.name)} with current filters">Update</button>`}<button class="v-pact v-pdel" type="button" data-p-delete="${i}" aria-label="Delete preset ${esc(p.name)}">Delete</button></span></div>`;
+    const html = () => `<div class="cmp-head"><h2 id="cmp-title">Filter presets${P.list.length ? `<span class="num">${P.list.length}</span>` : ''}</h2><button class="iconbtn" type="button" data-cd-close aria-label="Close">${ico('x')}</button></div>
+      <div class="cmp-body"><section class="v-psec"><h3>Filters in use</h3>${chips(now)}
+        <form class="v-pform" id="v-pform"><label class="field"><span class="sr">Preset name</span><input id="v-pname" maxlength="40" required placeholder="Name these filters" value="${esc(P.name)}" autocomplete="off"></label><button class="btn primary" type="submit">${named() ? 'Update' : 'Save'}</button></form>
+        ${P.err ? `<p class="v-perr" role="alert">${esc(P.err)}</p>` : ''}</section>
+      <section class="v-psec"><h3>Saved presets</h3>${P.list.length ? `<div class="v-plist">${P.list.map(row).join('')}</div>` : '<p class="v-pnone">No presets saved yet.</p>'}</section></div>`;
+    function save(list) {
+      try { localStorage.setItem(PRESETS_KEY, JSON.stringify(list)); P.list = list; P.name = ''; P.err = ''; } catch (_) { P.err = 'Could not save changes. Check your browser storage settings.'; }
+      morph(dlg, html());
+      if (!P.name) dlg.querySelector('#v-pname').value = '';
+    }
+    function apply(f) {
+      const next = {filter: f.filter, status: f.status, minStars: f.minStars, maxStars: f.maxStars, maxMs: f.maxLength || 0, author: f.author, tags: f.tags, sort: f.sort, dir: f.sortDirection, page: 1};
+      dlg.close();
+      S.adv = advUsed(next) > 0; morph($('#v-mbar'), bar());
+      go(next);
+    }
+    dlg.addEventListener('click', e => {
+      const t = e.target.closest('[data-cd-close],[data-p-apply],[data-p-update],[data-p-delete]');
+      if (!t) return;
+      const d = t.dataset, at = i => P.list[Number(i)];
+      if ('cdClose' in d) dlg.close();
+      else if (d.pApply) apply(at(d.pApply).filters);
+      else if (d.pUpdate) save(P.list.map(p => (p === at(d.pUpdate) ? {...p, filters: now} : p)));
+      else if (d.pDelete) save(P.list.filter(p => p !== at(d.pDelete)));
+    }, on);
+    dlg.addEventListener('input', e => {
+      if (e.target.id !== 'v-pname') return;
+      P.name = e.target.value;
+      dlg.querySelector('#v-pform .btn').textContent = named() ? 'Update' : 'Save';
+    }, on);
+    dlg.addEventListener('submit', e => {
+      e.preventDefault();
+      const name = P.name.trim(), old = named();
+      if (name) save([{name, filters: now}, ...P.list.filter(p => p !== old)]);
+    }, on);
+    dlg.addEventListener('close', () => { pac.abort(); dlg.classList.remove('v-pdlg'); }, on);
+    ac.signal.addEventListener('abort', () => dlg.close(), on);
+    dlg.setAttribute('aria-labelledby', 'cmp-title'); dlg.classList.add('v-pdlg');
+    dlg.innerHTML = html(); dlg.showModal();
+    dlg.querySelector('#v-pname').focus();
+  }
+
   R.addEventListener('click', e => {
-    const t = e.target.closest('[data-view],[data-layout],[data-status],[data-bucket],[data-length],[data-type],[data-quantum],[data-sort],[data-page],[data-adv],[data-clear-adv],[data-notice],[data-online],[data-atlas-missing]');
+    const t = e.target.closest('[data-view],[data-layout],[data-status],[data-bucket],[data-length],[data-type],[data-quantum],[data-sort],[data-page],[data-adv],[data-clear-adv],[data-presets],[data-notice],[data-online],[data-atlas-missing]');
     if (!t || t.disabled) return;
     const d = t.dataset;
     if ('atlasMissing' in d) { installMissing(t); return; }
+    if ('presets' in d) { presets(); return; }
     if (d.view) { if (d.view !== S.q.view) switchTo(d.view); return; }
     if (d.layout) { if (d.layout !== layout) { layout = d.layout; try { localStorage.setItem(LAYOUT_KEY, layout); } catch (_) {} refresh(); } return; }
     if (d.status) { if (d.status !== S.q.status) go({status: d.status, page: 1}); return; }
@@ -408,7 +494,7 @@ function maps(host, ctx) {
     if (d.sort) { go(d.sort !== S.q.sort ? {sort: d.sort, page: 1} : {dir: S.q.dir === 'desc' ? 'asc' : 'desc', page: 1}); return; }
     if (d.page) { go({page: Number(d.page)}); const el = $('.v-mlist'); if (el && el.getBoundingClientRect().top < 0) scrollTo({top: el.getBoundingClientRect().top + scrollY - 120, behavior: REDUCED ? 'auto' : 'smooth'}); return; }
     if ('adv' in d) { S.adv = !S.adv; morph($('#v-mbar'), bar()); if (S.adv) $('#v-author')?.focus(); return; }
-    if ('clearAdv' in d) { S.adv = false; go({author: '', tags: '', ...(ownStars(S.q) ? {minStars: 0, maxStars: 20} : {}), page: 1}); return; }
+    if ('clearAdv' in d) { S.adv = false; go({author: '', tags: '', maxMs: 0, ...(ownStars(S.q) ? {minStars: 0, maxStars: 20} : {}), page: 1}); return; }
     // Same acknowledgement as Rhythia's own (one week), so either page counts.
     if ('notice' in d) { K().acceptNotice(NOTICE); S.ok = true; refresh(); return; }
     if ('online' in d) RhythiaX.ExodusKit.turnOnline(t, e, ui.toast, () => { S.types = undefined; S.near = undefined; load(); }, ac.signal);
@@ -431,7 +517,9 @@ function maps(host, ctx) {
       // Stars between 0 and 20, the smaller one first.
       const star = (id, dflt) => { const v = parseFloat($(id).value); return Number.isFinite(v) ? Math.min(20, Math.max(0, Math.round(v * 100) / 100)) : dflt; };
       const lo = star('#v-minstars', 0), hi = star('#v-maxstars', 20);
-      go({author: $('#v-author').value.trim(), tags: $('#v-tags').value.trim(), minStars: Math.min(lo, hi), maxStars: Math.max(lo, hi), page: 1});
+      // Max length in seconds; Rhythia keeps it in whole milliseconds.
+      const ms = lengthMs(Math.round(parseFloat($('#v-maxlen').value) * 1000));
+      go({author: $('#v-author').value.trim(), tags: $('#v-tags').value.trim(), minStars: Math.min(lo, hi), maxStars: Math.max(lo, hi), maxMs: ms, page: 1});
     }
   }, sig);
   R.addEventListener('change', e => {

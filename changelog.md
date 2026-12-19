@@ -3,6 +3,31 @@
 All notable user-facing changes are documented in this file.
 
 ---
+version: 1.8.2
+date: 2026-12-19
+title: Map presets
+listed: yes
+---
+
+## 1.8.2 - Map presets - 2026-12-19
+
+## Changed
+
+- Popup: The Atlas switch no longer calls Atlas an alpha.
+
+# Exodus
+
+## Added
+
+- From Rhythia: Max length in the Maps Advanced Filters, and filter presets, the same ones as on Rhythia's page.
+
+# Classic
+
+## Fixed
+
+- Maps: Advanced Filters keeps its height when a max length is set.
+
+---
 version: 1.8.1
 date: 2026-12-16
 title: A little cleanup

@@ -1075,10 +1075,45 @@ img[data-link]:hover{opacity:.75}
 .v-mbar::before{top:0}.v-mbar::after{bottom:0}
 .v-mrow{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px}
 .v-mq{flex:1 1 280px;height:42px}
-.v-mq input,.v-adv input{flex:1;min-width:0;border:0;background:none;color:var(--text);font:inherit;outline:none}
-.v-adv .field{flex:1 1 200px;height:40px}
+.v-mq input,.v-adv input,.v-pform input{flex:1;min-width:0;border:0;background:none;color:var(--text);font:inherit;outline:none}
+.v-adv .field{flex:1 1 160px;height:40px}
+/* Each field takes its flex size, not the width a browser gives an input by default */
+.v-adv input{width:0}
+.v-adv input[type=number]{-moz-appearance:textfield}
+.v-adv input::-webkit-inner-spin-button,.v-adv input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .v-adv .v-stars{flex:0 1 140px;gap:8px}
 .v-adv .v-stars .cap{flex:none}
+.v-adv .v-len{flex-basis:180px}
+@media (max-width:640px){.v-adv .v-stars{flex-grow:1}}
+/* Filter presets (Maps): the filters in use and the saved ones, as sections like the account window's */
+dialog.cmp.v-pdlg{width:min(540px,calc(100vw - 32px))}
+.v-psec + .v-psec{position:relative;margin-top:22px;padding-top:16px}
+.v-psec + .v-psec::before{content:"";position:absolute;left:0;right:0;top:0;height:2px;background:var(--line-2)}
+.exo[data-variant="float"] .v-psec{padding:16px;border-radius:5px;background:rgba(var(--ink),.03);box-shadow:inset 0 0 0 1px var(--line)}
+.exo[data-variant="float"] .v-psec + .v-psec{margin-top:14px}
+.exo[data-variant="float"] .v-psec + .v-psec::before{display:none}
+.v-psec h3{margin:0 0 10px;font-size:13px;font-weight:650;color:var(--muted)}
+.v-pchips{display:flex;flex-wrap:wrap;gap:5px;min-width:0;max-width:100%}
+.v-pchip{max-width:100%;height:22px;padding:0 8px;overflow:hidden;border-radius:3px;font-size:12px;font-weight:600;line-height:22px;white-space:nowrap;text-overflow:ellipsis;color:var(--text-2);background:rgba(var(--ink),.06)}
+.v-pchip i{margin-right:5px;font-style:normal;font-weight:500;color:var(--muted)}
+.v-pform{display:flex;gap:8px;margin-top:14px}
+.v-pform .field{flex:1;min-width:0;height:40px}
+.v-perr{margin:10px 0 0;font-size:13px;color:var(--bad)}
+.v-pnone{margin:0;font-size:13px;color:var(--muted)}
+.v-plist{max-height:46vh;overflow-y:auto;margin:-6px 0;scrollbar-width:thin}
+.v-prow{display:flex;align-items:center;gap:6px;padding:6px 0}
+.v-prow + .v-prow{border-top:var(--rule-w) solid var(--line)}
+.v-papply{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:7px;margin-left:-8px;padding:8px;border:0;border-radius:4px;text-align:left;color:var(--text);background:none;cursor:pointer}
+.v-papply:hover{background:rgba(var(--ink),.05)}
+.v-papply:hover .v-pname b{color:var(--accent-2)}
+.v-pname{display:flex;align-items:center;gap:8px;max-width:100%}
+.v-pname b{overflow:hidden;font-size:14px;font-weight:650;white-space:nowrap;text-overflow:ellipsis}
+.v-pon{flex:none;height:20px;padding:0 7px;border-radius:3px;font-size:11px;font-weight:700;line-height:20px;color:var(--accent-2);background:var(--accent-soft)}
+.v-pacts{flex:none;display:flex;gap:2px}
+.v-pact{height:30px;padding:0 10px;border:0;border-radius:4px;font:inherit;font-size:13px;font-weight:600;color:var(--muted);background:none;cursor:pointer}
+.v-pact:hover{color:var(--text);background:rgba(var(--ink),.07)}
+.v-pact.v-pdel:hover{color:var(--bad);background:color-mix(in srgb,var(--bad) 12%,transparent)}
+@media (max-width:640px){.v-prow{flex-wrap:wrap}.v-papply{flex-basis:100%}.v-pacts{margin:-6px 0 4px -10px}}
 .v-advn{display:inline-grid;place-items:center;min-width:18px;height:18px;margin-left:6px;padding:0 5px;border-radius:4px;font-size:11px;font-weight:750;background:var(--accent-soft);color:var(--accent-2)}
 .v-mbar .b-switch{margin-left:0}
 .v-mbar .b-switch span{display:flex;flex-direction:column;line-height:1.2}

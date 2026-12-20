@@ -48,7 +48,6 @@ const status = m => STATUS[m?.qualified && m.status !== 'RANKED' ? 'QUALIFIED' :
 // A score's grade by the rule both looks share (shared/grades.js): Rhythia's own letter when it sent one,
 // F for a play marked as failed, otherwise the letter for the accuracy and misses.
 const grade = (acc, misses, letter, failed) => RhythiaX.Grades.of({letter, accuracy: Number(acc), misses, failed});
-const GRADE_C = {SS: '#fbbf24', S: '#fcd34d', A: '#86efac', B: '#60a5fa', C: '#c084fc', D: '#b45309', F: '#f87171'};
 // Rhythia's titles (art in /titles/), lowest first, by the rule both looks share (shared/game-terms.js: the RP each
 // one starts at, Grandmaster for more than 10,000 RP and the top 30), with Exodus' colour for each and a shorter
 // name where space is tight.
@@ -1007,7 +1006,9 @@ dialog.cmp.cd-dlg{width:min(480px,calc(100vw - 32px))}
 .v-row:hover{background:rgba(var(--ink),.045)}
 .v-row.me{background:var(--accent-soft)}
 .v-row .pos{font-weight:750;color:var(--muted);text-align:center}
-.v-row .pos.p1{color:#e2b43a}.v-row .pos.p2{color:#b6c0cd}.v-row .pos.p3{color:#d08a5c}
+/* The first three places, in every list of players or clans. */
+.exo .pos.p1{color:#e2b43a}.exo .pos.p2{color:#b6c0cd}.exo .pos.p3{color:#d08a5c}
+.exo[data-theme="white"] .pos.p1{color:#b7791f}.exo[data-theme="white"] .pos.p2{color:#64748b}.exo[data-theme="white"] .pos.p3{color:#b45309}
 .v-row .who{display:flex;align-items:center;gap:9px;min-width:0}
 .v-row .who b{font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* A place inside a row link with a page of its own (core/shell.js opens it). */
@@ -1192,5 +1193,5 @@ dialog.cmp.v-pdlg{width:min(540px,calc(100vw - 32px))}
 // The small Atlas mark on buttons that talk to the Atlas app (map and collection pages).
 const ATLAS_MARK = '<svg class="v-atl-mark" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 .8 9.2 5 5 9.2.8 5z"/></svg>';
 
-return {failure, SITE, DISCORD, DISCORD_SVG, Data, ATLAS_MARK, esc, cssUrl, fillTip, fmt, pct, REDUCED, when, ago, fullDate, timeLeft, mmss, diff, status, grade, GRADE_C, TITLES, titleIndex, titleOf, aboutLinks, withoutLinks, SOCIAL_HOSTS, socialLink, MODES, mods, modKeys, modName, speedChip, ico, flag, noticeOk, acceptNotice, countryName, countryPicker, menuSelect, av, accTxt, tips, toast, nativeEl, whenEl, shell, slot, playsHtml, playsNote, playsMissing, turnOnline, typeLead, NEAR_TOP, BASIC_TIP, PREVIEW_SPEEDS, REPLAY_SPEEDS, speedLabel, ask, accountState, COMMENT_MAX, COMMENT_LINES, cleanComment, commentLines, commentThread, row, slugify, rhythiaCode, plainText, mapTile, pager, spreadHtml, hoursMin, dropBroken, avgStars, morph, page, pickCollection, selector, get css() { return css + selectCss + styles.join(''); }};
+return {failure, SITE, DISCORD, DISCORD_SVG, Data, ATLAS_MARK, esc, cssUrl, fillTip, fmt, pct, REDUCED, when, ago, fullDate, timeLeft, mmss, diff, status, grade, TITLES, titleIndex, titleOf, aboutLinks, withoutLinks, SOCIAL_HOSTS, socialLink, MODES, mods, modKeys, modName, speedChip, ico, flag, noticeOk, acceptNotice, countryName, countryPicker, menuSelect, av, accTxt, tips, toast, nativeEl, whenEl, shell, slot, playsHtml, playsNote, playsMissing, turnOnline, typeLead, NEAR_TOP, BASIC_TIP, PREVIEW_SPEEDS, REPLAY_SPEEDS, speedLabel, ask, accountState, COMMENT_MAX, COMMENT_LINES, cleanComment, commentLines, commentThread, row, slugify, rhythiaCode, plainText, mapTile, pager, spreadHtml, hoursMin, dropBroken, avgStars, morph, page, pickCollection, selector, get css() { return css + selectCss + styles.join(''); }};
 })();

@@ -424,8 +424,6 @@ RhythiaX.ExodusHome.css = `
 .h-lb-row:hover,.h-clan:hover{background:rgba(var(--ink),.05)}
 .h-lb-row.me{background:var(--accent-soft)}
 .h-board .pos{font-weight:750;font-size:15px;color:var(--muted);text-align:center}
-.h-board .pos.p1{color:#e2b43a}.h-board .pos.p2{color:#b6c0cd}.h-board .pos.p3{color:#d08a5c}
-[data-theme="white"] .h-board .pos.p1{color:#b7791f}[data-theme="white"] .h-board .pos.p2{color:#64748b}[data-theme="white"] .h-board .pos.p3{color:#b45309}
 .h-page .av{width:36px;height:36px;border-radius:50%;background:var(--panel-3) center/cover;flex:none}
 .h-page .av.sq{width:42px;height:42px;border-radius:4px}
 .h-board .who{display:flex;align-items:center;gap:7px;min-width:0}

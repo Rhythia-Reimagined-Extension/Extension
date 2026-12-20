@@ -10,7 +10,7 @@ var RhythiaX = RhythiaX || {};
 (function () {
 'use strict';
 const K = () => RhythiaX.ExodusKit;
-const {SITE, Data, esc, cssUrl, fmt, REDUCED, when, ago, fullDate, diff, status, grade, GRADE_C, MODES, mods, av, accTxt, shell, slot, playsHtml, playsNote, playsMissing, REPLAY_SPEEDS, speedLabel, ask, row, morph} = RhythiaX.ExodusKit;
+const {SITE, Data, esc, cssUrl, fmt, REDUCED, when, ago, fullDate, diff, status, grade, MODES, mods, av, accTxt, shell, slot, playsHtml, playsNote, playsMissing, REPLAY_SPEEDS, speedLabel, ask, row, morph} = RhythiaX.ExodusKit;
 
 /* ════════════════════ Score ════════════════════ */
 function score(host, ctx) {
@@ -24,7 +24,7 @@ function score(host, ctx) {
     const s = d.score, m = d.map, acc = s.acc ?? 0, g = grade(acc, s.misses, undefined, s.passed === false), [dl, dc] = diff(m?.difficulty ?? s.difficulty);
     const C = 2 * Math.PI * 52, off = C * (1 - Math.min(100, acc) / 100);
     return `<section class="v-hero ${S.enter ? 'enter' : ''}"><div class="v-banner" style="background-image:${cssUrl(m?.art || '')}"></div><div class="container v-hero-in">
-      <div class="v-ring" style="--g:${GRADE_C[g]}" data-tip="<b>${accTxt(s.acc)} accuracy</b><small>Grade ${g}</small>">
+      <div class="v-ring" style="--g:var(--g-${g})" data-tip="<b>${accTxt(s.acc)} accuracy</b><small>Grade ${g}</small>">
         <svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52" class="bg"/><circle cx="60" cy="60" r="52" class="fg" style="stroke-dasharray:${C};stroke-dashoffset:${REDUCED || !S.enter ? off : C};--off:${off}"/></svg>
         <span><b>${esc(g)}</b><small class="num">${accTxt(s.acc)}</small></span></div>
       <div class="v-who">

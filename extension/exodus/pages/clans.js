@@ -436,7 +436,6 @@ const css = `
 .v-clrow:hover{background:rgba(var(--ink),.045)}
 .v-clrow.me,.v-cm.me{background:var(--accent-soft)}
 .v-clrow .pos,.v-cm .pos,.v-cs .pos{font-weight:750;color:var(--muted);text-align:center}
-.v-clrow .pos.p1,.v-cm .pos.p1,.v-cs .pos.p1{color:#e2b43a}.v-clrow .pos.p2,.v-cm .pos.p2,.v-cs .pos.p2{color:#b6c0cd}.v-clrow .pos.p3,.v-cm .pos.p3,.v-cs .pos.p3{color:#d08a5c}
 .v-clrow .who{display:flex;align-items:center;gap:10px;min-width:0}
 .v-clrow .who b{font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .v-clrow .tag{flex:none;padding:1px 6px;border-radius:2px;font-size:11px;font-weight:700;color:var(--muted);box-shadow:inset 0 0 0 1px var(--line-2)}

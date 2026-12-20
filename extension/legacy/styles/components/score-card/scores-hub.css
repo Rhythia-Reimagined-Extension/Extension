@@ -361,17 +361,32 @@
   font-family: monospace;
 }
 
+@property --rhythiax-row-fade {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes rhythiax-row-fade {
+  0%, 80% { --rhythiax-row-fade: 32px; }
+  to { --rhythiax-row-fade: 0px; }
+}
+
 @media (max-width: 640px) {
   .rhythiax-scores-top-pagination {
     width: 100%;
     justify-content: flex-end;
   }
 
-  /* The three tabs are wider than a phone: they scroll instead of widening the page */
+  /* The three tabs are wider than a phone: they scroll instead of widening the page, and the right edge fades
+     while there is more to see (the fade follows the row's own scroll, so a row that fits has none) */
   .rhythiax-scores-tabs {
     max-width: 100%;
     overflow-x: auto;
     scrollbar-width: none;
+    mask-image: linear-gradient(90deg, #000 calc(100% - var(--rhythiax-row-fade)), transparent);
+    animation: rhythiax-row-fade linear both;
+    animation-timeline: scroll(self x);
   }
 
   .rhythiax-scores-tabs > * {

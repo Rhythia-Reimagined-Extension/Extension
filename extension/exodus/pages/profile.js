@@ -150,16 +150,17 @@ addEventListener('scroll', hideTip, {passive: true, signal: ac.signal});
 /* ── Tabs underline slides between tabs ── */
 const inkAt = {};
 // One pass per frame for every tab row: all positions are read first, then written, so a redraw
-// costs one layout instead of two for each row it touches.
+// costs one layout instead of two for each row it touches. A row wider than its box is marked .more.
 let inkFrame = 0;
 function inks() { if (!inkFrame) inkFrame = requestAnimationFrame(placeInks); }
 function placeInks() {
   inkFrame = 0;
   const rows = [...R.querySelectorAll('.tabs[data-ink]')].map(t => {
-    const sel = t.querySelector('[aria-selected="true"]');
-    return sel && {t, ink: t.querySelector('.ink'), x: sel.offsetLeft, w: sel.offsetWidth};
+    const sel = t.querySelector('[aria-selected="true"]'), tabs = t.querySelectorAll('[role="tab"]'), last = tabs[tabs.length - 1];
+    return sel && {t, ink: t.querySelector('.ink'), x: sel.offsetLeft, w: sel.offsetWidth, more: last.offsetLeft + last.offsetWidth > t.clientWidth};
   }).filter(Boolean);
-  for (const {t, ink: had, x, w} of rows) {
+  for (const {t, ink: had, x, w, more} of rows) {
+    t.classList.toggle('more', more);
     const key = t.dataset.ink, p = inkAt[key], ink = had || t.appendChild(Object.assign(document.createElement('i'), {className: 'ink'}));
     inkAt[key] = {x, w};
     const to = () => { ink.style.transform = `translateX(${x}px)`; ink.style.width = w + 'px'; };

@@ -247,9 +247,9 @@
   width: 100%;
 }
 
-/* Hide native rank indicator from DOM/display safety */
-span[title*="Dropped" i]:not(.rhythiax-profile-history-delta),
-span[title*="Climbed" i]:not(.rhythiax-profile-history-delta) {
+/* A profile shows Classic's own rank changes; other pages keep Rhythia's (leaderboards). */
+body[data-rhythiax-page="player"] span[title*="Dropped" i]:not(.rhythiax-profile-history-delta),
+body[data-rhythiax-page="player"] span[title*="Climbed" i]:not(.rhythiax-profile-history-delta) {
   display: none !important;
 }
 

@@ -126,7 +126,8 @@ RhythiaX.Exodus = (function () {
       @media (max-width:1000px){.h-footer .container{grid-template-columns:repeat(2,minmax(0,1fr))}.h-foot-brand{grid-column:1/-1}}
       .site .me .av{width:30px;height:30px;border-radius:50%;background:center/cover var(--panel-2);box-shadow:0 0 0 1px var(--line-2)}
       .brand .re{margin-top:-5px;background-image:linear-gradient(90deg,rgba(var(--ink),.62) 0 42%,rgba(var(--ink),1) 50%,rgba(var(--ink),.62) 58% 100%)}
-      @media (max-width:640px){.site .search .lbl,.site .search kbd{display:none}.site .search{padding:0 10px}}</style>
+      @media (max-width:640px){.site .search .lbl,.site .search kbd{display:none}.site .search{padding:0 10px}}
+      @media (max-width:420px){.site .container{gap:12px}}</style>
       <style id="variant" media="${look.style === 'lines' ? 'all' : 'not all'}">${A.linesCss}</style>
       <style>.exo[data-search="off"] .site .search{display:none}</style>
       <style id="owntheme"></style><style id="ownpic"></style>

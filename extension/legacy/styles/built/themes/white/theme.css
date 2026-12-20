@@ -278,16 +278,9 @@ body[data-rhythiax-theme="white"] #root button.rounded-full:hover {
   color: #020617 !important;
 }
 
-/* White's hero background allows the native checkerboard SVG to display using --checker-from / --checker-to */
+/* Rhythia's dark checker and picture behind the top of a page stay faint on white, so a heading on them reads (Titles). */
 body[data-rhythiax-theme="white"] #root .top-\[60px\].left-0.overflow-hidden.h-64 {
-  opacity: 1 !important;
-  filter: none !important;
-}
-
-body[data-rhythiax-theme="white"] #root .top-\[60px\].left-0.overflow-hidden.h-64 svg {
-  display: block !important;
-  visibility: visible !important;
-  opacity: 1 !important;
+  opacity: .2 !important;
 }
 
 body[data-rhythiax-theme="white"] #root .top-\[60px\].left-0.overflow-hidden.h-64 .bg-gradient-to-b,
@@ -469,11 +462,6 @@ body[data-rhythiax-theme="white"] #root button[aria-label^="Copy share link"]:ho
 }
 
 /* Media-specific rules */
-body[data-rhythiax-theme="white"] #root .top-\[60px\].left-0.overflow-hidden {
-  opacity: 0.76 !important;
-  filter: saturate(0.92) !important;
-}
-
 body[data-rhythiax-theme="white"] #root img[src="/discordicon.png"],
 body[data-rhythiax-theme="white"] #root img[src="/supporticon.png"] {
   display: block !important;
@@ -1129,7 +1117,7 @@ body[data-rhythiax-theme="white"] #root [class*="border-purple-"]:has(img[src*="
 body[data-rhythiax-theme="white"] #root [class*="border-purple-"]:has(img[src*="supporterbg"]) .text-white\/60,
 body[data-rhythiax-theme="white"] #root [class*="border-purple-"]:has(img[src*="supporterbg"]) .text-white\/80,
 body[data-rhythiax-theme="white"] #root [class*="border-purple-"]:has(img[src*="supporterbg"]) a,
-body[data-rhythiax-theme="white"] #root [class*="border-purple-"]:has(img[src*="supporterbg"]) .font-semibold {
+body[data-rhythiax-theme="white"] #root [class*="border-purple-"]:has(img[src*="supporterbg"]) .font-semibold:not([title]) {
   color: #1e1b4b !important;
 }
 
@@ -1219,6 +1207,10 @@ body[data-rhythiax-theme="white"] {
   --rhythiax-up: #15803d;
   --rhythiax-down: #b91c1c;
 }
+
+/* Rhythia's own rank changes (leaderboards) */
+body[data-rhythiax-theme="white"] #root span[title*="Climbed" i] { color: var(--rhythiax-up) !important; }
+body[data-rhythiax-theme="white"] #root span[title*="Dropped" i] { color: var(--rhythiax-down) !important; }
 
 /* ═════════════════════════════════════════════════════════════
    WHITE THEME — FOOTER

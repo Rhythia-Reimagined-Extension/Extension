@@ -196,6 +196,8 @@ const css = `
 .s-cheart{position:absolute;right:14px;top:50%;height:24px;translate:0 -50%}
 @media (max-width:860px){.s-hero{aspect-ratio:auto;height:220px}.s-cta{grid-template-columns:1fr}.s-ctar{justify-items:start;grid-template-columns:1fr}.s-in{margin-top:24px}}
 @media (max-width:640px){.s-hero{aspect-ratio:auto;height:150px}.s-banner{background-size:auto 100%;background-position:58% center}.s-quote{padding:22px 22px 18px 46px}.s-quote > svg:first-of-type{left:14px;top:20px}.s-quote > svg:last-of-type{display:none}.s-cta{padding:20px}.s-btns{flex-direction:column;width:100%}.s-btns .btn{width:100%;justify-content:center}.s-perk{flex-direction:column;min-height:0;padding-top:96px}.s-band{inset:56px 0 0 0}.s-pimg,.s-pimg.lg{left:50%;top:0;width:120px;height:120px;translate:-50% 0}.s-ptxt{padding:28px 20px 22px;text-align:center}.s-card{margin-inline:auto}.s-ph{font-size:24px}}
+/* The leaderboard row preview drops what the leaderboard drops on a phone. */
+@media (max-width:560px){.s-card .s-flag,.s-card .s-ctt{display:none}}
 @media (prefers-reduced-motion:reduce){.s-fls{display:none}.s-banner,.s-go svg,.s-sheart,.s-cta.in .s-price b,.s-perk:hover .s-pimg,.s-hero::after,.s-band::after,.s-card,.s-card::after,.s-cheart{animation:none!important}.s-rv,.s-band,.s-pimg{transition:none!important}}
 `;
 

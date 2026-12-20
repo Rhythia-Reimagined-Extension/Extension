@@ -3,6 +3,31 @@
 All notable user-facing changes are documented in this file.
 
 ---
+version: 1.8.4
+date: 2026-12-20
+title: Phones and White
+listed: yes
+---
+
+## 1.8.4 - Phones and White - 2026-12-20
+
+# Exodus
+
+## Fixed
+
+- Score page: the grade has the same colours as in score lists, so it is easy to read in White.
+- White: the #1 to #3 ranks on map, score and clan pages are easy to read.
+- Phones: profile tabs show when there are more to swipe, leaderboard names are not cut short, the leaderboard highlights line up, and every page fits small screens.
+
+# Classic
+
+## Fixed
+
+- Leaderboards show Rhythia's rank changes.
+- White: the top of each page is light, so the Titles heading is easy to read.
+- Phones: the score tabs on profiles show when there are more to swipe.
+
+---
 version: 1.8.3
 date: 2026-12-19
 title: Classic colours

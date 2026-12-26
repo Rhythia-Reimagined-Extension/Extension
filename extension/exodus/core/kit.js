@@ -1163,9 +1163,11 @@ dialog.cmp.v-pdlg{width:min(540px,calc(100vw - 32px))}
 .v-tmapper{flex:0 1 220px;height:42px}
 .v-tmapper input{flex:1;min-width:0;border:0;background:none;color:var(--text);font:inherit;outline:none}
 .v-tnote{margin:0;padding:14px 18px;border-radius:5px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line);color:var(--text-2);font-size:13.5px;line-height:1.55}
-.v-tnote p{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin:0 0 6px}
+.v-tnote p{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin:0}
+.v-tnote summary{width:max-content;margin-top:4px;color:var(--muted);font-size:13px;cursor:pointer}
+.v-tnote summary:hover{color:var(--text)}
 .v-tnote p b{color:var(--text);font-size:14.5px;font-weight:700}
-.v-tnote ul{margin:0;padding-left:18px}
+.v-tnote ul{margin:6px 0 0;padding-left:18px}
 .v-tnote li::marker{color:var(--muted)}
 .v-thidden{margin:0 0 14px;color:var(--muted);font-size:13px}
 .v-matl{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin:0 0 14px;color:var(--muted);font-size:13px}

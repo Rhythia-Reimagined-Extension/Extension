@@ -14,7 +14,7 @@ RhythiaX.ContentBootstrap = (function () {
     'div.relative.overflow-hidden.rounded-lg.border:not(.rhythiax-redesigned), ' +
     '.score-card:not(.rhythiax-redesigned), ' +
     '[class*="rounded-lg"][class*="border"]:has(a[href*="/score/"]):not(.rhythiax-redesigned)';
-  const OWN_CONTENT_SELECTOR = 'rhythiax-companion, .xm-back, .xm-front, .xm-garland-box, .rhythiax-scores-hub, ' +
+  const OWN_CONTENT_SELECTOR = 'rhythiax-companion, .xm-back, .xm-front, .xm-pins, .xm-garland-box, .rhythiax-scores-hub, ' +
     '.rhythiax-pinned-scores-section, [data-rhythiax-enhanced="true"]';
 
   function clearMutationBatch() {

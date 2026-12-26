@@ -7,7 +7,7 @@
 //   theme's picture (shared/classic-themes.js). Click bursts go over the page.
 // - The garland hangs under Rhythia's fixed top bar; the content column is that of the bar's row (1160 px wide).
 // - Decorations: Rhythia's avatars clip what leaves them and React owns them, so each player's decoration is held over
-//   the avatar in a layer under Rhythia's dialogs (seasonal/christmas/pins.js): every square avatar from 28 px (the profile's, Home's,
+//   the avatar in a layer at the end of Rhythia's page (seasonal/christmas/pins.js): every square avatar from 28 px (the profile's, Home's,
 //   a clan's, a map's, the friends page). The leaderboard shows banners, not avatars, and gets none; the bar's own and
 //   a collection's owner are too small for one.
 // - Supporters: on Rhythia's leaderboard, each supporter's banner and heart in their own Christmas mix
@@ -24,7 +24,7 @@ var RhythiaX = RhythiaX || {};
   const SEASON_ATTR = 'data-rhythiax-season';
 
   // Rhythia's fixed top bar and its inner row (the content column).
-  // Kept while it is on the page: the held decorations ask for it on every scroll frame.
+  // Kept while it is on the page.
   let barEl = null;
   const bar = () => (barEl?.isConnected ? barEl : (barEl = [...document.querySelectorAll('#root div.fixed.top-0.left-0.w-full')].find(d => d.getBoundingClientRect().height <= 80) || null));
   // The bar's row holds the logo, the links and the account; it is as wide as the content column (max-w-[…]).
@@ -56,6 +56,8 @@ var RhythiaX = RhythiaX || {};
   }
   function avatars() {
     return [...document.querySelectorAll('#root img[src*="user-avatar"]')].filter(img => {
+      // The bar stays in the window, so a decoration placed on the page would leave its avatars.
+      if (bar()?.contains(img)) return false;
       const r = img.getBoundingClientRect();
       return r.width >= 28 && r.width <= 220 && Math.abs(r.width - r.height) < 3;
     }).map(img => {
@@ -91,7 +93,8 @@ html[${SEASON_ATTR}] #root footer > div > svg{display:none!important}`;
       back: () => document.body, front: () => document.body, styles: () => document.head || html,
       showing, light: () => RhythiaX.Colour.lum(pageColour()) > 0.3, page: pageColour, column, bar,
       css: live => CSS + (live.supporters ? `\n${supporters()}` : ''),
-      pins: { find: avatars, top: () => bar()?.getBoundingClientRect().bottom || 0 },
+      // The bar and the content share one parent, so the bar covers the decorations scrolled under it.
+      pins: { find: avatars, page: () => bar()?.parentElement },
       theme: { model: RhythiaX.ClassicThemes, name: 'classic' },
       // The companion comes and goes with the event (content/features/companion/service.js).
       onLive: live => { html.toggleAttribute(SEASON_ATTR, Boolean(live)); RhythiaX.ClassicCompanion.sync(); },

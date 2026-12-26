@@ -51,9 +51,11 @@
   color: var(--rhythiax-text-muted, #a99bbf);
 }
 
-.rhythiax-msearch-note p { margin: 0 0 4px; }
+.rhythiax-msearch-note p { margin: 0; }
+.rhythiax-msearch-note summary { width: max-content; margin-top: 4px; cursor: pointer; }
+.rhythiax-msearch-note summary:hover { color: var(--rhythiax-text-strong, #faf5ff); }
 .rhythiax-msearch-note b { color: var(--rhythiax-text-strong, #faf5ff); }
-.rhythiax-msearch-note ul { margin: 0; padding-left: 18px; list-style: disc; }
+.rhythiax-msearch-note ul { margin: 6px 0 0; padding-left: 18px; list-style: disc; }
 
 .rhythiax-msearch-row { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px 10px; }
 .rhythiax-msearch-order { display: inline-flex; gap: 8px; }

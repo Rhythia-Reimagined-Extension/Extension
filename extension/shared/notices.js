@@ -4,11 +4,11 @@
 // theme from html[data-rhythiax-theme]). Each look's colours are its skin, a string of rules it registers
 // in RhythiaX.NoticeSkins before this file runs (legacy/core/notice-skin.js, exodus/core/notice-skin.js);
 // a look without one gets plain system colours.
-//   RhythiaX.Notices.show({ id, label, title, body: [paragraphs], actions: [{ text, kind, run(event) }], check, link,
-//     wait, alone, onShow })
+//   RhythiaX.Notices.show({ id, label, title, body: [paragraphs], actions: [{ text, kind, run(event), art, note }], check, link,
+//     wait, onShow })
 //   returns { setStatus(text), setBusy(on), checked(), close() }; actions run only on trusted clicks. check: { text }
-//   adds a checkbox under the buttons, read with checked(). wait and alone: see waitFor() below; onShow() runs when the
-//   card is drawn.
+//   adds a checkbox under the buttons, read with checked(). art (an SVG element) makes a button a picture
+//   with the text and a note under it. wait: see waitFor() below; onShow() runs when the card is drawn.
 var RhythiaX = RhythiaX || {};
 
 (function () {
@@ -35,6 +35,9 @@ var RhythiaX = RhythiaX || {};
     button { font: inherit; cursor: pointer; }
     .act { min-height: 36px; padding: 8px 10px; font-size: 13px; font-weight: 600; line-height: 1.25; }
     .act:disabled { opacity: .6; cursor: wait; }
+    .act.pic { display: flex; flex-direction: column; padding: 8px; text-align: left; }
+    .act.pic svg { display: block; width: 100%; margin-bottom: 8px; }
+    .act.pic small { margin-top: 2px; font-size: 12px; font-weight: 400; line-height: 1.35; }
     a { display: inline-block; margin-top: 10px; font-size: 12px; text-decoration: none; }
     a:hover { text-decoration: underline; }
     .check { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 12px; cursor: pointer; user-select: none; }
@@ -133,11 +136,10 @@ var RhythiaX = RhythiaX || {};
   }
 
   // Cards that can wait (spec.wait: a number, the lowest first) are shown one at a time: only while no other card is,
-  // after a short pause so the cards a page asks for as it starts are all in before the first is picked. A card with
-  // spec.alone shows only on a page where no other card was shown; otherwise it waits for another page. Each caller
+  // after a short pause so the cards a page asks for as it starts are all in before the first is picked. Each caller
   // gets its handle at once; until its card shows, setStatus and setBusy do nothing and close() drops it.
   const pending = new Map();
-  let anyShown = false, pick = 0;
+  let pick = 0;
   function waitFor(spec) {
     const id = String(spec.id);
     let real = null;
@@ -156,7 +158,6 @@ var RhythiaX = RhythiaX || {};
     if (cards.size || !pending.size) return;
     const [id, p] = [...pending].sort((a, b) => a[1].spec.wait - b[1].spec.wait)[0];
     pending.delete(id);
-    if (p.spec.alone && (anyShown || pending.size)) { next(); return; }
     p.show();
   }
 
@@ -169,7 +170,6 @@ var RhythiaX = RhythiaX || {};
 
   function draw(spec) {
     const id = String(spec.id);
-    anyShown = true;
     spec.onShow?.();
     // Without Shadow DOM there is nowhere to draw it safely, and nothing is shown.
     if (!ensureHost()) return { setStatus() {}, setBusy() {}, close() {} };
@@ -184,7 +184,8 @@ var RhythiaX = RhythiaX || {};
     if (spec.actions?.length) {
       const row = el('div', spec.actions.length === 1 ? 'actions one' : 'actions');
       for (const action of spec.actions) {
-        const button = el('button', `act ${action.kind || ''}`.trim(), action.text);
+        const button = el('button', `act ${action.art ? 'pic' : action.kind || ''}`.trim(), action.art ? '' : action.text);
+        if (action.art) button.append(action.art, el('b', '', action.text), el('small', '', action.note));
         button.type = 'button';
         button.addEventListener('click', event => { if (event.isTrusted && !button.disabled) action.run(event); });
         row.appendChild(button);

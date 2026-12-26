@@ -3,6 +3,31 @@
 All notable user-facing changes are documented in this file.
 
 ---
+version: 1.8.5
+date: 2026-12-26
+title: First steps
+listed: yes
+---
+
+## 1.8.5 - First steps - 2026-12-26
+
+## Changed
+
+- New players choose Classic or Exodus on their first visit.
+- The popup shows every feature with its switch. Its options open with the Options button.
+- The popup has one layout and shorter sections. Date format and popup size are in Look, under More.
+- More switches in the popup: Summary, the Playstyle tab, title progress, map art on scores and the Exodus chart.
+- Exodus: the activity calendar, Momentum and Month in review can be switched off. Chart is a plain switch.
+- Exodus profiles without history show one line instead of an empty calendar.
+- The Classic Summary is shorter. More shows the rest.
+- The Reimagined Search note is shorter.
+- Pages start a little faster outside the Christmas season.
+
+## Fixed
+
+- Classic: Christmas decorations stay on the avatars while you scroll.
+
+---
 version: 1.8.4
 date: 2026-12-20
 title: Phones and White

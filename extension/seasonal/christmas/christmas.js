@@ -45,14 +45,14 @@ RhythiaX.Christmas = (function () {
 
   // The layer rules. The back layer sits under the content (z-index -1 among the look's background layers, which
   // are lower: see exodus/core/own-theme.js); the front layer over everything, taking no clicks itself. Held
-  // decorations have a layer of their own over the page but under its dialogs and menus (z-index 50 on Rhythia's page).
+  // decorations have a layer in the page itself, over its content but under its top bar and menus (z-index 50 there).
   const LAYER_CSS = `
 .xm-back{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;contain:strict}
 .xm-back canvas{position:absolute;inset:0;display:block}
 .xm-back canvas[hidden]{display:none}
 .xm-back .xm-snow.col{--m:linear-gradient(90deg,#000 calc(var(--col-l) - 60px),rgba(0,0,0,.32) calc(var(--col-l) + 100px),rgba(0,0,0,.32) calc(var(--col-r) - 100px),#000 calc(var(--col-r) + 60px));-webkit-mask-image:var(--m);mask-image:var(--m)}
 .xm-front{position:fixed;inset:0;z-index:2147483000;pointer-events:none;overflow:hidden}
-.xm-pins{position:fixed;inset:0;z-index:40;pointer-events:none;overflow:hidden}
+.xm-pins{position:absolute;inset:0;z-index:40;pointer-events:none;overflow:clip}
 `;
 
   function start(look) {
@@ -84,14 +84,14 @@ RhythiaX.Christmas = (function () {
         f.appendChild(front);
         sparks?.destroy();
         sparks = RhythiaX.ChristmasSparks.create(front);
+      }
+      const page = look.pins?.page();
+      if (page && pinLayer?.parentNode !== page) {
         pins?.destroy(); pinLayer?.remove();
-        pins = pinLayer = null;
-        if (look.pins) {
-          pinLayer = document.createElement('div');
-          pinLayer.className = 'xm-pins';
-          f.insertBefore(pinLayer, front);
-          pins = RhythiaX.ChristmasPins.create(pinLayer, look.pins);
-        }
+        pinLayer = document.createElement('div');
+        pinLayer.className = 'xm-pins';
+        page.appendChild(pinLayer);
+        pins = RhythiaX.ChristmasPins.create(pinLayer, look.pins.find);
       }
       if (!style || !style.isConnected || style.parentNode !== st) {
         style?.remove();
@@ -178,11 +178,11 @@ RhythiaX.Christmas = (function () {
     function notice() {
       const tag = S().seasonTag(live.id);
       if (!tag || document.hidden || store[S().NOTICE_KEY] === tag || card) return;
-      // After the online-history card, if both are asked for (shared/notices.js wait); the season counts as seen
+      // After the look and online-history cards, if they are asked for (shared/notices.js wait); the season counts as seen
       // once the card is drawn.
       card = RhythiaX.Notices.show({
         id: 'season-christmas',
-        wait: 1,
+        wait: 2,
         onShow: () => { chrome.storage.local.set({ [S().NOTICE_KEY]: tag }); store[S().NOTICE_KEY] = tag; },
         label: 'Christmas',
         title: 'Snow, lights and decorations are on',
@@ -235,7 +235,7 @@ RhythiaX.Christmas = (function () {
       if (!document.hidden) notice();
     };
     // The window's size moves the scene, the garland and the content column the snow fades over (the snow itself
-    // follows it by itself, the pins every frame).
+    // and the pins follow it by themselves).
     const onResize = () => { if (!back) return; scene.layout(); fadeOverColumn(); };
 
     chrome.storage.onChanged.addListener(onChanged);
@@ -246,7 +246,8 @@ RhythiaX.Christmas = (function () {
 
     return {
       refresh, page,
-      avatars: () => pins?.refresh(),
+      // Rhythia may have drawn its whole page anew, without the layer.
+      avatars: () => { if (pinLayer?.isConnected) pins.refresh(); else if (live && look.pins.page()) refresh(); },
       get live() { return live; },
     };
   }

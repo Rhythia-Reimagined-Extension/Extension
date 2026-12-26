@@ -2,16 +2,16 @@
 // Reimagined for Rhythia — decorations held over avatars
 // =============================================
 // For a page whose avatars cannot wear a decoration themselves (Rhythia's own page under Classic: its avatars clip
-// what leaves their box, and React owns their elements), the decorations are drawn in a layer of their own over the
-// page and under its dialogs (seasonal/christmas/christmas.js) and kept over each avatar as the page scrolls. Nothing is added to the page.
+// what leaves their box, and React owns their elements), the decorations are drawn in a layer of their own in the page,
+// over its content and under its top bar and dialogs (seasonal/christmas/christmas.js). They are placed on the page, not
+// on the window, so the browser scrolls each one together with its avatar.
 // Each avatar wears its player's decoration (seasonal/christmas/decor.js), in the same frame as Exodus' (180% of the
 // avatar, the avatar at 40%, 60% of it); a large one moves, the small ones hold still. Exodus does not use this.
 //
-//   const pins = RhythiaX.ChristmasPins.create(layer, { find: () => [{ el, id, rich }], top: () => px });
+//   const pins = RhythiaX.ChristmasPins.create(layer, () => [{ el, id, rich }]);
 //   pins.set(live | null);  pins.refresh();  pins.destroy();
-// find: the avatars on the page now, each with its player's number and whether the player is a supporter (asked
-// again by refresh(), when the look sees its page change); top: where the page starts under a fixed top bar, as a
-// decoration over an avatar scrolled under the bar would be drawn over the bar.
+// The function gives the avatars on the page now, each with its player's number and whether the player is a supporter
+// (asked again by refresh(), when the look sees its page change). The layer is as large as the page.
 
 var RhythiaX = RhythiaX || {};
 
@@ -23,9 +23,9 @@ RhythiaX.ChristmasPins = (function () {
   // From this width an avatar's decoration moves.
   const MOVES_FROM = 60;
 
-  function create(layer, opts) {
+  function create(layer, avatars) {
     const pins = new Map(), urls = new Map();
-    let live = null, table = null, raf = 0, listening = false;
+    let live = null, table = null, raf = 0, sized = null;
 
     function art(k, id, rich, still, shape) {
       if (!urls.has(k)) urls.set(k, RhythiaX.ChristmasArt.url(D().svg(id, { rich, still, shape })));
@@ -34,7 +34,7 @@ RhythiaX.ChristmasPins = (function () {
     // Both passes measure every avatar before writing anything, so the page is laid out once, not once per avatar.
     function find() {
       const found = [];
-      for (const t of opts.find()) {
+      for (const t of avatars()) {
         const deco = t.el.isConnected ? D().pick(t.id, live, table) : '';
         if (!deco) continue;
         const r = t.el.getBoundingClientRect(), shape = parseFloat(getComputedStyle(t.el).borderTopLeftRadius) >= r.width / 2 - 1 ? 'round' : 'square';
@@ -53,35 +53,32 @@ RhythiaX.ChristmasPins = (function () {
     }
     function place() {
       raf = 0;
-      const top = opts.top();
+      const page = layer.getBoundingClientRect();
       for (const [p, r] of [...pins].map(([el, pin]) => [pin, el.getBoundingClientRect()])) {
-        const w = r.width * 1.8, x = r.left - r.width * 0.4, y = r.top - r.width * 0.6;
-        const hidden = !r.width || r.bottom < top || r.top > innerHeight;
-        p.hidden = hidden;
-        if (hidden) continue;
-        p.style.width = p.style.height = `${Math.round(w)}px`;
-        p.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`;
-        // Under the top bar the decoration is cut off where the page starts.
-        p.style.clipPath = y < top ? `inset(${Math.round(top - y)}px 0 0 0)` : '';
+        p.hidden = !r.width;
+        if (p.hidden) continue;
+        p.style.width = p.style.height = `${Math.round(r.width * 1.8)}px`;
+        p.style.transform = `translate(${Math.round(r.left - r.width * 0.4 - page.left)}px,${Math.round(r.top - r.width * 0.6 - page.top)}px)`;
       }
     }
-    const onScroll = () => { if (!raf) raf = requestAnimationFrame(place); };
+    const moved = () => { if (!raf) raf = requestAnimationFrame(place); };
+    // Only a list scrolling inside the page moves its avatars on the page.
+    const onScroll = e => { if (e.target !== document) moved(); };
     function set(next) {
       const on = Boolean(next && next.decor !== 'off');
       if (on) {
         live = next; table = D().table(next);
-        if (!listening) {
-          listening = true;
+        if (!sized) {
+          sized = new ResizeObserver(moved);
+          sized.observe(layer);
           addEventListener('scroll', onScroll, { passive: true, capture: true });
-          addEventListener('resize', onScroll);
         }
         find();
         return;
       }
       live = table = null;
       removeEventListener('scroll', onScroll, { capture: true });
-      removeEventListener('resize', onScroll);
-      listening = false;
+      sized?.disconnect(); sized = null;
       cancelAnimationFrame(raf); raf = 0;
       for (const p of pins.values()) p.remove();
       pins.clear();
@@ -89,7 +86,7 @@ RhythiaX.ChristmasPins = (function () {
     return { set, refresh: () => { if (live) find(); }, destroy: () => set(null) };
   }
 
-  const css = '.xm-pin{position:fixed;left:0;top:0;background:center/100% 100% no-repeat;pointer-events:none}';
+  const css = '.xm-pin{position:absolute;left:0;top:0;background:center/100% 100% no-repeat;pointer-events:none}';
 
   return { create, css };
 })();

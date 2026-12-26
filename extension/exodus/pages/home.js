@@ -132,7 +132,7 @@ function nextDay() {
   }, RhythiaX.Season.msToMidnight());
 }
 ac.signal.addEventListener('abort', () => clearTimeout(xmasTimer));
-// The Christmas card is Reimagined's, not one of Rhythia's events: its own words, and the popup's Christmas tab.
+// The Christmas card is Reimagined's, not one of Rhythia's events: its own words, and the popup's Christmas section.
 const XMAS_HIDE = ['Hide this card', 'Hidden until next Christmas. The effects can be changed in the popup, under Christmas.'];
 const eventHide = (id, [label, more] = ['Hide this event', 'All events: Rhythia events on Home, in the popup.']) =>
   `<button class="iconbtn h-ev-x" type="button" data-event-hide="${esc(id)}" aria-label="${esc(label)}" data-tip="<b>${esc(label)}</b><small>${esc(more)}</small>">${ico('x')}</button>`;

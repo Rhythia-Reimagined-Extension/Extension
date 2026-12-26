@@ -160,7 +160,7 @@ object. Only the profile uses `ExodusProfileParts`; the shell never calls it.
 
 ## Own themes
 
-Besides Reimagined, Dark and White, a player can make their own themes. In the popup (Appearance, with Exodus
+Besides Reimagined, Dark and White, a player can make their own themes. In the popup (Look, with Exodus
 on), the theme groups Built-in, Christmas (while it runs) and Yours show one at a time, and Yours lists them;
 "New theme" and a theme's pencil ask the tab in front (`rhythiax-theme-editor`) to open `core/theme-editor.js` on
 the page Exodus shows.

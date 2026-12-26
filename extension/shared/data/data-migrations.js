@@ -5,10 +5,12 @@ RhythiaX.DATA_MIGRATION_STATE_KEY = 'rhythiaxDataMigrationState';
 RhythiaX.DATA_MIGRATION_LOCK_KEY = 'rhythiaxDataMigrationLock';
 RhythiaX.DATA_QUARANTINE_PREFIX = 'rhythiaxDataQuarantine:';
 
-const LEGACY_BACKUP_STORAGE_KEYS = [
+// Keys nothing reads any more: the backup reminder of 1.1, and the popup's layout choice of 1.7.0 to 1.8.4.
+const OBSOLETE_STORAGE_KEYS = [
   'rhythiaxDataBackupState',
   'rhythiaxDataBackupPrompt',
   'rhythiaxDataBackupOpenSettings',
+  'rhythiaxPopupLayout',
 ];
 
 const DATA_MIGRATION_LEASE_MS = 30000;
@@ -72,24 +74,25 @@ function migrationStorageRemove(keys) {
   });
 }
 
-async function migrationRemoveLegacyBackupState(all) {
-  const keys = LEGACY_BACKUP_STORAGE_KEYS.filter(key => Object.prototype.hasOwnProperty.call(all, key));
+async function migrationRemoveObsoleteKeys(all) {
+  const keys = OBSOLETE_STORAGE_KEYS.filter(key => Object.prototype.hasOwnProperty.call(all, key));
   if (!keys.length) return;
   try {
     await migrationStorageRemove(keys);
   } catch (error) {
-    console.warn('RhythiaX: Could not remove obsolete backup state:', error);
+    console.warn('RhythiaX: Could not remove obsolete keys:', error);
   }
 }
 
 // Preferences an older version left without a control, put right after a successful check. 1.1 kept the data
 // settings collectStats and collectRanking equal to its module switches statHistory and rankingHistory. Since
-// 1.2 only those switches have a control ("Rank and stat history" in the popup, which sets both), and the capture
+// 1.2 only those switches have a control ("Progress and rankings" in the popup, which sets both), and the capture
 // follows them (legacy/core/data/data-history.js). A kind 1.1 did not collect turns its switch off, unless the
 // switch holds a choice of its own, and collect* go back to true. A stored scoreCards.customCards false has had no
 // control since 1.2: it kept Classic's score cards off while the popup showed them on, and since 1.5.0 Classic
 // no longer reads it, so it is only removed. So are Playstyle's Speed and grades and Best maps switches
 // (advancedStats.performanceBreakdown, its 1.1 name performanceFilters, and bestMaps), whose parts left in 1.8.0.
+// Exodus' chart was one of 'toggle', 'shown' and 'hidden' until 1.8.4 and is on or off since.
 // Returns the values to write, or null when nothing is left to change, so a second run changes nothing.
 function migrationPreferenceUpdates(stored) {
   const values = {};
@@ -116,14 +119,19 @@ function migrationPreferenceUpdates(stored) {
     }
     if (next.scoreCards !== options.scoreCards || next.advancedStats !== options.advancedStats) values.rhythiaxModuleOptions = next;
   }
+  const exodus = stored.rhythiaxExodusOptions;
+  if (typeof exodus?.chart === 'string') values.rhythiaxExodusOptions = { ...exodus, chart: exodus.chart !== 'hidden' };
   return Object.keys(values).length ? values : null;
 }
+
+// The same for settings that do not come from storage: a settings file loaded in the popup.
+RhythiaX.upgradePreferences = stored => ({ ...stored, ...migrationPreferenceUpdates(stored) });
 
 // Runs while this context holds the migration lock, on a fresh read of the keys it changes. A failed write is
 // only reported: the stored values stay as they were, and the next version update tries again.
 async function migrationUpgradePreferences() {
   try {
-    const updates = migrationPreferenceUpdates(await migrationStorageGet([RhythiaX.DATA_SETTINGS_KEY, 'rhythiaxModules', 'rhythiaxModuleOptions']));
+    const updates = migrationPreferenceUpdates(await migrationStorageGet([RhythiaX.DATA_SETTINGS_KEY, 'rhythiaxModules', 'rhythiaxModuleOptions', 'rhythiaxExodusOptions']));
     if (updates) await migrationStorageSet(updates);
   } catch (error) {
     console.warn('RhythiaX: Could not update preferences from an older version:', error);
@@ -413,7 +421,7 @@ RhythiaX.runDataMigrations = async function () {
           [RhythiaX.DATA_STORAGE_META_KEY]: { ...storedMeta, schemaVersion: currentVersion, appVersion: migrationAppVersion(), status: 'ready', updatedAt: Date.now() },
         });
       }
-      await migrationRemoveLegacyBackupState(all);
+      await migrationRemoveObsoleteKeys(all);
       await migrationUpgradePreferencesLocked(all);
       return storedMeta;
     }
@@ -434,7 +442,7 @@ RhythiaX.runDataMigrations = async function () {
       }
       if (storedVersion === currentVersion && storedMeta.status === 'ready') {
         migrationValidateSnapshot(migrationSnapshot(all));
-        await migrationRemoveLegacyBackupState(all);
+        await migrationRemoveObsoleteKeys(all);
         await migrationUpgradePreferences();
         return storedMeta;
       }
@@ -451,7 +459,7 @@ RhythiaX.runDataMigrations = async function () {
         : await migrationApplySteps(snapshot, sourceVersion, currentVersion);
       migrationValidateSnapshot(migrated);
       await migrationCommitSnapshot(migrated, currentVersion);
-      await migrationRemoveLegacyBackupState(all);
+      await migrationRemoveObsoleteKeys(all);
       await migrationUpgradePreferences();
       await migrationStorageSet({
         [RhythiaX.DATA_MIGRATION_STATE_KEY]: { status: 'complete', fromVersion: sourceVersion, toVersion: currentVersion, completedAt: Date.now() },

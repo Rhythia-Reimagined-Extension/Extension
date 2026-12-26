@@ -5,9 +5,10 @@ Events that run on their own dates every year, such as Christmas. Exodus, Classi
 on its page itself (`exodus/core/season.js`, `legacy/content/features/christmas/service.js`) and tells it where
 things go on that look's page.
 
-An event never changes the player's theme or settings. Outside its dates nothing of it is drawn, its popup tab is
-gone and the companion (`../companions/`) does not show; its settings stay saved for the next year. A theme the
-player made from one of its themes is an ordinary own theme and stays.
+An event never changes the player's theme or settings. Outside its dates nothing of it is drawn, its popup section is
+gone and the companion (`../companions/`) does not show; its settings stay saved for the next year. Pages load its
+files from a week before it starts until it ends (`../engines.js` `SEASONAL`); only `season.js` always loads. A theme
+the player made from one of its themes is an ordinary own theme and stays.
 
 ## Layout
 
@@ -33,7 +34,7 @@ using its picture after the event.
   colour and an own theme's background lie under it (`z-index: -3` and `-2`), so the snow falls between the
   background and the content. Each look makes its page see-through while the event runs (Exodus: `.exo` and
   `html.rhythiax-exodus-season` in `exodus/boot.css`; Classic: `html[data-rhythiax-season]`).
-- Over the page, taking no clicks: the click bursts and the held decorations.
+- Over the page, taking no clicks: the click bursts. The held decorations are in the page itself, under its top bar.
 - The garland hangs from the look's top bar, which must be positioned.
 
 Nothing moves with reduced motion; the snow and the falling stars stop in a hidden tab and while the look does not
@@ -49,19 +50,20 @@ kind everyone wears the one picked. Exodus draws a decoration with CSS alone: ea
 
 ## Settings
 
-The popup's Christmas tab (`christmas.*` in `../shared/settings/schema.js`) saves one object, `rhythiaxChristmas`:
+The popup's Christmas section (`christmas.*` in `../shared/settings/schema.js`) saves one object, `rhythiaxChristmas`:
 `on`, `snow`, `settle`, `scene`, `lights`, `decor`, `mix` (`{ decoration: 'normal' | 'rare' | 'off' }`), `title`,
 `supporters`, `click`. `season.js` has the same defaults and choices (`CHRISTMAS`); a test checks they match.
-The companion's settings (`modules.companion`, `companion.*`, saved as `rhythiaxCompanion`) are in the same tab.
+The companion's settings (`modules.companion`, `companion.*`, saved as `rhythiaxCompanion`) are in the same section.
 `rhythiaxSeasonNotice` holds the season whose card was shown (`christmas-2026` for December 2026 to January 2027).
 
 `rhythiaxSeasonPreview: 'christmas'` runs the event outside its dates. The popup offers it (Features, Extras,
-Preview Christmas) only in a development install, loaded from a folder.
+Preview Christmas) only in a development install, loaded from a folder; outside the season, reload open Rhythia tabs
+after turning it on.
 
 ## Adding an event
 
 1. Add it to `EVENTS` in `season.js` with its dates, settings key and settings (`options()`).
 2. Make a folder for it with its files, each short, and an orchestrator like `christmas/christmas.js`.
-3. List the files in both look groups of `../engines.js`, and let each look start it.
-4. Its popup tab: a `tab` of its own in `../shared/settings/schema.js`, a hidden button in `../popup/popup.html`, and
-   the popup shows it while `Season.current()` names the event.
+3. List the files in both look groups of `../engines.js` and in its `SEASONAL`, and let each look start it.
+4. Its popup section: its settings in `../shared/settings/schema.js`, and an entry with `event` in `SECTIONS` of
+   `../popup/popup.js`, which shows it while `Season.current()` names the event.

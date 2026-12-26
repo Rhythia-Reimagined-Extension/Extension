@@ -103,7 +103,8 @@ let last7 = DAYS.slice(-7).reduce((a, d) => a + d.plays, 0);
 
 // Popup switches shared with the Classic look (shared/settings/schema.js), read once per mount.
 const PREFS = RhythiaX.ExodusPrefs || {}, ON = k => PREFS.modules?.[k] !== false;
-const STAT_TABS = [['progress','Progress'],['rankings','Rankings'],['playstyle','Playstyle'],['month','Month in review']].filter(([k]) => k === 'playstyle' ? ON('advancedStats') : ON('statHistory'));
+const STAT_TABS = [['progress','Progress'],['rankings','Rankings'],['playstyle','Playstyle'],['month','Month in review']]
+  .filter(([k]) => k === 'playstyle' ? ON('advancedStats') : ON('statHistory') && (k !== 'month' || PREFS.exodus?.month !== false));
 const S = {section:'profile', mode:'normal', stat: STAT_TABS[0]?.[0] || 'progress', range:30, metric:'skillPoints', rankMetric:'globalRank',
   act:'plays', gran:'day', selDate: lastActive?.date || H.at(-1).date, cur: (lastActive?.date || H.at(-1).date).slice(0, 7), allScores:false, mod:'', tier:null, viewer: ctx.owner ? 'owner' : 'visitor', pins: (D.pinned || []).map(s => String(s.id)), friend: U.friend_state || (ctx.signedIn === null ? 'none' : ''), busy: false, items: D.showcase?.items || [], itemsRev: D.showcase?.revision || 0, pinAt:0, editing:false, list:'top', day:'', q:'', grade:'', speed:'', page:1, view: ['grid', 'compact'].includes(PREFS.exodus?.scoresView) ? PREFS.exodus.scoresView : 'list'};
 // Copy speaks to the owner as "you"; on anyone else's profile it names the player.
@@ -241,8 +242,8 @@ const TREND = {
 function momentum() {
   const last = H.at(-1), back = n => H.length > n ? H[H.length - 1 - n] : null;
   const ref = back(14) || back(7) || back(3), b3 = back(3), rank = last.globalRank;
+  if (!ref) return null;
   const r = {kind: 'steady', label: 'Holding steady', icon: TREND.steady, delta: 0, days: 0, flags: [], notes: []};
-  if (!ref) { r.label = 'Not enough history'; return r; }
   r.days = H.length - 1 - H.indexOf(ref); r.delta = ref.globalRank - rank;
   if (r.delta > 0) Object.assign(r, {kind: 'up', label: 'Climbing', icon: TREND.up});
   else if (r.delta < 0) Object.assign(r, {kind: 'down', label: 'Dropping', icon: TREND.down});
@@ -301,9 +302,11 @@ function setHistory(list) {
 
 // The Statistics section: its tabs and the pane of the open one (pages/profile-stats.js and profile-playstyle.js).
 function statistics(anim) {
+  // Momentum needs a few days of history.
+  const mo = S.stat === 'progress' && PREFS.exodus?.momentum !== false ? momentum() : null;
   const pane = S.mode !== 'normal' && (S.stat === 'progress' || S.stat === 'month')
     ? `<div class="empty"><b>Daily history covers Lock only</b>See Rankings for ${MODES[S.mode].label}.</div>`
-    : S.stat === 'progress' ? progress(anim) + lately() : S.stat === 'month' ? month() : {rankings, playstyle}[S.stat](anim);
+    : S.stat === 'progress' ? progress(anim) + (mo ? lately(mo) : '') : S.stat === 'month' ? month() : {rankings, playstyle}[S.stat](anim);
   return `<div class="sec-head">
       <div><h2>Statistics</h2></div>
       <div class="tabs seg" role="tablist" data-ink="stats">${STAT_TABS.map(([k, l]) =>
@@ -586,7 +589,7 @@ RhythiaX.ExodusData.historyAllowed().then(async ok => {
 }, () => {});
 const c = {R, D, ctx, ac, U, ICONS, SITE, esc, fmt, REDUCED, TITLES, COUNTRY, $, cssUrl, sgn, mv, tone, ico, ago, utc, dm, onlineOffer,
   dayName, SPEED, GRADES, prepare, MODES, MPW, ACCOUNT, ON, S, OWN, WHOSE, whose, rangeDays, win, toast, counter, pinnedScores,
-  md, bioText, socialLinks, kpi, addDays, mondayOf, nextMonth, prevMonth, isoWeek, monthName, agg, TREND, momentum,
+  md, bioText, socialLinks, kpi, addDays, mondayOf, nextMonth, prevMonth, isoWeek, monthName, agg, TREND,
   plural, playsIn, morph, SCORES_ALL, refreshIntro, redrawScores: () => renderScores(false), inks, wantArt,
   get H() { return H; }, get DAYS() { return DAYS; }, get last7() { return last7; }, get FIRST() { return FIRST; },
   get LAST() { return LAST; }, get DAY() { return DAY; }, get BREAKS() { return BREAKS; },

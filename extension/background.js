@@ -4,6 +4,7 @@ if (typeof importScripts === 'function') importScripts(
   'shared/data/data-migrations.js',
   'shared/data/data-repository.js',
   'background/storage-mutation-authority.js',
+  'seasonal/season.js',
   'engines.js',
   'background/vps-access.js',
   'background/atlas-bridge.js',

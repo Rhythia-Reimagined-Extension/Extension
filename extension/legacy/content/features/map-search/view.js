@@ -61,7 +61,7 @@ var RhythiaX = RhythiaX || {};
   // Above everything in the panel, with online history or not: whose search this is and what it covers.
   function note() {
     const n = S.types?.points?.length ? S.types : SEARCH_NOTE;
-    return `<div class="rhythiax-msearch-note"><p><b>${esc(n.note || SEARCH_NOTE.note)}</b></p><ul>${n.points.map(p => `<li>${esc(p)}</li>`).join('')}</ul></div>`;
+    return `<div class="rhythiax-msearch-note"><p><b>${esc(n.note || SEARCH_NOTE.note)}</b></p><details><summary>What it covers</summary><ul>${n.points.map(p => `<li>${esc(p)}</li>`).join('')}</ul></details></div>`;
   }
 
   function body() {

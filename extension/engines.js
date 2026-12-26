@@ -2,7 +2,8 @@
 // The manifest lists no content scripts: the background registers the active look's scripts, so a tab
 // loads Exodus or Legacy, not both. When Exodus is on but does not take a page (a page left out in the
 // popup, "Show Rhythia's page", Exodus switched off), it tells the background, which adds Legacy to
-// that tab. Switching Exodus on adds it to open Rhythia tabs.
+// that tab. Switching Exodus on adds it to open Rhythia tabs. The files of the seasonal events (SEASONAL) are in
+// both looks' lists, but pages load them only around an event (seasonal/season.js filesNeeded).
 var RhythiaX = RhythiaX || {};
 
 RhythiaX.Engines = (function () {
@@ -138,7 +139,7 @@ RhythiaX.Engines = (function () {
       'legacy/core/data/vps-history-cache.js',
       'legacy/core/data/data-profile-ui.js',
       'legacy/core/easter-eggs.js',
-      'legacy/content/features/exodus-intro/notice.js',
+      'legacy/content/features/look-choice/notice.js',
       'legacy/content/bootstrap/cleanup.js',
       'legacy/content/features/statistics/domain.js',
       'legacy/content/features/playstyle/domain.js',
@@ -313,6 +314,9 @@ RhythiaX.Engines = (function () {
     const name = String((value && typeof value === 'object' ? value.preset : value) || '').trim().toLowerCase();
     return name === 'dark' || name === 'white' ? name : 'reimagined';
   }
+  // The files only a seasonal event uses. seasonal/season.js itself always loads: both looks ask it what runs.
+  const SEASONAL = /^(companions\/|seasonal\/christmas\/|legacy\/content\/features\/christmas\/)/;
+  const inSeason = (g, season) => (season || !g.js ? g : { ...g, js: g.js.filter(f => !SEASONAL.test(f)) });
   const withTheme = (g, theme) => ({ ...g, css: [...g.css, ...THEME_CSS[theme]] });
   const LOOKS = {
     legacy: theme => [GROUPS.legacyStart, GROUPS.legacyTap, withTheme(GROUPS.legacy, theme)],
@@ -338,18 +342,18 @@ RhythiaX.Engines = (function () {
   // Only a theme ClassicThemes.active() would also find counts: a well-formed id among the first 12 saved themes.
   const CLASSIC_LIST = 'rhythiaxClassicThemes', CLASSIC_ACTIVE = 'rhythiaxClassicCustomTheme', CLASSIC_MAX = 12;
   async function settings() {
-    const got = await chrome.storage.local.get({ rhythiaxExodus: false, rhythiaxTheme: 'reimagined', [CLASSIC_LIST]: [], [CLASSIC_ACTIVE]: '' });
+    const got = await chrome.storage.local.get({ rhythiaxExodus: false, rhythiaxTheme: 'reimagined', [CLASSIC_LIST]: [], [CLASSIC_ACTIVE]: '', [RhythiaX.Season.PREVIEW_KEY]: '' });
     const look = got.rhythiaxExodus === true ? 'exodus' : 'legacy';
     const kept = Array.isArray(got[CLASSIC_LIST]) ? got[CLASSIC_LIST].filter(t => t && typeof t === 'object' && /^[a-z0-9]{4,24}$/i.test(t.id || '')).slice(0, CLASSIC_MAX) : [];
     const own = got[CLASSIC_ACTIVE] ? kept.find(t => t.id === got[CLASSIC_ACTIVE]) : null;
-    return { look, theme: own ? (own.base === 'white' ? 'white' : 'dark') : themeOf(got.rhythiaxTheme) };
+    return { look, theme: own ? (own.base === 'white' ? 'white' : 'dark') : themeOf(got.rhythiaxTheme), season: RhythiaX.Season.filesNeeded(got) };
   }
 
   // Registers exactly the active look's scripts; anything else registered is removed. The new look
   // is registered before the old one goes, so a tab opened in between always gets one of them.
   async function apply() {
-    const { look, theme } = await settings();
-    const want = LOOKS[look](theme).map(registration);
+    const { look, theme, season } = await settings();
+    const want = LOOKS[look](theme).map(g => registration(inSeason(g, season)));
     const have = await chrome.scripting.getRegisteredContentScripts();
     const haveIds = new Set(have.map(h => h.id));
     const keep = new Set(have.filter(h => want.some(w => shape(w) === shape(h))).map(h => h.id));
@@ -376,7 +380,7 @@ RhythiaX.Engines = (function () {
   // and looks again, so Legacy is not added a second time.
   async function inject(tabId, look) {
     const p = PRESENT[look], target = { tabId, frameIds: [0] };
-    const { theme } = await settings();
+    const { theme, season } = await settings();
     const registered = look === 'legacy' && (await chrome.scripting.getRegisteredContentScripts({ ids: [GROUPS.legacy.id] }).catch(() => [])).length > 0;
     const [first] = await chrome.scripting.executeScript({
       target,
@@ -396,7 +400,7 @@ RhythiaX.Engines = (function () {
     });
     if (first?.result !== true) return false;
     const into = checked(target, first);
-    for (const g of p.groups(theme)) {
+    for (const g of p.groups(theme).map(x => inSeason(x, season))) {
       if (g.css?.length) await chrome.scripting.insertCSS({ target: into, files: g.css });
       if (g.js?.length) await chrome.scripting.executeScript({ target: into, files: g.js, world: g.world || 'ISOLATED' });
     }
@@ -438,7 +442,7 @@ RhythiaX.Engines = (function () {
     chrome.runtime.onInstalled.addListener(sync);
     chrome.runtime.onStartup.addListener(sync);
     chrome.storage.onChanged.addListener((changes, area) => {
-      if (area !== 'local' || !['rhythiaxExodus', 'rhythiaxTheme', CLASSIC_LIST, CLASSIC_ACTIVE].some(k => k in changes)) return;
+      if (area !== 'local' || !['rhythiaxExodus', 'rhythiaxTheme', CLASSIC_LIST, CLASSIC_ACTIVE, RhythiaX.Season.PREVIEW_KEY].some(k => k in changes)) return;
       sync();
       // Exodus starts in open tabs at once. Switched off, it gives each page back and asks for Legacy itself.
       if (changes.rhythiaxExodus?.newValue === true) queue.then(() => injectOpenTabs('exodus')).catch(() => {});
@@ -449,5 +453,5 @@ RhythiaX.Engines = (function () {
 
   // GROUPS and THEME_CSS are read by the release builder and the tests (which files a look loads); nothing
   // changes them.
-  return { GROUPS, THEME_CSS, LOOKS, start, sync, inject, addThemeToTab, MATCHES };
+  return { GROUPS, THEME_CSS, LOOKS, inSeason, start, sync, inject, addThemeToTab, MATCHES };
 })();

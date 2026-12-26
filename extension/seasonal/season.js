@@ -2,10 +2,10 @@
 // Reimagined for Rhythia — seasons
 // =============================================
 // Which seasonal event runs today, and its settings. Loaded by Exodus, Classic and the popup, before the
-// event's own files (seasonal/christmas/).
+// event's own files (seasonal/christmas/), and by the background, which asks filesNeeded().
 //
 // An event runs on the player's own calendar: from its first day at 00:00 to its `until` day at 00:00, every
-// year. Outside it nothing of the event is drawn and its popup tab is gone; the settings stay saved for next
+// year. Outside it nothing of the event is drawn and its popup section is gone; the settings stay saved for next
 // year. A theme the player made from an event theme is an ordinary own theme and stays (seasonal/README.md).
 //
 // Saved as chrome.storage.local:
@@ -64,6 +64,13 @@ RhythiaX.Season = (function () {
     return EVENTS.find(e => runs(e, date))?.id || '';
   }
 
+  // Whether pages load the events' files (engines.js): while one runs, and in the week before, so a tab left open
+  // over its first midnight has them.
+  function filesNeeded(store, date = new Date()) {
+    const ahead = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 7);
+    return Boolean(current(store, date) || current(store, ahead));
+  }
+
   // The season an event belongs to, named by the year it starts in: Christmas from December 2026 to
   // January 2027 is 'christmas-2026'. Used so the "effects are on" card shows once a season.
   function seasonTag(id, date = new Date()) {
@@ -109,5 +116,5 @@ RhythiaX.Season = (function () {
     return Math.max(1000, next - date);
   }
 
-  return { CHRISTMAS, DECOR, SCENES, WEIGHTS, PREVIEW_KEY, NOTICE_KEY, STORE_KEYS, event, current, seasonTag, options, wish, live, msToMidnight };
+  return { CHRISTMAS, DECOR, SCENES, WEIGHTS, PREVIEW_KEY, NOTICE_KEY, STORE_KEYS, event, current, filesNeeded, seasonTag, options, wish, live, msToMidnight };
 })();

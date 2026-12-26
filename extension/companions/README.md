@@ -2,7 +2,7 @@
 
 A small companion stands beside a profile's avatar: Lacuna, the black cat or the Rhythia Cube. It comes with a
 seasonal event (`../seasonal/`) and shows only while one runs. The player picks it, and its options, in the event's
-popup tab (Christmas, group Companion). Click it and it reacts; hold and drag it, and it is
+popup section (Christmas, under Companion). Click it and it reacts; hold and drag it, and it is
 lifted, swings with the drag and falls where it is let go.
 
 Exodus, Classic and the popup load these files (`../engines.js`, `../popup/popup.html`). They use neither

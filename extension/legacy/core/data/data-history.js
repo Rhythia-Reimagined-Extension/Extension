@@ -278,7 +278,7 @@ RhythiaX.recordProfileDataCapture = function (profileId, player, scoreSets, opti
     const stored = await RhythiaX.getDataSettings();
     if (stored.syncMode === 'cloud-only') return { saved: false, reason: 'cloud-only' };
     // The module switches decide what is recorded: statHistory the statistics, rankingHistory the ranks. The
-    // popup's "Rank and stat history" sets both, so with it off nothing is saved. The stored collectStats and
+    // popup's "Progress and rankings" sets both, so with it off nothing is saved. The stored collectStats and
     // collectRanking (1.1, no control since) are replaced here; shared/data/data-migrations.js moved a 1.1
     // opt-out onto the switches.
     const settings = {

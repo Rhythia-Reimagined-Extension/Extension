@@ -13,7 +13,7 @@ RhythiaX.ExodusProfileParts.playstyle = function mountProfilePlaystyle(c) {
 // What this part takes from pages/profile.js. The daily history can be replaced after mount (fresh data),
 // so it is read from c each time: c.H, c.DAYS, c.last7, c.FIRST, c.LAST, c.DAY, c.BREAKS and c.MONTHS.
 const {D, U, ac, esc, fmt, sgn, mv, tone, ico, utc, dm, dayName, SPEED, prepare, MODES, MPW, S, OWN, WHOSE,
-  whose, $, addDays, nextMonth, prevMonth, monthName, agg, TREND, momentum, plural, playsIn, morph, onlineOffer} = c;
+  whose, $, addDays, nextMonth, prevMonth, monthName, agg, TREND, plural, playsIn, morph, onlineOffer} = c;
 
 // The status guide: what each momentum status means, with the player's own numbers (momentum() in pages/profile.js).
 const FAQ = [
@@ -130,9 +130,10 @@ function mapTypes() {
 // of Map types in Month in review; "With Rhythia" sits under it and adds the top 100 maps not passed in the game.
 // The scores come from Atlas on this computer and stay in this browser.
 const ATL = {source: atlasSource(), state: 'idle', maps: null, why: ''};
+// Shown in Month in review only, so with that part off Atlas is not asked.
 function atlasSource() {
   const P = RhythiaX.ExodusPrefs;
-  if (!OWN || P?.modules?.atlasLinks !== true) return 'online';
+  if (!OWN || P?.modules?.atlasLinks !== true || P.exodus?.month === false) return 'online';
   const v = P?.exodus?.atlasScores;
   return ['online', 'both', 'game'].includes(v) ? v : 'both';
 }
@@ -298,18 +299,18 @@ function review() {
 
 // How the player has done lately, under Progress (Lock only): momentum with its notes and the 14-day figures in
 // one panel. Month in review and In your game have a tab of their own (month(); pages/profile.js statistics()).
-function lately() {
-  const mo = momentum(), last = c.H.at(-1), ref14 = c.H.length > 14 ? c.H.at(-15) : c.H[0], accMove = last.avgAccuracy - ref14.avgAccuracy;
+function lately(mo) {
+  const last = c.H.at(-1), ref14 = c.H.length > 14 ? c.H.at(-15) : c.H[0], accMove = last.avgAccuracy - ref14.avgAccuracy;
   return `<div class="ps lately">
       <div class="panel mom-panel">
         <div class="mom ${mo.kind}"><span class="mom-ico">${mo.icon}</span>
           <div><small>Momentum · last ${mo.days} days</small><strong>${mo.label}${mo.flags.map(f => `<em>${f}</em>`).join('')}</strong>
             <span class="num">#${fmt(last.globalRank)} now · ${mo.delta ? `${mv(mo.delta)} places` : 'no change'}</span></div>
-          ${mo.ref ? `<button class="faq-btn" type="button" data-faq aria-expanded="false" aria-controls="faq">${ico('info')}Status guide</button>` : ''}</div>
+          <button class="faq-btn" type="button" data-faq aria-expanded="false" aria-controls="faq">${ico('info')}Status guide</button></div>
         ${mo.notes.length ? `<ul class="notes">${mo.notes.map(n => `<li>${n}</li>`).join('')}</ul>` : ''}
         <div class="sigs">
           ${sig('Accuracy · 14 days', `<span class="${tone(accMove)}">${sgn(accMove, 2, ' pp')}</span>`, `${fmt(last.avgAccuracy, 2)}% now`)}
-          ${sig('Plays · 14 days', fmt(mo.plays || 0), `${fmt((mo.plays || 0) / Math.max(1, mo.days), 1)} a day`)}
+          ${sig('Plays · 14 days', fmt(mo.plays || 0), `${fmt((mo.plays || 0) / mo.days, 1)} a day`)}
           ${sig('Maps · 7 days', fmt(c.last7), `about ${fmt(MPW, 1)} a week`)}
         </div>
       </div>

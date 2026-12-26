@@ -1,7 +1,7 @@
 // =============================================
 // Reimagined for Rhythia — Christmas themes
 // =============================================
-// The three themes offered while the Christmas event runs: in the popup (Appearance, the Christmas group of themes)
+// The three themes offered while the Christmas event runs: in the popup (Look, the Christmas group of themes)
 // and as Try Snowing Dark on the event's card (seasonal/christmas/christmas.js). Choosing one adds it to the player's
 // own themes of the looks given (the popup: both, shared/exodus-themes.js and shared/classic-themes.js; the card: the
 // page's look) and uses it in the look it was picked in, so from then on it is an ordinary own theme: it can be edited

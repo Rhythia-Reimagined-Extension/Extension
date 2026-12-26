@@ -479,6 +479,25 @@ html[data-rhythiax-own-theme] body[data-rhythiax-theme] .rhythiax-hv2 {
   color: var(--rhythiax-text-strong, #fff);
 }
 
+.rhythiax-story-rest:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rhythiax-story-more {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--rhythiax-accent, #c084fc);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.rhythiax-story-more:hover { text-decoration: underline; }
+
 .rhythiax-story-lead {
   font-weight: 700;
   color: var(--rhythiax-text-strong, #fff);

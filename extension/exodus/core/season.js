@@ -228,7 +228,8 @@ RhythiaX.ExodusSeason = (function () {
   }
 
   function start(shadowRoot) {
-    if (root) return;
+    // Outside an event its files are not loaded (engines.js).
+    if (root || !RhythiaX.Christmas) return;
     root = shadowRoot;
     xm = RhythiaX.Christmas.start({
       back: exo, front: exo, styles: () => root,

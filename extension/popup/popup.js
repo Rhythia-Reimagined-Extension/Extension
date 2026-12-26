@@ -21,10 +21,10 @@
   const EXODUS_CACHES = ['rhythiaxExodusHome', 'rhythiaxExodusBoard'];
   // Exodus keeps each saved profile, page and player history under its own key (exodus/core/data.js).
   const EXODUS_CACHE_PREFIXES = ['rhythiaxExodusSnap:', 'rhythiaxExodusHist:', 'rhythiaxExodusPage:'];
-  const STORE_KEYS = ['rhythiaxTheme', 'rhythiaxPopupSize', 'rhythiaxPopupLayout', 'rhythiaxMapKindsOffline', 'rhythiaxModules', 'rhythiaxModuleOptions',
+  const STORE_KEYS = ['rhythiaxTheme', 'rhythiaxPopupSize', 'rhythiaxMapKindsOffline', 'rhythiaxModules', 'rhythiaxModuleOptions',
     'rhythiaxDataSettings', 'rhythiax_connection_logs', 'rhythiaxExodus', 'rhythiaxExodusStyle', X.EXODUS_KEY, X.COMPANION_KEY, TH.LIST_KEY, TH.ACTIVE_KEY, CT.LIST_KEY, CT.ACTIVE_KEY,
     ...RhythiaX.Season.STORE_KEYS];
-  // The event running now (seasonal/season.js): its tab and its themes show only while it runs.
+  // The event running now (seasonal/season.js): its section and its themes show only while it runs.
   const season = () => RhythiaX.Season.current(store);
   // A development install (loaded from a folder) also shows the settings marked dev (the Christmas preview); any
   // install shows one while it is on, so a preview left on can always be turned off.
@@ -38,17 +38,16 @@
   let store = {};
   let V = {};
   let look = 'classic';
-  // The popup opens on the tab it was closed on (kept in this browser only).
-  const TAB_KEY = 'rhythiaxPopupTab';
-  let tab = 'features';
-  try { const t = localStorage.getItem(TAB_KEY); if (t && document.querySelector(`#tabs [data-tab="${CSS.escape(t)}"]`)) tab = t; } catch (_) {}
-  // The Sections layout opens on the section it was closed on, the same way; '' is every section folded.
+  // The popup opens on the section it was closed on (kept in this browser only); '' is every section folded.
   const SECTION_KEY = 'rhythiaxPopupSection';
   let section = 'look';
-  try { section = localStorage.getItem(SECTION_KEY) ?? section; } catch (_) {}
-  // Opened as a browser tab (popup.html?tab=data, see pickFile): that tab (or section) first, the panel centred on the page.
+  try {
+    section = localStorage.getItem(SECTION_KEY) ?? section;
+    localStorage.removeItem('rhythiaxPopupTab'); // the popup's tabs, until 1.8.4
+  } catch (_) {}
+  // Opened as a browser tab (popup.html?tab=data, see pickFile): that section first, the panel centred on the page.
   const PAGE_TAB = new URLSearchParams(location.search).get('tab');
-  if ([...document.querySelectorAll('#tabs [data-tab]')].some(b => b.dataset.tab === PAGE_TAB)) { tab = PAGE_TAB; section = PAGE_TAB; document.body.dataset.page = 'tab'; }
+  if (PAGE_TAB) { section = PAGE_TAB; document.body.dataset.page = 'tab'; }
   let logs = [];
   // Set while the background cannot use stored history and refuses history writes: 'damaged' (Repair can set the
   // damaged entries aside) or 'locked' (stored by a version this one does not know). Only the history settings
@@ -64,15 +63,14 @@
     device: '<rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/>',
     both: '<rect x="2" y="8" width="8" height="13" rx="1.5"/><path d="M14 17h5.5a3.5 3.5 0 0 0 .4-7A5 5 0 0 0 10.6 9"/>',
     pencil: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
-    // The Data tab: one for each kind of saved data, the backup and the reset.
+    // The Data section: one for each kind of saved data, the backup and the reset.
     history: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     pages: '<path d="M7 3h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
     themes: '<path d="M12 3a9 9 0 0 0 0 18c1.1 0 1.8-.8 1.8-1.8 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-1 .8-1.8 1.8-1.8H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7.5" r="1"/>',
     visits: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
     save: '<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>',
-    load: '<path d="M12 21V9M7 14l5-5 5 5M5 3h14"/>',
     reset: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
-    // The sections of the Sections layout, and the arrow of a section's head.
+    // The sections, and the arrow of a section's head.
     look: '<circle cx="12" cy="12" r="9"/><circle cx="8.5" cy="10" r="1.2"/><circle cx="12" cy="7.5" r="1.2"/><circle cx="15.5" cy="10" r="1.2"/>',
     tree: '<path d="M12 3l6 9h-3l4 6H5l4-6H6z"/><path d="M12 18v3"/>',
     user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
@@ -179,7 +177,6 @@
     // A built-in theme replaces an own theme of the look in use.
     if (key === 'theme') next = { rhythiaxTheme: value, [OWN().ACTIVE_KEY]: '' };
     else if (key === 'popupSize') next = { rhythiaxPopupSize: value };
-    else if (key === 'popupLayout') next = { rhythiaxPopupLayout: value };
     else if (key === 'mapKindsOffline') next = { rhythiaxMapKindsOffline: value === true };
     else if (key === 'seasonPreview') next = { rhythiaxSeasonPreview: value === true ? 'christmas' : '' };
     else if (head === 'christmas') {
@@ -343,17 +340,16 @@
   // A setting with `when` shows only while that setting has that value and shows itself (the companion's options go with
   // Christmas effects).
   const fits = s => s.looks.includes(look) && (!s.dev || dev || V[s.key] === true) && (!s.when || (V[s.when[0]] === s.when[1] && fits(X.find(s.when[0]))));
-  // Settings other settings show or hide (when), a module's options too: changing one draws the tab again.
+  // Settings other settings show or hide (when), a module's options too: changing one draws the popup again.
   const shapes = key => { let hit = false; X.walk(X.SETTINGS, s => { hit = hit || s.when?.[0] === key; }); return hit; };
-  // ─── The Sections layout ───
   // The popup's parts as sections, one open at a time with its own scroll; their heads stay where they are and say
-  // what is set. Fewer settings than Tabs: the ones in HIDE stay saved and keep working, and Tabs shows them (Popup
-  // layout). A few are drawn together: Snow on panels under Snow, the festive title with the supporters' banners,
+  // what is set. A feature's options are folded under its Options button, and a section's `more` in a last row of its
+  // own. A few settings are drawn together: Snow on panels under Snow, the festive title with the supporters' banners,
   // Easter eggs' How often in one choice with Off, the companion's switch as None among the companions and its sounds
   // as the volume (all the way down is off).
-  const sectionsOn = () => V.popupLayout !== 'tabs';
   const SECTIONS = [
-    { id: 'look', name: 'Look', icon: 'look', keys: ['theme', 'exodus.style', 'exodus.lineWidth', 'exodus.font', 'exodus.scoresView', 'options.scoreCards.playerView', 'exodus.homeVideo', 'popupLayout'] },
+    { id: 'look', name: 'Look', icon: 'look', keys: ['theme', 'exodus.style', 'exodus.scoresView', 'options.scoreCards.playerView'],
+      more: ['exodus.lineWidth', 'exodus.font', 'exodus.homeVideo', 'options.appearance.dateFormat', 'popupSize'] },
     { id: 'christmas', name: 'Christmas', icon: 'tree', event: 'christmas', keys: ['christmas.on', 'christmas.snow', 'christmas.scene', 'christmas.lights', 'christmas.decor',
       'christmas.supporters', 'christmas.click', '|Companion', 'companion.pet', 'companion.lacunaLook', 'companion.catPose', 'companion.volume'] },
     { id: 'profiles', name: 'Profiles', icon: 'user', keys: ['modules.playerCompare', 'modules.statHistory', 'modules.titleProgression', 'modules.advancedStats', 'modules.friendsList'] },
@@ -362,14 +358,11 @@
     { id: 'extras', name: 'Extras', icon: 'spark', keys: ['modules.easterEggs', 'atlasBridge', 'seasonPreview'] },
     { id: 'data', name: 'Data', icon: 'db', keys: ['data.syncMode', 'mapKindsOffline', 'data.telemetryEnabled', 'storage', 'backup', 'reset'] },
   ];
-  // Options of a module the Sections layout leaves out (Scores view moves to Look as its own row).
-  const HIDE = new Set(['options.titleProgression.showProgression', 'options.titleProgression.showHistory', 'options.advancedStats.playstyleTab',
-    'options.advancedStats.scoutingSummary', 'options.scoreCards.modDisplay',
-    'options.scoreCards.cardBackgrounds', 'options.scoreCards.playerView', 'exodus.chart', 'data.inlineRankingReference', 'options.easterEggs.frequency']);
-  // The companions and their sounds show with Christmas effects whether the companion is on or not: None is one of them.
-  // Their sounds show once one is chosen.
-  const shown = s => (sectionsOn() && (s.key === 'companion.pet' || s.key === 'companion.volume')
-    ? s.looks.includes(look) && fits(X.find('modules.companion')) && (s.key === 'companion.pet' || V['modules.companion'] === true) : fits(s));
+  // The row whose options are open, kept over a redraw.
+  let optionsOf = '';
+  // The companions show with Christmas effects whether the companion is on or not: None is one of them.
+  const shown = s => fits(s.key === 'companion.pet' ? X.find('modules.companion') : s);
+  const eventGone = id => Boolean(RhythiaX.Season.event(id)) && season() !== id;
 
   // Controls that take the full width under their title instead of sitting on the right.
   const BLOCK = ['tiles', 'themes', 'dates', 'checks', 'source', 'scene', 'decor', 'pets', 'looks', 'fonts'];
@@ -418,16 +411,15 @@
     if (s.type === 'checks') return `<div class="cks two" role="group" aria-label="${label}">${s.options.map(([k, l]) => checkbox(s.key, k, l, v.includes(k))).join('')}</div>`;
     // The companion chosen, moving (click it to play), and a tile with a still drawing of each one.
     if (s.type === 'pets') {
-      const none = sectionsOn(), on = !none || V['modules.companion'] === true;
+      const on = V['modules.companion'] === true;
       const tiles = s.options.map(([k, l, what]) => pressed(k, `<i class="pet-pv" data-pet-pv="${k}"></i><span><b>${esc(l)}</b><small>${esc(what)}</small></span>`, 'tile pet'));
-      if (none) tiles.push(`<button type="button" class="tile pet" aria-pressed="${!on}" data-pet-none><i class="pet-pv pet-none"></i><span><b>None</b><small>No companion</small></span></button>`);
+      tiles.push(`<button type="button" class="tile pet" aria-pressed="${!on}" data-pet-none><i class="pet-pv pet-none"></i><span><b>None</b><small>No companion</small></span></button>`);
       return (on ? `<div class="pet-stage" data-pet-stage><span class="pet-say"></span><span class="pet-hint">Click to play</span>
       <button class="btn mini pet-home" type="button" data-act="pet-home" title="Back beside the profile picture, in both looks">Reset position</button></div>` : '')
         + `<div class="tiles n${tiles.length}" role="group" aria-label="${label}">${(on ? tiles : tiles.map(t => t.replace(/aria-pressed="true"(?![^>]*data-pet-none)/, 'aria-pressed="false"'))).join('')}</div>`;
     }
     // A still drawing of each look of one companion (s.pet), with that look as its option.
     if (s.type === 'looks') return `<div class="tiles n4" role="group" aria-label="${label}">${s.options.map(([k, l, what]) => pressed(k, `<i class="pet-pv" data-pet-pv="${s.pet}" data-pet-opt="${s.key.slice(10)}" data-pet-val="${k}"></i><span><b>${esc(l)}</b><small>${esc(what)}</small></span>`, 'tile pet')).join('')}</div>`;
-    if (s.type === 'range') return `<label class="range"><input type="range" min="${s.min}" max="${s.max}" step="5" value="${v}" data-range="${s.key}" aria-label="${label}"><output>${v}%</output></label>`;
     return '';
   }
 
@@ -489,7 +481,7 @@
     } else if (v !== id && await set('christmas.decor', id)) render(false);
   }
 
-  // Built-in, Christmas and own themes as groups, one shown at a time. A fresh draw of the tab opens the group whose
+  // Built-in, Christmas and own themes as groups, one shown at a time. A fresh draw opens the group whose
   // tile is pressed (a Christmas theme's own copy is pressed in Christmas first); a redraw keeps the group picked.
   let themeGroup = '';
   function themeGroups(groups) {
@@ -584,25 +576,33 @@
       + (shows.length ? `<div class="opt"><span class="opt-l">Show</span><div class="cks ${shows.length > 2 ? 'two' : ''}">${shows.map(k => checkbox(k.key, '', k.title, V[k.key] === true)).join('')}</div></div>` : '');
   }
 
-  // What is saved in this browser, by kind: a bar split by size, then a row for each kind with its icon, what it
-  // holds, its size and a way to clear it. Filled by loadStorageStats().
+  // A row's button that unfolds what is under it, and that part.
+  const foldButton = (key, open, label = 'Options') => `<button class="opts-btn" type="button" data-opts="${key}" aria-expanded="${open}">${label}${svg('chev')}</button>`;
+  const folded = (open, html) => `<div class="subs ${open ? 'open' : ''}"><div><div class="opts">${html}</div></div></div>`;
+  function moreItem(id, kids, i) {
+    const key = `${id}.more`, open = optionsOf === key;
+    return `<div class="item" style="--i:${i}" data-key="${key}"><div class="mod"><span class="tx"><b>More</b><small>${kids.map(k => esc(k.title)).join(', ')}</small></span>${foldButton(key, open)}</div>
+      ${folded(open, options(kids))}</div>`;
+  }
+
+  // What is saved in this browser: the total and a bar split by size; under Details a row for each kind with its
+  // icon, what it holds, its size and a way to clear it. Filled by loadStorageStats().
   function storageCard(i) {
-    return `<div class="item" style="--i:${i}" data-key="storage"><div class="store">
-        <div class="kv"><span class="k">Saved in this browser</span><span class="v" id="storeTotal">…</span></div>
-        <div class="split" id="storeSplit" aria-hidden="true"></div>
-        <div class="srows" id="storeRows"><p class="sub-l">Counting…</p></div>
-      </div></div>`;
+    const open = optionsOf === 'storage';
+    return `<div class="item" style="--i:${i}" data-key="storage"><div class="mod"><span class="tx"><b>Saved in this browser</b></span>${foldButton('storage', open, 'Details')}<span id="storeTotal">…</span></div>
+      <div class="split" id="storeSplit" aria-hidden="true"></div>
+      ${folded(open, '<div class="srows" id="storeRows"><p class="sub-l">Counting…</p></div>')}</div>`;
   }
 
   function backupCard(i) {
     return `<div class="item" style="--i:${i}" data-key="backup">
-      <div class="mod"><span class="s-ico">${svg('save')}</span><span class="tx"><b>Settings and themes</b><small>Both looks in one file, to move them to another browser or computer. History is not in it.</small></span></div>
-      <div class="block acts">${['export', 'import'].map(a => `<button class="btn" type="button" data-act="${a}">${svg(a === 'export' ? 'save' : 'load')}${a === 'export' ? 'Save to a file' : 'Load a file'}</button>`).join('')}</div>
+      <div class="mod"><span class="s-ico">${svg('save')}</span><span class="tx"><b>Settings and themes</b><small>In one file, without history.</small></span>
+      <button class="btn mini" type="button" data-act="export">Save</button><button class="btn mini" type="button" data-act="import">Load</button></div>
       <input type="file" id="importFile" accept=".json,application/json" hidden></div>`;
   }
 
   function resetCard(i) {
-    return `<div class="item" style="--i:${i}" data-key="reset"><div class="mod"><span class="s-ico">${svg('reset')}</span><span class="tx"><b>Reset settings</b><small>Every setting back to its default. Own themes, history and the online history choice stay.</small></span>
+    return `<div class="item" style="--i:${i}" data-key="reset"><div class="mod"><span class="s-ico">${svg('reset')}</span><span class="tx"><b>Reset settings</b><small>Own themes and history stay.</small></span>
       <button class="btn mini danger" type="button" data-act="reset"${dataLock ? LOCKED : ''}>Reset</button></div></div>`;
   }
 
@@ -612,10 +612,8 @@
     const sw = X.find('modules.atlasLinks'), on = V['modules.atlasLinks'] === true;
     return `<div class="item ${on ? '' : 'off'}" style="--i:${i}" data-key="atlasBridge">
       <div class="mod"><span class="tx"><b>Atlas</b><small>${esc(sw.desc)}</small></span>${control(sw)}</div>
-      <div class="subs ${on ? 'open' : ''}"><div><div class="opts">
-        <div class="opt inline"><span class="opt-l">Connection<small id="atlasNote">…</small></span><span class="opt-acts" id="atlasAct"></span></div>
-        <div id="atlasOpts"></div>
-      </div></div></div></div>`;
+      ${folded(on, `<div class="opt inline"><span class="opt-l">Connection<small id="atlasNote">…</small></span><span class="opt-acts" id="atlasAct"></span></div>
+        <div id="atlasOpts"></div>`)}</div>`;
   }
 
   let atlasPoll = null;
@@ -669,26 +667,25 @@
     if (s.type === 'storage') return storageCard(i);
     if (s.type === 'backup') return backupCard(i);
     if (s.type === 'reset') return resetCard(i);
-    const sec = sectionsOn();
-    const kids = (s.children || []).filter(k => fits(k) && !(sec && HIDE.has(k.key)));
-    if (sec && s.key === 'christmas.snow' && fits(X.find('christmas.settle'))) kids.push({ ...X.find('christmas.settle'), title: 'On the panels and lines' });
-    if (sec && s.key === 'modules.easterEggs') return eggItem(s, i);
-    if (sec && s.key === 'companion.volume') return volumeItem(s, i);
+    if (s.key === 'modules.easterEggs') return eggItem(s, i);
+    if (s.key === 'companion.volume') return volumeItem(s, i);
+    const kids = (s.children || []).filter(fits);
+    if (s.key === 'christmas.snow' && fits(X.find('christmas.settle'))) kids.push(X.find('christmas.settle'));
     const block = BLOCK.includes(s.type);
-    let title = s.title, desc = s.desc || '';
-    if (s.key === 'exodus.pages') desc = `${V[s.key].length} of ${s.options.length} on. ${desc}`;
-    if (sec && s.key === 'christmas.supporters') { title = 'Christmas extras for players'; desc = look === 'exodus' ? 'Supporters’ Christmas banners and the festive title.' : desc; }
-    const head = `<div class="mod"><span class="tx"><b>${esc(title)}</b>${desc ? `<small>${esc(desc)}</small>` : ''}</span>${block ? '' : control(s)}</div>`;
+    // One switch for both: the supporters' banners and Exodus' festive title.
+    const desc = s.key === 'christmas.supporters' && look === 'exodus' ? 'Supporters’ Christmas banners and the festive title.' : s.desc;
+    const folds = s.type === 'switch' && kids.length > 0, open = V[s.key] && (!folds || optionsOf === s.key);
+    const head = `<div class="mod"><span class="tx"><b>${esc(s.title)}</b>${desc ? `<small>${esc(desc)}</small>` : ''}</span>${folds ? foldButton(s.key, open) : ''}${block ? '' : control(s)}</div>`;
     const note = s.notes ? `<p class="note" data-note="${s.key}">${syncNote(s)}</p>` : '';
     const off = s.type === 'switch' && !V[s.key];
     return `<div class="item ${off ? 'off' : ''}" style="--i:${i}" data-key="${s.key}">
       ${head}
       ${block ? `<div class="block">${control(s)}${note}</div>` : ''}
-      ${kids.length ? `<div class="subs ${V[s.key] ? 'open' : ''}"><div><div class="opts">${options(kids)}</div></div></div>` : ''}
+      ${kids.length ? folded(open, options(kids)) : ''}
     </div>`;
   }
 
-  // Sections layout: Easter eggs as one choice (Off is the module off), the companion's sounds as a volume.
+  // Easter eggs as one choice (Off is the module off), the companion's sounds as a volume.
   const EGGS = [['off', 'Off'], ['rare', 'Rare'], ['normal', 'Normal'], ['frequent', 'Often']];
   function eggItem(s, i) {
     const v = V['modules.easterEggs'] ? V['options.easterEggs.frequency'] : 'off';
@@ -708,16 +705,19 @@
       <label class="range"><input type="range" min="${s.min}" max="${s.max}" step="5" value="${v}" data-range="${s.key}" aria-label="Sound volume"><output>${v}%</output></label></div></div>`;
   }
 
-  function renderSections(animate) {
+  function render(animate = true) {
+    if (animate) themeGroup = '';
     // Each section keeps its own place in its scroll across a redraw.
     const scrolls = new Map([...body.querySelectorAll('.pr-sec')].map(x => [x.dataset.sec, x.querySelector('.pr-in').scrollTop]));
     let i = 0;
-    const parts = SECTIONS.filter(sec => !(sec.event && eventTabGone(sec.event))).map(sec => {
+    const parts = SECTIONS.filter(sec => !(sec.event && eventGone(sec.event))).map(sec => {
       const rows = sec.keys.map(k => {
         if (k[0] === '|') return k;
         const s = X.find(k);
         return s && shown(s) && !s.hidden && !(s.inCard && s.key !== 'atlasBridge') ? item(s, animate ? i++ : 0) : '';
       }).filter(Boolean);
+      const more = (sec.more || []).map(k => X.find(k)).filter(fits);
+      if (more.length) rows.push(moreItem(sec.id, more, animate ? i++ : 0));
       // A heading of a group (Companion) shows only with something under it.
       const html = rows.map((r, n) => (r[0] === '|' ? (rows[n + 1] && rows[n + 1][0] !== '|' ? `<h4 class="pr-sub">${esc(r.slice(1))}</h4>` : '') : r)).join('');
       return rows.some(r => r[0] !== '|') ? { ...sec, html } : null;
@@ -750,16 +750,27 @@
     });
     sectionOpened();
   }
-  // Each head says what its section has set: the choices picked in it (up to three) and how many of its switches are on.
+  // A row's options: one row's at a time.
+  function toggleOptions(key) {
+    optionsOf = optionsOf === key ? '' : key;
+    body.querySelectorAll('[data-opts]').forEach(b => {
+      const on = b.dataset.opts === optionsOf;
+      b.setAttribute('aria-expanded', String(on));
+      b.closest('.item').querySelector(':scope > .subs').classList.toggle('open', on);
+    });
+  }
+  // Options opened low in a section are scrolled into view once they are unfolded.
+  body.addEventListener('transitionend', e => {
+    if (e.target.matches('.subs.open')) e.target.closest('.item').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  });
+  // Each head says how its section is set: the theme, where history comes from, or which of its switches are off.
   function summaries() {
     body.querySelectorAll('.pr-sec').forEach(sec => {
-      const parts = [], sw = [...sec.querySelectorAll('.items > .item > .mod > .sw')];
-      sec.querySelectorAll('.items > .item').forEach(it => {
-        const p = it.querySelector('.seg:not(.theme-groups):not(.xm-modes) button[aria-pressed="true"], .tile[aria-pressed="true"]');
-        if (p && parts.length < 3) parts.push((p.querySelector('span b') || p).textContent.trim());
-      });
-      if (sw.length) parts.push(`${sw.filter(b => b.getAttribute('aria-checked') === 'true').length} of ${sw.length} on`);
-      sec.querySelector('.pr-head small').textContent = parts.join(' · ');
+      const id = sec.dataset.sec, boxes = [...sec.querySelectorAll('.items > .item > .mod > .sw, .items > .item > .block .ck')];
+      const off = boxes.filter(b => b.getAttribute('aria-checked') !== 'true').length;
+      sec.querySelector('.pr-head small').textContent = id === 'look' || id === 'data' ? sec.querySelector('.tile[aria-pressed="true"] span b')?.textContent || ''
+        : id === 'christmas' ? (V['christmas.on'] ? 'On' : 'Off')
+          : id === 'extras' ? '' : !off ? 'All on' : off === boxes.length ? 'All off' : `${off} off`;
     });
   }
   // The search: while it has words, every section with a setting that has them, those settings only, in one list.
@@ -770,7 +781,13 @@
     let any = false;
     body.querySelectorAll('.pr-sec').forEach(sec => {
       let hit = false;
-      sec.querySelectorAll('.items > .item').forEach(it => { const h = !q || it.textContent.toLowerCase().includes(q); it.hidden = !h; hit = hit || h; });
+      sec.querySelectorAll('.items > .item').forEach(it => {
+        const h = !q || it.textContent.toLowerCase().includes(q);
+        it.hidden = !h;
+        // Words found in its options open them while the search lasts.
+        it.classList.toggle('found', Boolean(q) && Boolean(it.querySelector(':scope > .subs')?.textContent.toLowerCase().includes(q)));
+        hit = hit || h;
+      });
       sec.querySelectorAll('.items > .pr-sub').forEach(h => { h.hidden = Boolean(q); });
       sec.hidden = Boolean(q) && !hit;
       any = any || hit;
@@ -788,54 +805,8 @@
   searchInput.addEventListener('input', filterSections);
   searchInput.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); toggleSearch(false); } });
 
-  // An event's tab (christmas) shows only while that event runs.
-  const eventTabGone = id => Boolean(RhythiaX.Season.event(id)) && season() !== id;
-
-  function render(animate = true) {
-    // The event ended while the popup was open: back to Features before anything of the event is drawn.
-    if (eventTabGone(tab)) tab = 'features';
-    if (animate) themeGroup = '';
-    if (sectionsOn()) { renderSections(animate); return; }
-    const items = X.SETTINGS.filter(s => s.tab === tab && fits(s) && !s.inCard && !s.hidden);
-    const groups = [...new Set(items.map(s => s.group))];
-    let i = 0;
-    const scroll = body.scrollTop;
-    // A tab of three or more sections starts with their names in a row that stays at the top (markJump()).
-    const jump = groups.length > 2 ? `<nav class="jump" aria-label="Sections">${groups.map((g, n) => `<button type="button" data-jump="${n}">${esc(g)}</button>`).join('')}</nav>` : '';
-    body.innerHTML = jump + groups.map(g => `<section class="group"><h3>${esc(g)}</h3><div class="items">${items.filter(s => s.group === g).map(s => item(s, animate ? i++ : 0)).join('')}</div></section>`).join('');
-    if (!animate) { body.querySelectorAll('.item').forEach(r => { r.style.animation = 'none'; }); body.scrollTop = scroll; }
-    markJump();
-    if (tab === 'data') loadStorageStats();
-    if (tab === 'features') loadAtlas();
-    mountPets();
-    paintChrome();
-  }
-
-  // The section row: the section at the top of the list is marked (the last one once the list is scrolled to its
-  // end) and kept in view in the row; a click scrolls its section up under the row.
-  const glide = () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
-  function markJump() {
-    const nav = body.querySelector('.jump');
-    if (!nav) return;
-    const line = nav.getBoundingClientRect().bottom + 12, groups = [...body.querySelectorAll('.group')];
-    let at = 0;
-    groups.forEach((g, n) => { if (g.getBoundingClientRect().top <= line) at = n; });
-    if (body.scrollTop + body.clientHeight >= body.scrollHeight - 2) at = groups.length - 1;
-    nav.querySelectorAll('button').forEach((b, n) => {
-      if ((b.getAttribute('aria-current') === 'true') === (n === at)) return;
-      b.setAttribute('aria-current', String(n === at));
-      if (n === at) nav.scrollTo({ left: b.offsetLeft - (nav.clientWidth - b.offsetWidth) / 2, behavior: glide() });
-    });
-  }
-  function jumpTo(n) {
-    const g = body.querySelectorAll('.group')[n], nav = body.querySelector('.jump');
-    if (!g || !nav) return;
-    body.scrollTo({ top: body.scrollTop + g.getBoundingClientRect().top - nav.getBoundingClientRect().bottom - 4, behavior: glide() });
-  }
-  body.addEventListener('scroll', markJump, { passive: true });
-
   // ─── Companion previews (companions/) ───
-  // Drawn after each render of the Christmas tab and taken down before the next one. The tiles hold still
+  // Drawn after each render of the Christmas section and taken down before the next one. The tiles hold still
   // drawings; the stage shows the chosen companion moving, and plays with it on a click.
   let pets = [];
   function mountPets() {
@@ -885,39 +856,16 @@
     ownPainted = Object.keys(tokens);
     root.dataset.size = V.popupSize || 'default';
     root.dataset.look = look;
-    const sec = sectionsOn();
-    root.dataset.layout = sec ? 'sections' : 'tabs';
-    document.getElementById('tabs').hidden = sec;
-    document.getElementById('find').hidden = !sec;
-    if (!sec && root.classList.contains('finding')) toggleSearch(false);
-    if (sec) summaries();
+    summaries();
     document.querySelectorAll('#look [data-look]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.look === look)));
     document.getElementById('lookBadge').hidden = look !== 'exodus';
     // The history source cannot be chosen while history is locked; the readiness notice shows instead.
     document.getElementById('consentAlert').hidden = hasCommunityConsent() || Boolean(dataLock);
-    document.querySelectorAll('#tabs [data-tab]').forEach(b => { if (RhythiaX.Season.event(b.dataset.tab)) b.hidden = eventTabGone(b.dataset.tab); });
-    document.querySelectorAll('#tabs [data-tab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
-    if (!sec) ink();
   }
 
-  function ink() {
-    const b = document.querySelector(`#tabs [data-tab="${tab}"]`), el = document.getElementById('ink');
-    if (!b || !b.offsetWidth) return;
-    // Classic underlines the whole tab, Exodus only its label: 22 px in from each side of the three equal tabs, under
-    // the label itself while an event's fourth tab makes them as wide as their labels.
-    let inset = 0;
-    if (look === 'exodus' && document.querySelector('#tabs [data-tab="christmas"]:not([hidden])')) {
-      const text = document.createRange();
-      text.selectNodeContents(b);
-      inset = Math.max(0, (b.offsetWidth - text.getBoundingClientRect().width) / 2);
-    } else if (look === 'exodus') inset = 22;
-    el.style.left = `${b.offsetLeft + inset}px`;
-    el.style.width = `${b.offsetWidth - inset * 2}px`;
-  }
-
-  function swap(fn) {
+  function swap() {
     body.classList.add('leaving');
-    setTimeout(() => { body.classList.remove('leaving'); fn(); render(); body.scrollTop = 0; }, 150);
+    setTimeout(() => { body.classList.remove('leaving'); render(); }, 150);
   }
 
   let toastT = 0;
@@ -938,15 +886,7 @@
     buttons.forEach(b => { b.disabled = false; });
     if (!saved) return;
     toast(next === 'exodus' ? 'Exodus is on.' : 'Classic is on.');
-    swap(() => {});
-  }
-
-  function setTab(next) {
-    if (next === tab) return;
-    tab = next;
-    try { localStorage.setItem(TAB_KEY, next); } catch (_) {}
-    paintChrome();
-    swap(() => {});
+    swap();
   }
 
   async function onControl(t) {
@@ -957,12 +897,17 @@
       const next = !V[key];
       t.setAttribute('aria-checked', String(next));
       const card = t.closest('.item');
-      if (card && !t.closest('.opts')) { card.querySelector(':scope > .subs')?.classList.toggle('open', next); card.classList.toggle('off', !next); }
+      if (card && !t.closest('.opts')) {
+        card.classList.toggle('off', !next);
+        // Folded options open with their button; switched off, their feature takes them along.
+        if (!card.querySelector('[data-opts]')) card.querySelector(':scope > .subs')?.classList.toggle('open', next);
+        else if (!next && optionsOf === key) toggleOptions(key);
+      }
       if (!await set(key, next)) return;
-      if (sectionsOn() && key === 'christmas.supporters' && !await set('christmas.title', next)) return;
+      if (key === 'christmas.supporters' && !await set('christmas.title', next)) return;
       // The Atlas card's link with Atlas depends on this switch: drawn again at once, not on the next render.
       if (key === 'modules.atlasLinks') loadAtlas();
-      // Settings shown only with this one on, and the Christmas tab of the preview, come and go with it.
+      // Settings shown only with this one on, and the Christmas section of the preview, come and go with it.
       if (shapes(key) || key === 'seasonPreview' || key.startsWith('companion.')) render(false);
     } else if (['pills', 'tiles', 'themes', 'dates', 'source', 'scene', 'pets', 'looks', 'fonts'].includes(s.type)) {
       const group = t.parentElement.querySelectorAll('button');
@@ -978,7 +923,6 @@
       const note = body.querySelector(`[data-note="${key}"]`);
       if (note) note.innerHTML = syncNote(s);
       // A built-in theme in place of an own one brings back the built-in Exodus style (write(), readAll()).
-      if (key === 'popupLayout') { swap(() => {}); return; }
       if (shapes(key) || key === 'data.syncMode' || key.startsWith('companion.') || V['exodus.style'] !== style) render(false);
     } else if (s.type === 'checks') {
       const on = V[key].includes(t.dataset.val);
@@ -994,13 +938,12 @@
     const t = e.target.closest('button');
     if (!t || t.disabled || root.inert) return;
     if (t.dataset.look) return setLook(t.dataset.look);
-    if (t.dataset.tab) return setTab(t.dataset.tab);
-    if (t.dataset.jump) return jumpTo(+t.dataset.jump);
     if (t.dataset.secHead) return openSection(t.dataset.secHead === section ? '' : t.dataset.secHead);
+    if (t.dataset.opts) return toggleOptions(t.dataset.opts);
     if (t.id === 'find') return toggleSearch(!root.classList.contains('finding'));
     if (t.dataset.egg) return onEggs(t);
     if ('petNone' in t.dataset) return set('modules.companion', false).then(ok => ok && render(false));
-    if (t.dataset.go) return sectionsOn() ? openSection(t.dataset.go) : setTab(t.dataset.go);
+    if (t.dataset.go) return openSection(t.dataset.go);
     if (t.dataset.act === 'repair') return repairData(t);
     if (t.dataset.act === 'clear') return clearCache();
     if (t.dataset.act === 'clear-pages') return clearPages();
@@ -1031,12 +974,9 @@
     const r = e.target.closest?.('[data-range]');
     if (!r || root.inert) return;
     const n = Number(r.value);
-    if (sectionsOn() && r.dataset.range === 'companion.volume') {
-      if (!await set('companion.sound', n > 0)) return;
-      RhythiaX.PetSounds.setEnabled(n > 0);
-      if (!n) return;
-    }
-    if (await set(r.dataset.range, n)) RhythiaX.PetSounds.play('cubePick');
+    if (!await set('companion.sound', n > 0)) return;
+    RhythiaX.PetSounds.setEnabled(n > 0);
+    if (n && await set(r.dataset.range, n)) RhythiaX.PetSounds.play('cubePick');
   });
 
   // ─── Storage ───
@@ -1137,7 +1077,7 @@
   // through the same checks as the popup's own controls and the theme editors (shared/*-themes.js normalize), so a
   // file can only hold values the extension could have saved itself; history and the online history choice are left out.
   const BACKUP = 'Reimagined for Rhythia';
-  const BACKUP_KEYS = ['rhythiaxTheme', 'rhythiaxPopupSize', 'rhythiaxPopupLayout', 'rhythiaxMapKindsOffline', 'rhythiaxModules', 'rhythiaxModuleOptions', 'rhythiaxExodus', 'rhythiaxExodusStyle',
+  const BACKUP_KEYS = ['rhythiaxTheme', 'rhythiaxPopupSize', 'rhythiaxMapKindsOffline', 'rhythiaxModules', 'rhythiaxModuleOptions', 'rhythiaxExodus', 'rhythiaxExodusStyle',
     X.EXODUS_KEY, X.CHRISTMAS_KEY, X.COMPANION_KEY, TH.LIST_KEY, TH.ACTIVE_KEY, CT.LIST_KEY, CT.ACTIVE_KEY];
   const imageKeys = got => [...TH.list(got).filter(t => t.image).map(t => TH.imageKey(t.id)), ...CT.list(got).map(t => CT.imageKey(t.id))];
 
@@ -1189,7 +1129,8 @@
     try { data = JSON.parse(await file.text()); } catch (_) {}
     if (data?.app !== BACKUP || data.kind !== 'settings' || !data.settings || typeof data.settings !== 'object') { toast('This file is not a Reimagined settings file.'); return; }
     if (!confirm('Load the settings and themes from this file?\n\nYour settings are replaced, and the own themes in it are added to yours. History and your online history choice stay as they are.')) return;
-    const src = data.settings, images = data.images && typeof data.images === 'object' ? data.images : {};
+    // Settings only, so a file from an older version is read in today's format.
+    const src = data.settings, from = RhythiaX.upgradePreferences(src), images = data.images && typeof data.images === 'object' ? data.images : {};
     try {
       // Everything the file changes is worked out first and saved in one write, so open tabs redraw once, not for
       // each setting. Own themes in use are put aside in both looks, so the file's style is not written into one of
@@ -1202,7 +1143,7 @@
       X.walk(X.SETTINGS, s => { if ('default' in s && !s.key.startsWith('data.') && !s.dev) order.push(s); });
       order.sort((a, b) => (b.key === 'theme') - (a.key === 'theme'));
       for (const s of order) {
-        const v = allowed(s, X.read(src, s.key));
+        const v = allowed(s, X.read(from, s.key));
         if (v !== undefined) add(patchFor(vals, s.key, v));
       }
       if (typeof src.rhythiaxExodus === 'boolean') add(patchFor(vals, 'look', src.rhythiaxExodus ? 'exodus' : 'classic'));
@@ -1274,7 +1215,7 @@
       modules.rankingHistory = modules.statHistory;
       Object.assign(options.scoreCards, { showModIcons: true, showModText: false, dateFormat: options.appearance.dateFormat });
       await chrome.storage.local.set({
-        rhythiaxModules: modules, rhythiaxModuleOptions: options, rhythiaxTheme: 'reimagined', rhythiaxPopupSize: 'default', rhythiaxPopupLayout: 'sections', rhythiaxMapKindsOffline: false,
+        rhythiaxModules: modules, rhythiaxModuleOptions: options, rhythiaxTheme: 'reimagined', rhythiaxPopupSize: 'default', rhythiaxMapKindsOffline: false,
         // Own themes stay saved (they are the player's work, not settings); none of them stays in use.
         [TH.ACTIVE_KEY]: '', [CT.ACTIVE_KEY]: '',
         rhythiaxExodus: false, rhythiaxExodusStyle: 'lines', [X.EXODUS_KEY]: { ...X.EXODUS_DEFAULTS, pages: [...X.EXODUS_DEFAULTS.pages] },
@@ -1326,8 +1267,6 @@
     importBackup(e.target.files[0]);
     e.target.value = '';
   });
-  addEventListener('resize', ink);
-  document.fonts?.ready?.then(ink);
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', loadState);
   else loadState();

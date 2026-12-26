@@ -2,7 +2,7 @@
 // Reimagined for Rhythia — the companion
 // =============================================
 // A small companion that stands beside the profile's avatar: Lacuna, the cat or the Rhythia Cube (one
-// folder each here in companions/), chosen in the popup's Christmas tab. Click it and it reacts; hold and drag it to move
+// folder each here in companions/), chosen in the popup (Christmas). Click it and it reacts; hold and drag it to move
 // it: it is lifted, swings with the drag and falls where it is let go. Where it stands (from the avatar) is
 // saved per look (PLACE_KEYS); the popup's Reset position removes both, and it goes back beside the avatar. Exodus
 // (exodus/core/shell.js) and Classic (legacy/content/features/companion/service.js) mount it; it knows neither of

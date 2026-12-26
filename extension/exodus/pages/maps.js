@@ -297,7 +297,7 @@ function maps(host, ctx) {
   function note() {
     if (S.q.view !== 'type' || !S.ok) return '';
     const n = S.types?.points?.length ? S.types : SEARCH_NOTE;
-    return `<div class="v-tnote"><p><b>Reimagined Search</b><span>${esc(n.note || SEARCH_NOTE.note)}</span></p><ul>${n.points.map(p => `<li>${esc(p)}</li>`).join('')}</ul></div>`;
+    return `<div class="v-tnote"><p><b>Reimagined Search</b><span>${esc(n.note || SEARCH_NOTE.note)}</span></p><details><summary>What it covers</summary><ul>${n.points.map(p => `<li>${esc(p)}</li>`).join('')}</ul></details></div>`;
   }
   function pager() {
     const d = S.data; if (!S.ok || !d || d.total <= d.perPage) return '';

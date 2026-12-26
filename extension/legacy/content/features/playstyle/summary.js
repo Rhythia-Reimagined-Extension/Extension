@@ -35,10 +35,14 @@ var RhythiaX = RhythiaX || {};
   let lastRenderCall = null;
 
   // Statistics variant B tells what happened from ranked plays and history (scout.buildStory).
+  // The latest news first; the rest behind More, open again on the next profile of this tab.
+  let storyOpen = false;
   function storyHtml(story, status) {
     const tone = status === 'loss' ? 'negative' : status === 'win' ? 'positive' : '';
-    return story.paragraphs.map((text, i) => '<p>' + (i === 0 && story.lead
-      ? '<span class="rhythiax-story-lead ' + tone + '">' + story.lead.replace(/[&<>"']/g, '') + '.</span> ' : '') + text + '</p>').join('');
+    const [first, ...rest] = story.paragraphs.map((text, i) => '<p>' + (i === 0 && story.lead
+      ? '<span class="rhythiax-story-lead ' + tone + '">' + story.lead.replace(/[&<>"']/g, '') + '.</span> ' : '') + text + '</p>');
+    return first + (rest.length ? '<div class="rhythiax-story-rest"' + (storyOpen ? '' : ' hidden') + '>' + rest.join('') + '</div>'
+      + '<button type="button" class="rhythiax-story-more" aria-expanded="' + storyOpen + '">' + (storyOpen ? 'Less' : 'More') + '</button>' : '');
   }
 
   // The four values in plain words: a number, and what it means under it.
@@ -171,6 +175,14 @@ var RhythiaX = RhythiaX || {};
       summaryText.innerHTML = scout.generateScoutingSummary({ player, scores: topScores, momentum: refined });
     };
     writeSummary(officialHistory, momentum);
+    summaryText.addEventListener('click', event => {
+      const more = event.target.closest('.rhythiax-story-more');
+      if (!more) return;
+      storyOpen = !storyOpen;
+      more.setAttribute('aria-expanded', String(storyOpen));
+      more.textContent = storyOpen ? 'Less' : 'More';
+      more.previousElementSibling.hidden = !storyOpen;
+    });
     summaryCard.appendChild(summaryText);
 
     // The mods on the top plays, as Rhythia's chips.

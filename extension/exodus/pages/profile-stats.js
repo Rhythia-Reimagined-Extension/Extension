@@ -38,16 +38,15 @@ function chart(points, {invert = false, f = v => fmt(v), label = '', anim = ''} 
 const rangePills = () => `<div class="pills" aria-label="Period">${[[7,'7 days'],[30,'30 days'],[0,'All']].map(([k, l]) => `<button type="button" aria-pressed="${S.range === k}" data-range="${k}">${l}</button>`).join('')}</div>`;
 
 // A chart panel: its figures as tabs choosing what the chart shows (kpi buttons in a row), the period, and the
-// chart. The popup's Chart (exodus.chart): shown and hidden with a switch here (the default; the choice is kept in
-// this browser, FOLD_KEY, and the chart folds away in place), always shown, or hidden (the figures only).
+// chart, which a switch here folds away in place (the choice is kept in this browser, FOLD_KEY). With the popup's
+// Chart (exodus.chart) off there are the figures only.
 const FOLD_KEY = 'rhythiax_exodus_chart_folded';
-const chartMode = () => (['hidden', 'shown'].includes(RhythiaX.ExodusPrefs?.exodus?.chart) ? RhythiaX.ExodusPrefs.exodus.chart : 'toggle');
 const folded = () => { try { return localStorage.getItem(FOLD_KEY) === '1'; } catch (_) { return false; } };
 function setFolded(on) { try { if (on) localStorage.setItem(FOLD_KEY, '1'); else localStorage.removeItem(FOLD_KEY); } catch (_) {} }
 function chartPanel(label, tabs, body) {
-  const mode = chartMode(), open = mode === 'shown' || (mode === 'toggle' && !folded());
-  const fold = mode === 'toggle' ? `<label class="b-switch chart-sw"><input type="checkbox" data-chart-fold ${open ? 'checked' : ''}><i aria-hidden="true"></i><span>Chart</span></label>` : '';
-  return `<div class="chart-panel panel ${open ? '' : 'folded'}"><div class="panel-head"><div class="ctabs" role="group" aria-label="${label}">${tabs}</div><div class="chart-ctl">${fold}${rangePills()}</div></div>${mode === 'hidden' ? '' : `<div class="chart-body"><div>${body}</div></div>`}</div>`;
+  const on = RhythiaX.ExodusPrefs?.exodus?.chart !== false, open = on && !folded();
+  const fold = on ? `<label class="b-switch chart-sw"><input type="checkbox" data-chart-fold ${open ? 'checked' : ''}><i aria-hidden="true"></i><span>Chart</span></label>` : '';
+  return `<div class="chart-panel panel ${open ? '' : 'folded'}"><div class="panel-head"><div class="ctabs" role="group" aria-label="${label}">${tabs}</div><div class="chart-ctl">${fold}${rangePills()}</div></div>${on ? `<div class="chart-body"><div>${body}</div></div>` : ''}</div>`;
 }
 
 /* ── Statistics ── */
@@ -59,13 +58,16 @@ const M = {
 };
 // Progress shows change in the period as the headline; lifetime totals live in the hero.
 function progress(anim) {
-  const w = win(), first = w[0], last = w.at(-1), mt = M[S.metric];
+  // One day or none to go by: one line, not a calendar of empty days.
+  const w = win();
+  if (w.length < 2) return chart([]);
+  const first = w[0], last = w.at(-1), mt = M[S.metric];
   const tabs = Object.entries(M).map(([k, m]) => {
     const dv = last[k] - first[k];
     return kpi(k, m[0], `<span class="${tone(dv)}">${sgn(dv, m[3], k === 'avgAccuracy' ? ' pp' : '')}</span>`, `${m[1](last[k])} now`);
   }).join('');
   return `${chartPanel('Choose what the chart shows', tabs, chart(w.map(d => ({d: d.date, v: d[S.metric]})), {f: mt[2], label: mt[0] + ' over time', anim: anim === 'chart' ? 'quick' : ''}))}
-    <div id="activity">${activity()}</div>`;
+    ${RhythiaX.ExodusPrefs?.exodus?.activity === false ? '' : `<div id="activity">${activity()}</div>`}`;
 }
 
 /* Activity: labelled tiles instead of a heat strip. Days show one month as a calendar,

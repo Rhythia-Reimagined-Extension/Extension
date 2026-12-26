@@ -59,7 +59,7 @@ Reimagined for Rhythia has two looks, chosen in the popup. Each has its own fold
 | `grades.js` | Exodus, Legacy. `RhythiaX.Grades`: the one rule for a score's grade letter. A letter Rhythia supplied is used as it is; otherwise it comes from the accuracy on Rhythia's scale (SS at 100% without a miss, S from 98%, A from 95%, B from 93%, C from 90%, D from 80%), and F below 80% or for a play marked as failed. Each look colours the letters in its own CSS. |
 | `app-icon.js` | Exodus, Legacy. `RhythiaX.APP_ICON`: the extension's icon as a data URL (the page cannot load the extension's files), for the Creator of Reimagined badge and Exodus' logo Easter egg. |
 | `rhythia-session.js` | Exodus, Legacy. `RhythiaX.RhythiaSession.token()`: who is signed in to Rhythia, read the same way in both looks. |
-| `data/data-schema.js`, `data/data-migrations.js`, `data/data-repository.js` | Legacy, background. Saved player data and its migrations. The popup also loads `data-schema.js`, for the history settings' defaults and the record key. |
+| `data/data-schema.js`, `data/data-migrations.js`, `data/data-repository.js` | Legacy, background. Saved player data and its migrations. The popup also loads the first two, for the history settings' defaults, the record key and settings files from older versions. |
 
 ## What is in `background/`
 
@@ -71,8 +71,8 @@ Reimagined for Rhythia has two looks, chosen in the popup. Each has its own fold
 
 App settings do not go through the background: the popup writes the look, theme, modules, options and popup
 size itself, Legacy's score cards write their list or grid view (`scoreCards.playerView` in
-`rhythiaxModuleOptions`, `legacy/content/features/score-cards/store.js`), and Legacy's Exodus intro card switches
-Exodus on as the popup does (`rhythiaxExodus`, `legacy/content/features/exodus-intro/notice.js`).
+`rhythiaxModuleOptions`, `legacy/content/features/score-cards/store.js`), and Legacy's first card, the choice of a look,
+switches Exodus on as the popup does (`rhythiaxExodus`, `legacy/content/features/look-choice/notice.js`).
 
 The retention sweep runs when the background starts, at most once a day (`rhythiaxRetentionSweepAt`), after the
 data check and never while stored history is read-only. Each look prunes its own copies while it runs; the sweep
@@ -96,7 +96,7 @@ removes what the look that wrote a copy would no longer keep or show, also while
 | `core/data/` | The tab side of saved profile history, the online-history cache (`vps-history-cache.js`) and the history shown on Rhythia's profile cards (`data-profile-ui.js`). Tabs have no writer for the history settings and no bulk clear of records: those go through the background. |
 | `core/bridges/` | See "Bridge" below. |
 | `content/bootstrap/` | Start-up and page changes (`route-observer.js`, `lifecycle.js`, `route-context.js`), `cleanup.js` (takes down what Classic drew) and `changelog-early.js` (part of the pre-paint group). |
-| `content/features/` | One folder per feature: score cards, statistics, playstyle, compare (`compare/view.js` also sets `RhythiaX.injectPlayerCompare`), title progression, friends, the country leaderboard, Reimagined Search (`map-search/`), the Exodus intro card, Download all (`collection-download/`), Install in Atlas (`atlas-link/`), Christmas (`christmas/`, Classic's part of `../seasonal/`) and the companion (`companion/`). |
+| `content/features/` | One folder per feature: score cards, statistics, playstyle, compare (`compare/view.js` also sets `RhythiaX.injectPlayerCompare`), title progression, friends, the country leaderboard, Reimagined Search (`map-search/`), the choice of a look (`look-choice/`), Download all (`collection-download/`), Install in Atlas (`atlas-link/`), Christmas (`christmas/`, Classic's part of `../seasonal/`) and the companion (`companion/`). |
 | `content/features/score-cards/templates/` | One file per score-card style, named like its CSS in `styles/components/score-card/`: `variant-a.js` (A, "Big grade"), `variant-b.js` (B, "Square art"), `variant-c.js` (C, "Compact") and `variant-rows.js` (D "Rhythia row", E "Art behind", F "Table"). The stored values stay `variant_a` to `variant_f`. |
 | `content/pages/` | Per page: an adapter that finds Rhythia's parts and a composition that puts the features on them (profile, changelog, score replay), or only a composition: `scores/` shows Classic's Scores list in place of Rhythia's on a player's scores page, and `map/` adds the map type and How this map plays to a map page (online history only). |
 | `styles/` | Classic's CSS: `foundation/`, `components/`, `pages/`, `themes/` (one folder per built-in theme), `bridge/` (Rhythia's own markup), `easter-eggs/`, and `built/` (generated, see "Legacy CSS for Rhythia's own markup"). |
